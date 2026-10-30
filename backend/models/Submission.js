@@ -25,11 +25,15 @@ const submissionSchema = new mongoose.Schema(
       commitHash: String,
       metadata: {
         language: String,
+        languagesBreakdown: mongoose.Schema.Types.Mixed,
         stars: Number,
         forks: Number,
         size: Number,
         description: String,
         readme: String,
+        fileTree: [String],
+        recentCommitsCount: Number,
+        sampledFiles: mongoose.Schema.Types.Mixed,
       },
     },
     fileUpload: {
@@ -37,13 +41,27 @@ const submissionSchema = new mongoose.Schema(
       originalName: String,
       mimeType: String,
       size: Number,
-      storagePath: String, // Path in storage (S3, local, etc.)
+      storagePath: String,
+      contentSnippet: String,
+    },
+    notes: {
+      type: String,
+      default: '',
     },
     status: {
       type: String,
       enum: ['pending', 'evaluating', 'evaluated', 'failed'],
       default: 'pending',
     },
+    retryCount: {
+      type: Number,
+      default: 0,
+    },
+    lastError: {
+      type: String,
+      default: null,
+    },
+    evaluationStartedAt: Date,
     submittedAt: {
       type: Date,
       default: Date.now,
@@ -59,11 +77,11 @@ const submissionSchema = new mongoose.Schema(
   }
 );
 
-// Index for efficient queries
+// Indexes
 submissionSchema.index({ taskId: 1, studentId: 1 });
 submissionSchema.index({ studentId: 1, status: 1 });
+submissionSchema.index({ status: 1, submittedAt: 1 });
 
 const Submission = mongoose.model('Submission', submissionSchema);
 
 export default Submission;
-

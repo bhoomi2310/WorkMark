@@ -21,7 +21,6 @@ const userSchema = new mongoose.Schema(
       select: false,
       validate: {
         validator: function(v) {
-          // Password is required if no googleId
           return this.googleId || v;
         },
         message: 'Password is required for non-Google accounts'
@@ -42,7 +41,7 @@ const userSchema = new mongoose.Schema(
       skills: [String],
       institution: String,
       year: String,
-      company: String, // For providers/recruiters
+      company: String,
       location: String,
       phone: String,
       website: String,
@@ -54,52 +53,49 @@ const userSchema = new mongoose.Schema(
     },
     onboardingCompleted: {
       type: Boolean,
-      default: false,
+      default: true,
     },
     verifiedSkills: [
       {
         skill: String,
         score: Number,
-        verifiedAt: Date,
+        verifiedAt: {
+          type: Date,
+          default: Date.now,
+        },
         taskId: {
           type: mongoose.Schema.Types.ObjectId,
           ref: 'Task',
         },
       },
     ],
-    createdAt: {
-      type: Date,
-      default: Date.now,
-    },
   },
   {
     timestamps: true,
   }
 );
 
-// Hash password before saving (only if password exists and is modified)
+// Indexes
+userSchema.index({ role: 1 });
+userSchema.index({ 'verifiedSkills.skill': 1, 'verifiedSkills.score': -1 });
+userSchema.index({ 'profile.institution': 1 });
+
 userSchema.pre('save', async function (next) {
-  // Skip if password is not modified or doesn't exist
   if (!this.isModified('password') || !this.password) {
     return next();
   }
-  // Only hash if password is provided and not already hashed
-  if (this.password && this.password.length < 60) { // bcrypt hashes are 60 chars
+  if (this.password && this.password.length < 60) {
     const salt = await bcrypt.genSalt(10);
     this.password = await bcrypt.hash(this.password, salt);
   }
   next();
 });
 
-// Compare password method
 userSchema.methods.matchPassword = async function (enteredPassword) {
-  if (!this.password) {
-    return false;
-  }
+  if (!this.password) return false;
   return await bcrypt.compare(enteredPassword, this.password);
 };
 
 const User = mongoose.model('User', userSchema);
 
 export default User;
-

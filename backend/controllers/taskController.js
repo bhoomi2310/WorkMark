@@ -1,38 +1,54 @@
 import { validationResult } from 'express-validator';
 import Task from '../models/Task.js';
 
-// @desc    Get all tasks
+// @desc    Get all tasks with optional pagination & filtering
 // @route   GET /api/tasks
-// @access  Public (students can browse)
-export const getTasks = async (req, res) => {
+// @access  Public
+export const getTasks = async (req, res, next) => {
   try {
-    const { status, difficulty, skill, search } = req.query;
+    const { status, difficulty, skill, search, page = 1, limit = 50 } = req.query;
     const query = {};
 
-    if (status) query.status = status;
+    if (status) {
+      query.status = status;
+    } else {
+      query.status = 'active'; // default to active tasks
+    }
+
     if (difficulty) query.difficulty = difficulty;
-    if (skill) query.requiredSkills = { $in: [skill] };
+    if (skill) query.requiredSkills = { $in: [new RegExp(skill, 'i')] };
+
     if (search) {
       query.$or = [
         { title: { $regex: search, $options: 'i' } },
         { description: { $regex: search, $options: 'i' } },
+        { requiredSkills: { $in: [new RegExp(search, 'i')] } },
       ];
     }
 
-    const tasks = await Task.find(query)
-      .populate('providerId', 'name email profile.company')
-      .sort({ createdAt: -1 });
+    const pageNum = Math.max(1, parseInt(page));
+    const limitNum = Math.min(100, Math.max(1, parseInt(limit)));
+    const skip = (pageNum - 1) * limitNum;
+
+    const [tasks, total] = await Promise.all([
+      Task.find(query)
+        .populate('providerId', 'name email profile.company')
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limitNum),
+      Task.countDocuments(query),
+    ]);
 
     res.json(tasks);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
-// @desc    Get single task
+// @desc    Get single task by ID
 // @route   GET /api/tasks/:id
 // @access  Public
-export const getTask = async (req, res) => {
+export const getTask = async (req, res, next) => {
   try {
     const task = await Task.findById(req.params.id).populate(
       'providerId',
@@ -45,14 +61,14 @@ export const getTask = async (req, res) => {
 
     res.json(task);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
 // @desc    Create new task
 // @route   POST /api/tasks
 // @access  Private (Provider only)
-export const createTask = async (req, res) => {
+export const createTask = async (req, res, next) => {
   try {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
@@ -66,24 +82,28 @@ export const createTask = async (req, res) => {
 
     res.status(201).json(task);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
 // @desc    Update task
 // @route   PUT /api/tasks/:id
 // @access  Private (Provider only - own tasks)
-export const updateTask = async (req, res) => {
+export const updateTask = async (req, res, next) => {
   try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ errors: errors.array() });
+    }
+
     const task = await Task.findById(req.params.id);
 
     if (!task) {
       return res.status(404).json({ message: 'Task not found' });
     }
 
-    // Check ownership
     if (task.providerId.toString() !== req.user._id.toString()) {
-      return res.status(403).json({ message: 'Not authorized' });
+      return res.status(403).json({ message: 'Not authorized to modify this task' });
     }
 
     const updatedTask = await Task.findByIdAndUpdate(
@@ -94,14 +114,14 @@ export const updateTask = async (req, res) => {
 
     res.json(updatedTask);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
 // @desc    Delete task
 // @route   DELETE /api/tasks/:id
 // @access  Private (Provider only - own tasks)
-export const deleteTask = async (req, res) => {
+export const deleteTask = async (req, res, next) => {
   try {
     const task = await Task.findById(req.params.id);
 
@@ -109,30 +129,28 @@ export const deleteTask = async (req, res) => {
       return res.status(404).json({ message: 'Task not found' });
     }
 
-    // Check ownership
     if (task.providerId.toString() !== req.user._id.toString()) {
-      return res.status(403).json({ message: 'Not authorized' });
+      return res.status(403).json({ message: 'Not authorized to delete this task' });
     }
 
     await Task.findByIdAndDelete(req.params.id);
 
-    res.json({ message: 'Task deleted' });
+    res.json({ message: 'Task deleted successfully' });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
 // @desc    Get provider's tasks
 // @route   GET /api/tasks/provider/my-tasks
 // @access  Private (Provider only)
-export const getMyTasks = async (req, res) => {
+export const getMyTasks = async (req, res, next) => {
   try {
     const tasks = await Task.find({ providerId: req.user._id }).sort({
       createdAt: -1,
     });
     res.json(tasks);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
-

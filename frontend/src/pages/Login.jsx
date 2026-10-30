@@ -1,8 +1,11 @@
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import toast from 'react-hot-toast';
 import Logo from '../components/Logo';
+import { Card } from '../components/ui/Card';
+import { Button } from '../components/ui/Button';
+import { Mail, Lock, Sparkles, ArrowRight } from 'lucide-react';
+import { toast } from 'sonner';
 
 const Login = () => {
   const [formData, setFormData] = useState({ email: '', password: '' });
@@ -17,27 +20,39 @@ const Login = () => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
+  const fillDemo = (demoRole) => {
+    if (demoRole === 'student') {
+      setFormData({ email: 'student@demo.com', password: 'demo123' });
+    } else if (demoRole === 'provider') {
+      setFormData({ email: 'provider@demo.com', password: 'demo123' });
+    } else if (demoRole === 'recruiter') {
+      setFormData({ email: 'recruiter@demo.com', password: 'demo123' });
+    }
+    toast.info(`Filled credentials for ${demoRole}`);
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
 
     try {
       const response = await login(formData.email, formData.password);
-      toast.success('Login successful!');
-      if (response.onboardingCompleted) {
-        navigate('/dashboard');
+      toast.success('Welcome back to SkillGuard!');
+      if (response.role === 'provider') {
+        navigate('/provider/dashboard');
+      } else if (response.role === 'recruiter') {
+        navigate('/recruiter/dashboard');
       } else {
-        navigate('/onboarding');
+        navigate('/dashboard');
       }
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Login failed');
+      toast.error(error.response?.data?.message || 'Login failed. Please check credentials.');
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    // Load Google Identity Services
     if (import.meta.env.VITE_GOOGLE_CLIENT_ID && !window.google) {
       const script = document.createElement('script');
       script.src = 'https://accounts.google.com/gsi/client';
@@ -52,11 +67,10 @@ const Login = () => {
             callback: handleGoogleCallback,
           });
 
-          // Render button
           const buttonDiv = document.getElementById('google-signin-button');
           if (buttonDiv && window.google.accounts.id) {
             window.google.accounts.id.renderButton(buttonDiv, {
-              theme: 'outline',
+              theme: 'filled_black',
               size: 'large',
               width: '100%',
               text: 'signin_with',
@@ -71,152 +85,123 @@ const Login = () => {
     setGoogleLoading(true);
     try {
       const result = await googleLogin(response.credential, role);
-      toast.success('Login successful!');
-      if (result.onboardingCompleted) {
-        navigate('/dashboard');
+      toast.success('Signed in with Google!');
+      if (result.role === 'provider') {
+        navigate('/provider/dashboard');
+      } else if (result.role === 'recruiter') {
+        navigate('/recruiter/dashboard');
       } else {
-        navigate('/onboarding');
+        navigate('/dashboard');
       }
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Google login failed');
+      toast.error('Google authentication failed');
     } finally {
       setGoogleLoading(false);
     }
   };
 
-  const demoCredentials = [
-    { role: 'Student', email: 'student@demo.com', password: 'demo123' },
-    { role: 'Provider', email: 'provider@demo.com', password: 'demo123' },
-    { role: 'Recruiter', email: 'recruiter@demo.com', password: 'demo123' },
-  ];
-
-  const fillDemoCredentials = (email, password) => {
-    setFormData({ email, password });
-    toast.success('Demo credentials filled!');
-  };
-
   return (
-    <div className="min-h-screen flex items-center justify-center bg-dark-bg py-12 px-4 sm:px-6 lg:px-8 relative overflow-hidden">
-      {/* Background decoration */}
-      <div className="absolute inset-0 -z-10">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-primary-500/10 rounded-full blur-3xl" />
-        <div className="absolute bottom-0 left-0 w-96 h-96 bg-purple-500/10 rounded-full blur-3xl" />
-      </div>
-
-      <div className="max-w-md w-full space-y-8 relative z-10">
-        <div className="text-center">
-          <div className="flex justify-center mb-6">
-            <Logo className="w-16 h-16" />
-          </div>
-          <h2 className="text-4xl font-extrabold text-white mb-2">
-            Welcome Back
-          </h2>
-          <p className="text-dark-text-secondary">
-            Sign in to continue to WorkMark
+    <div className="min-h-[85vh] flex items-center justify-center px-4 py-12">
+      <div className="w-full max-w-md space-y-6">
+        
+        <div className="text-center space-y-2">
+          <Link to="/" className="inline-block">
+            <Logo className="w-10 h-10 mx-auto" showText={true} textClassName="text-2xl" />
+          </Link>
+          <h1 className="text-2xl font-bold font-display text-foreground pt-2">
+            Welcome back
+          </h1>
+          <p className="text-xs text-muted-foreground font-mono">
+            Sign in to access your verified profile & tasks
           </p>
         </div>
 
-        {/* Demo Credentials */}
-        <div className="bg-dark-surface/60 backdrop-blur-sm border border-dark-border rounded-xl p-4">
-          <div className="text-xs font-semibold text-primary-400 mb-3 uppercase tracking-wide">
-            🚀 Quick Demo Login
-          </div>
-          <div className="space-y-2">
-            {demoCredentials.map((demo, index) => (
-              <button
-                key={index}
-                onClick={() => fillDemoCredentials(demo.email, demo.password)}
-                className="w-full text-left px-3 py-2 bg-dark-bg/50 hover:bg-dark-bg border border-dark-border hover:border-primary-500/50 rounded-lg transition-all duration-200 group"
-              >
-                <div className="flex items-center justify-between">
-                  <div>
-                    <div className="text-sm font-medium text-white group-hover:text-primary-400 transition-colors">
-                      {demo.role}
-                    </div>
-                    <div className="text-xs text-dark-text-secondary font-mono">
-                      {demo.email}
-                    </div>
-                  </div>
-                  <svg className="w-4 h-4 text-dark-text-secondary group-hover:text-primary-400 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
-                  </svg>
-                </div>
-              </button>
-            ))}
-          </div>
-        </div>
-        <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
-          <div className="space-y-4">
-            <div>
-              <label htmlFor="email" className="block text-sm font-medium text-dark-text-secondary mb-2">
-                Email address
-              </label>
-              <input
-                id="email"
-                name="email"
-                type="email"
-                required
-                className="appearance-none relative block w-full px-4 py-3 bg-dark-surface border border-dark-border placeholder-dark-text-secondary text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-600 focus:border-transparent sm:text-sm"
-                placeholder="you@example.com"
-                value={formData.email}
-                onChange={handleChange}
-              />
-            </div>
-            <div>
-              <label htmlFor="password" className="block text-sm font-medium text-dark-text-secondary mb-2">
-                Password
-              </label>
-              <input
-                id="password"
-                name="password"
-                type="password"
-                required
-                className="appearance-none relative block w-full px-4 py-3 bg-dark-surface border border-dark-border placeholder-dark-text-secondary text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-600 focus:border-transparent sm:text-sm"
-                placeholder="Enter your password"
-                value={formData.password}
-                onChange={handleChange}
-              />
-            </div>
-          </div>
-
-          <div>
+        {/* Demo Fast Fill Buttons */}
+        <div className="p-3.5 rounded-2xl bg-surface border border-accent/30 space-y-2">
+          <span className="text-[11px] font-mono text-accent uppercase font-bold flex items-center gap-1.5">
+            <Sparkles className="w-3.5 h-3.5" /> Quick Demo Fill
+          </span>
+          <div className="grid grid-cols-3 gap-2">
             <button
-              type="submit"
-              disabled={loading}
-              className="group relative w-full flex justify-center py-3 px-4 border border-transparent text-sm font-medium rounded-lg text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-50 transition"
+              type="button"
+              onClick={() => fillDemo('student')}
+              className="py-1.5 px-2 rounded-lg bg-surface-secondary text-xs font-mono text-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
             >
-              {loading ? 'Signing in...' : 'Sign in'}
+              Student
+            </button>
+            <button
+              type="button"
+              onClick={() => fillDemo('provider')}
+              className="py-1.5 px-2 rounded-lg bg-surface-secondary text-xs font-mono text-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
+            >
+              Provider
+            </button>
+            <button
+              type="button"
+              onClick={() => fillDemo('recruiter')}
+              className="py-1.5 px-2 rounded-lg bg-surface-secondary text-xs font-mono text-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
+            >
+              Recruiter
             </button>
           </div>
+        </div>
 
-          <div className="relative my-6">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-dark-border"></div>
+        {/* Form Card */}
+        <Card className="p-8 space-y-6 bg-surface shadow-xl">
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="block text-xs font-mono text-muted-foreground mb-2">EMAIL</label>
+              <div className="relative">
+                <Mail className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="email"
+                  name="email"
+                  required
+                  placeholder="name@company.com"
+                  value={formData.email}
+                  onChange={handleChange}
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-surface-secondary border border-border text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent"
+                />
+              </div>
             </div>
-            <div className="relative flex justify-center text-sm">
-              <span className="px-2 bg-dark-bg text-dark-text-secondary">Or continue with</span>
+
+            <div>
+              <label className="block text-xs font-mono text-muted-foreground mb-2">PASSWORD</label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="password"
+                  name="password"
+                  required
+                  placeholder="••••••••"
+                  value={formData.password}
+                  onChange={handleChange}
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-surface-secondary border border-border text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent"
+                />
+              </div>
             </div>
-          </div>
 
-          <div>
-            {import.meta.env.VITE_GOOGLE_CLIENT_ID ? (
-              <div id="google-signin-button" className="w-full"></div>
-            ) : (
-              <p className="text-xs text-dark-text-secondary text-center">
-                Google Sign-In not configured. Set VITE_GOOGLE_CLIENT_ID in .env
-              </p>
-            )}
-          </div>
-
-          <div className="text-center">
-            <Link
-              to="/register"
-              className="text-primary-400 hover:text-primary-300 text-sm"
+            <Button
+              type="submit"
+              variant="primary"
+              loading={loading}
+              className="w-full mt-2 shadow-glow-accent"
             >
-              Don't have an account? Register
+              Sign In
+            </Button>
+          </form>
+
+          {/* Google Auth container if configured */}
+          <div id="google-signin-button" className="w-full pt-2 flex justify-center" />
+
+          <div className="text-center pt-2 text-xs text-muted-foreground">
+            Don't have an account?{' '}
+            <Link to="/register" className="text-accent hover:underline font-medium">
+              Create an account
             </Link>
           </div>
-        </form>
+        </Card>
+
       </div>
     </div>
   );

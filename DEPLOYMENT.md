@@ -1,71 +1,74 @@
-# Vercel Deployment Guide
+# SkillGuard Deployment Guide
 
-## Frontend Deployment
+This guide covers deploying the **SkillGuard** frontend to Vercel and the backend to either a containerized host (Render, Railway, Azure App Service) or Vercel Serverless.
 
-### Step 1: Configure Vercel
+---
 
-1. **Connect your repository to Vercel:**
-   - Go to [vercel.com](https://vercel.com)
-   - Import your repository
-   - Set the **Root Directory** to `frontend`
+## Architecture Recommendation
 
-2. **Build Settings:**
-   - **Framework Preset:** Vite
-   - **Build Command:** `npm run build`
-   - **Output Directory:** `dist`
-   - **Install Command:** `npm install`
+> [!IMPORTANT]
+> **Containerized Backend vs Vercel Serverless**:
+> While both options are supported in this codebase, **we strongly recommend deploying the backend as a containerized web service (Render, Railway, or Azure App Service / Container Apps)** rather than on Vercel Serverless.
+>
+> **Reason:**
+> Azure OpenAI evaluations, repository AST parsing, and code inspection take between 25 and 45 seconds per evaluation. Vercel Hobby serverless functions have a strict **10-second execution timeout** (60s on Pro), which can terminate evaluation jobs prematurely. A containerized backend (using `backend/Dockerfile`) handles asynchronous queues, persistent socket connections, and exponential backoff retries without execution time limits.
 
-3. **Environment Variables:**
-   Add these in Vercel dashboard:
+---
+
+## 1. Frontend Deployment (Vercel)
+
+1. Connect your repository to [vercel.com](https://vercel.com).
+2. Set **Root Directory** to `frontend`.
+3. Build Settings:
+   - **Framework Preset**: Vite
+   - **Build Command**: `npm run build`
+   - **Output Directory**: `dist`
+   - **Install Command**: `npm install`
+4. Environment Variables:
+   - `VITE_API_URL`: `https://your-backend-api.onrender.com/api` (or your backend domain)
+   - `VITE_GOOGLE_CLIENT_ID`: `your-google-oauth-client-id.apps.googleusercontent.com` (optional)
+5. Routing is pre-configured via `frontend/vercel.json` for SPA rewrites.
+
+---
+
+## 2. Backend Deployment Options
+
+### Option A: Render (Recommended for Async Jobs)
+
+1. Go to [render.com](https://render.com) and click **New** → **Web Service**.
+2. Select your repository.
+3. Configure settings:
+   - **Root Directory**: `backend`
+   - **Runtime**: `Node`
+   - **Build Command**: `npm install`
+   - **Start Command**: `npm start`
+4. Add environment variables from `backend/.env.example`:
+   - `NODE_ENV`: `production`
+   - `FRONTEND_URL`: `https://your-frontend.vercel.app`
+   - `MONGODB_URI`: `your-mongodb-atlas-uri`
+   - `JWT_SECRET`: `your-random-32-character-secret`
+   - `AI_MOCK`: `false` (or `true` if evaluating with demo fixtures)
+   - `AZURE_OPENAI_ENDPOINT`: `https://your-resource.openai.azure.com/`
+   - `AZURE_OPENAI_API_KEY`: `your-azure-key`
+   - `AZURE_OPENAI_DEPLOYMENT_NAME`: `gpt-4o`
+   - `AZURE_OPENAI_API_VERSION`: `2024-08-01-preview`
+
+### Option B: Vercel Serverless Functions
+
+If deploying the backend on Vercel:
+1. Import repository with **Root Directory** set to `backend`.
+2. `backend/vercel.json` routes all requests to `server.js` using `@vercel/node`.
+3. Add the same environment variables as above in the Vercel dashboard.
+4. Mongoose database connection caching is automatically handled in `backend/config/database.js`.
+
+---
+
+## 3. Post-Deployment Verification
+
+1. Test API health:
+   ```bash
+   curl https://your-backend-api.com/api/health
    ```
-   VITE_API_URL=https://your-backend-url.vercel.app/api
-   VITE_GOOGLE_CLIENT_ID=your-google-client-id (optional)
-   ```
-
-### Step 2: Verify Configuration
-
-The `frontend/vercel.json` file is already configured to handle SPA routing:
-- All routes are rewritten to `/index.html` for React Router
-- This fixes the 404 errors on page refresh
-
-### Step 3: Deploy
-
-1. Push your code to GitHub
-2. Vercel will automatically deploy
-3. Check the deployment logs for any errors
-
-## Backend Deployment
-
-### Option 1: Deploy Backend Separately
-
-1. Create a new Vercel project for the backend
-2. Set **Root Directory** to `backend`
-3. Add environment variables from `backend/.env`
-4. Update `VITE_API_URL` in frontend to point to backend URL
-
-### Option 2: Use Vercel Serverless Functions
-
-The backend can be deployed as serverless functions, but requires additional configuration.
-
-## Common Issues
-
-### 404 Errors on Refresh
-✅ **Fixed** - The `vercel.json` rewrite rule handles this
-
-### API Routes Not Working
-- Ensure `VITE_API_URL` is set correctly
-- Check CORS settings in backend
-- Verify backend is deployed and accessible
-
-### Build Errors
-- Check Node.js version (should be 18+)
-- Verify all dependencies are in `package.json`
-- Check build logs in Vercel dashboard
-
-## Testing Deployment
-
-After deployment, test these routes:
-- `/` - Landing page
-- `/login` - Login page
-- `/register` - Register page
-- `/dashboard` - Should redirect to login if not authenticated
+   Should return HTTP 200 with `status: "OK"` and `product: "SkillGuard"`.
+2. Test CORS: Open frontend URL in browser DevTools and verify API calls return cleanly without CORS policy errors.
+3. Submit a test solution and verify the async evaluation updates the student dashboard status.

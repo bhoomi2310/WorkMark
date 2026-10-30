@@ -1,323 +1,700 @@
+import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import { motion, AnimatePresence, useScroll, useSpring } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
-import Logo from '../components/Logo';
-import FloatingLines from '../components/FloatingLines';
-import TypewriterText from '../components/TypewriterText';
-import { useState, useEffect } from 'react';
+import { Button } from '../components/ui/Button';
+import { Badge } from '../components/ui/Badge';
+import { Card } from '../components/ui/Card';
+import { 
+  ShieldCheck, 
+  Terminal, 
+  Sparkles, 
+  ArrowRight, 
+  Code2, 
+  CheckCircle2, 
+  Search, 
+  FileCheck, 
+  TrendingUp, 
+  Cpu, 
+  Lock, 
+  ChevronDown, 
+  Star, 
+  Zap, 
+  Award,
+  Layers,
+  ChevronRight
+} from 'lucide-react';
 
 const Landing = () => {
   const { user } = useAuth();
-  const [showText, setShowText] = useState(false);
+
+  // Hero word reveal array
+  const headlineWords = [
+    { text: "Verifiable", highlight: false },
+    { text: "proof", highlight: false },
+    { text: "of", highlight: false },
+    { text: "code", highlight: true, font: "serif" },
+    { text: "evaluated", highlight: false },
+    { text: "by", highlight: false },
+    { text: "ruthless", highlight: true, font: "serif" },
+    { text: "AI.", highlight: false }
+  ];
+
+  // Interactive Verification Terminal State
+  const [typedChars, setTypedChars] = useState(0);
+  const [scoreCount, setScoreCount] = useState(0);
+  const [stampVisible, setStampVisible] = useState(false);
+
+  const fullJson = `{
+  "task": "Distributed Cache & Mutex Lock",
+  "candidate": "Alex Rivera",
+  "metrics": {
+    "correctness": 96,
+    "concurrencySafety": 94,
+    "errorHandling": 92
+  },
+  "evidence": [
+    "Race conditions mitigated with sync.RWMutex",
+    "Clean eviction policy in cache/lru.go:42"
+  ],
+  "overallScore": 94,
+  "verified": true
+}`;
 
   useEffect(() => {
-    // Start animation after component mounts
-    const timer = setTimeout(() => setShowText(true), 300);
-    return () => clearTimeout(timer);
+    let charIndex = 0;
+    const interval = setInterval(() => {
+      if (charIndex <= fullJson.length) {
+        setTypedChars(charIndex);
+        charIndex += 4;
+      } else {
+        clearInterval(interval);
+        // Start score count up to 94
+        let currentScore = 0;
+        const scoreInterval = setInterval(() => {
+          if (currentScore < 94) {
+            currentScore += 2;
+            setScoreCount(currentScore);
+          } else {
+            setScoreCount(94);
+            clearInterval(scoreInterval);
+            setTimeout(() => setStampVisible(true), 200);
+          }
+        }, 20);
+      }
+    }, 25);
+
+    return () => clearInterval(interval);
   }, []);
 
-  const stats = [
-    { number: '10K+', label: 'Verified Skills' },
-    { number: '5K+', label: 'Active Students' },
-    { number: '500+', label: 'Companies' },
-    { number: '98%', label: 'Success Rate' },
-  ];
-
-  const features = [
+  // Sticky Stepper state
+  const [activeStep, setActiveStep] = useState(0);
+  const steps = [
     {
-      icon: (
-        <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
-      ),
-      title: 'AI-Powered Verification',
-      description: 'Advanced AI algorithms powered by Azure OpenAI evaluate your real-world work submissions with precision and fairness. Get comprehensive skill breakdowns, detailed feedback, and verified scores that employers trust. Our deterministic evaluation system ensures consistent and reliable results every time.',
-      gradient: 'from-blue-500 to-cyan-500',
-      colSpan: 'md:col-span-1',
-      rowSpan: 'md:row-span-1',
-      pattern: 'dots',
-    },
-    {
-      icon: (
-        <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-        </svg>
-      ),
-      title: 'Micro-Internship Marketplace',
-      description: 'Access real-world tasks and projects from leading companies and NGOs. Build practical experience while earning verified credentials. Each completed task adds to your professional portfolio and demonstrates your capabilities to potential employers.',
-      gradient: 'from-purple-500 to-pink-500',
-      colSpan: 'md:col-span-1',
-      rowSpan: 'md:row-span-1',
-      pattern: 'dots',
-    },
-    {
-      icon: (
-        <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-        </svg>
-      ),
-      title: 'Skill Analytics',
-      description: 'Track your verified skills with detailed analytics, performance scores, and professional badges. Visualize your growth over time with interactive charts and graphs. Monitor your progress across different skill categories and identify areas for improvement.',
-      gradient: 'from-green-500 to-emerald-500',
-      colSpan: 'md:col-span-1',
-      rowSpan: 'md:row-span-1',
-      pattern: 'dots',
-    },
-  ];
-
-  const testimonials = [
-    {
-      name: 'Priya Sharma',
-      role: 'Software Engineering Student',
-      content: 'WorkMark helped me verify my React skills and land my dream internship at a top tech company!',
-      avatar: 'PS',
-    },
-    {
-      name: 'Arjun Patel',
-      role: 'Data Science Graduate',
-      content: 'The AI verification process is incredibly thorough. My verified Python skills opened so many doors.',
-      avatar: 'AP',
-    },
-    {
-      name: 'Ananya Reddy',
-      role: 'Full Stack Developer',
-      content: 'I love how WorkMark connects me with real projects. The skill verification is a game-changer!',
-      avatar: 'AR',
-    },
-  ];
-
-  return (
-    <div className="min-h-screen bg-dark-bg overflow-hidden relative">
-      {/* Floating Lines Background - Must be above dark veils */}
-      <div className="fixed inset-0 z-[1]">
-        <FloatingLines />
-      </div>
-      
-      {/* Dark Veil Overlay - Very light to show bright lines */}
-      <div className="fixed inset-0 bg-gradient-to-b from-dark-bg/40 via-dark-bg/20 to-dark-bg/40 z-[2] pointer-events-none" />
-      <div className="fixed inset-0 bg-gradient-to-r from-dark-bg/20 via-transparent to-dark-bg/20 z-[2] pointer-events-none" />
-
-      {/* Hero Section */}
-      <section className="relative min-h-screen flex items-center justify-center px-4 sm:px-6 lg:px-8 pt-32 z-10">
-        <div className="max-w-7xl mx-auto text-center relative">
-          {/* Main Heading */}
-          <h1 className="text-6xl md:text-8xl font-black text-white mb-6 leading-tight">
-            {showText ? (
-              <>
-                <span className="block text-white">
-                  <TypewriterText text="Verify Your" speed={100} />
-                </span>
-                <span className="block">
-                  <span className="bg-gradient-to-r from-primary-400 via-purple-400 to-pink-400 bg-clip-text text-transparent animate-gradient inline-block">
-                    <TypewriterText text="Skills with AI" speed={100} />
-                  </span>
-                </span>
-              </>
-            ) : (
-              <>
-                <span className="block">Verify Your</span>
-                <span className="block bg-gradient-to-r from-primary-400 via-purple-400 to-pink-400 bg-clip-text text-transparent animate-gradient">
-                  Skills with AI
-                </span>
-              </>
-            )}
-          </h1>
-
-          <p className="text-xl md:text-2xl text-dark-text-secondary mb-12 max-w-3xl mx-auto leading-relaxed">
-            The future of skill verification. Get your abilities validated by advanced AI,
-            build your portfolio, and stand out to employers.
-          </p>
-
-          {/* CTA Buttons */}
-          <div className="flex flex-col sm:flex-row gap-4 justify-center items-center mb-16">
-            {!user ? (
-              <>
-                <Link
-                  to="/register"
-                  className="group relative px-8 py-4 text-lg font-semibold text-white bg-gradient-to-r from-primary-600 to-purple-600 rounded-xl transition-all duration-300 hover:scale-105 hover:shadow-2xl hover:shadow-primary-500/50"
-                >
-                  <span className="relative z-10">Get Started Free</span>
-                  <div className="absolute inset-0 bg-gradient-to-r from-primary-700 to-purple-700 rounded-xl opacity-0 group-hover:opacity-100 transition-opacity" />
-                </Link>
-                <Link
-                  to="/login"
-                  className="px-8 py-4 text-lg font-semibold text-white bg-dark-surface/80 backdrop-blur-sm border-2 border-dark-border rounded-xl hover:border-primary-500 transition-all duration-300 hover:scale-105"
-                >
-                  Sign In
-                </Link>
-              </>
-            ) : (
-              <Link
-                to={user.onboardingCompleted ? '/dashboard' : '/onboarding'}
-                className="px-8 py-4 text-lg font-semibold text-white bg-gradient-to-r from-primary-600 to-purple-600 rounded-xl transition-all duration-300 hover:scale-105 hover:shadow-2xl hover:shadow-primary-500/50"
-              >
-                Go to Dashboard
-              </Link>
-            )}
+      step: '01',
+      title: 'Post Real-World Task',
+      desc: 'Companies and providers publish production-grade issues, architecture challenges, and micro-tasks with clear rubrics.',
+      icon: <Layers className="w-5 h-5 text-accent" />,
+      visual: (
+        <div className="p-6 rounded-2xl bg-surface-secondary border border-border space-y-4">
+          <div className="flex items-center justify-between text-xs font-mono text-muted-foreground">
+            <span>TASK SPECIFICATION</span>
+            <span className="text-accent">#TKT-8921</span>
           </div>
-
-          {/* Stats */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-6 max-w-4xl mx-auto">
-            {stats.map((stat, index) => (
-              <div
-                key={index}
-                className="bg-dark-surface/60 backdrop-blur-sm border border-dark-border/50 rounded-2xl p-6 hover:border-primary-500/50 transition-all duration-300 hover:scale-105"
-              >
-                <div className="text-3xl md:text-4xl font-bold text-white mb-2 bg-gradient-to-r from-primary-400 to-purple-400 bg-clip-text text-transparent">
-                  {stat.number}
+          <h4 className="text-lg font-bold font-display text-foreground">Write a Rate Limiting Middleware with Redis Token Bucket</h4>
+          <div className="flex gap-2">
+            <span className="text-xs bg-muted px-2.5 py-1 rounded-md text-foreground font-mono">Redis</span>
+            <span className="text-xs bg-muted px-2.5 py-1 rounded-md text-foreground font-mono">Node.js</span>
+            <span className="text-xs bg-accent/15 text-accent border border-accent/30 px-2.5 py-1 rounded-md font-mono">Advanced</span>
+          </div>
+          <div className="p-3 rounded-xl bg-background border border-border text-xs text-muted-foreground font-mono">
+            Requires atomic Redis transactions (MULTI/EXEC) and 99.9% stress test compliance under 5,000 req/sec.
+          </div>
+        </div>
+      )
+    },
+    {
+      step: '02',
+      title: 'Submit Working Code',
+      desc: 'Students submit direct GitHub repository links or file archives. SkillGuard clones, inspects the AST, and builds the file tree.',
+      icon: <Code2 className="w-5 h-5 text-accent" />,
+      visual: (
+        <div className="p-6 rounded-2xl bg-surface-secondary border border-border space-y-3 font-mono text-xs">
+          <div className="flex items-center justify-between text-muted-foreground pb-2 border-b border-border">
+            <span>REPO INSPECTOR</span>
+            <span className="text-emerald-400">● 14 commits synced</span>
+          </div>
+          <div className="space-y-1.5 text-muted-foreground">
+            <p className="text-foreground">github.com/alexr/rate-limiter-redis</p>
+            <p>├── src/limiter.ts <span className="text-accent">(TokenBucket class)</span></p>
+            <p>├── src/middleware.ts <span className="text-muted-foreground">(Express plugin)</span></p>
+            <p>└── tests/load.test.ts <span className="text-emerald-400">(Passed 40/40)</span></p>
+          </div>
+          <div className="p-2.5 rounded-lg bg-accent/10 border border-accent/25 text-accent text-[11px]">
+            ✓ GitHub metadata verified. No plagiarism signatures detected.
+          </div>
+        </div>
+      )
+    },
+    {
+      step: '03',
+      title: 'Azure AI Evaluates Rubric',
+      desc: 'Our strict Azure OpenAI pipeline inspects code structure, edge cases, test coverage, and security vulnerabilities without hallucinations.',
+      icon: <Cpu className="w-5 h-5 text-accent" />,
+      visual: (
+        <div className="p-6 rounded-2xl bg-surface-secondary border border-border space-y-4">
+          <div className="flex items-center justify-between text-xs font-mono text-muted-foreground">
+            <span>EVALUATION ENGINE</span>
+            <span className="text-accent animate-pulse">Running Azure GPT-4o</span>
+          </div>
+          <div className="space-y-3">
+            {[
+              { label: 'Algorithm & Concurrency', score: 96, pct: '96%' },
+              { label: 'Error Resilience & Timeout Handling', score: 92, pct: '92%' },
+              { label: 'Test Robustness', score: 95, pct: '95%' },
+            ].map((m, i) => (
+              <div key={i} className="space-y-1">
+                <div className="flex justify-between text-xs font-mono">
+                  <span className="text-foreground">{m.label}</span>
+                  <span className="text-accent">{m.score}/100</span>
                 </div>
-                <div className="text-sm text-dark-text-secondary">{stat.label}</div>
+                <div className="h-1.5 w-full bg-background rounded-full overflow-hidden">
+                  <div className="h-full bg-accent rounded-full transition-all duration-700" style={{ width: m.pct }} />
+                </div>
               </div>
             ))}
           </div>
         </div>
-      </section>
+      )
+    },
+    {
+      step: '04',
+      title: 'Verifiable Profile & Resume Bullet',
+      desc: 'Results are signed into a public verified proof card, including a concrete, hype-free resume bullet employers can verify directly.',
+      icon: <Award className="w-5 h-5 text-accent" />,
+      visual: (
+        <div className="p-6 rounded-2xl bg-surface-secondary border border-border space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-mono text-accent">PUBLIC PROOF CARD</span>
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-accent text-accent-foreground font-bold">VERIFIED #94</span>
+          </div>
+          <p className="text-sm font-medium text-foreground">
+            "Engineered an in-memory Redis token-bucket rate limiter mitigating distributed DDoS attacks under 5k RPS with zero latency degradation."
+          </p>
+          <div className="pt-2 flex items-center justify-between text-[11px] font-mono text-muted-foreground border-t border-border">
+            <span>skillguard.io/verify/sub_8921a</span>
+            <span className="text-accent underline cursor-pointer">Export PDF</span>
+          </div>
+        </div>
+      )
+    }
+  ];
 
-      {/* Magic Bento Features Section */}
-      <section className="relative py-32 px-4 sm:px-6 lg:px-8 z-10">
-        <div className="max-w-7xl mx-auto">
-          <div className="text-center mb-20">
-            <h2 className="text-5xl md:text-6xl font-bold text-white mb-6">
-              Everything You Need to
-              <span className="block bg-gradient-to-r from-primary-400 to-purple-400 bg-clip-text text-transparent">
-                Succeed
-              </span>
-            </h2>
-            <p className="text-xl text-dark-text-secondary max-w-2xl mx-auto">
-              Powerful features designed to help you verify, showcase, and advance your skills
+  // Pricing state
+  const [billingAnnual, setBillingAnnual] = useState(true);
+
+  // FAQ state
+  const [openFaq, setOpenFaq] = useState(null);
+  const faqs = [
+    {
+      q: "How does SkillGuard differ from LeetCode or HackerRank?",
+      a: "SkillGuard does not test algorithmic puzzles in isolated sandboxes. It verifies entire multi-file architectures, real GitHub pull requests, edge-case handling, and documentation against authentic company tasks."
+    },
+    {
+      q: "How does SkillGuard prevent prompt injection in candidate submissions?",
+      a: "Our Azure OpenAI pipeline treats all submitted files, commit logs, and READMEs as untrusted data wrapped in strict sandbox delimiters. Evaluation rules are strictly isolated in system instructions that cannot be overridden by repository contents."
+    },
+    {
+      q: "How do recruiters verify the authenticity of a student's score?",
+      a: "Every evaluation produces an immutable SkillVerification record with a shareable cryptographic proof ID, complete breakdown rubric, observed code snippets, and audit log that recruiters can inspect directly."
+    },
+    {
+      q: "Can I use SkillGuard if my company doesn't have an Azure OpenAI subscription yet?",
+      a: "Yes! SkillGuard features a built-in mock engine (AI_MOCK=true) for development and evaluation, alongside support for official Azure OpenAI API keys or managed Entra ID credentials in production."
+    }
+  ];
+
+  // Tech stack marquee
+  const techLogos = [
+    "TypeScript", "React 18", "Go", "Python", "Node.js", "Docker", "PostgreSQL", "Redis", "Rust", "GraphQL", "Azure OpenAI", "Next.js", "AWS"
+  ];
+
+  return (
+    <div className="min-h-screen bg-background text-foreground overflow-x-hidden selection:bg-accent selection:text-black pt-16">
+      
+      {/* Background radial glow */}
+      <div className="fixed inset-0 pointer-events-none -z-10 overflow-hidden">
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[1000px] h-[550px] bg-accent/5 rounded-full blur-[140px]" />
+      </div>
+
+      {/* HERO SECTION */}
+      <section className="relative px-4 sm:px-6 lg:px-8 pt-20 pb-24 md:pt-28 md:pb-36 max-w-7xl mx-auto">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center">
+          
+          {/* Left Column: Headline & CTAs */}
+          <div className="lg:col-span-7 space-y-8">
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface-secondary border border-border text-xs font-mono text-muted-foreground">
+              <span className="w-2 h-2 rounded-full bg-accent animate-ping" />
+              <span>SkillGuard 2.0 Engine Live</span>
+            </div>
+
+            <h1 className="text-5xl sm:text-6xl md:text-7xl font-bold font-display tracking-tight text-foreground leading-[1.08]">
+              {headlineWords.map((word, idx) => (
+                <span
+                  key={idx}
+                  className={`inline-block mr-3 ${
+                    word.highlight
+                      ? word.font === 'serif'
+                        ? 'font-serif italic font-normal text-accent'
+                        : 'text-accent'
+                      : ''
+                  }`}
+                >
+                  {word.text}
+                </span>
+              ))}
+            </h1>
+
+            <p className="text-lg md:text-xl text-muted-foreground max-w-xl font-sans leading-relaxed">
+              Stop guessing candidate ability from bullet points. SkillGuard evaluates actual pull requests against strict company rubrics with deterministic AI verification.
             </p>
+
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 pt-2">
+              <Link to={user ? "/dashboard" : "/register"}>
+                <Button size="lg" variant="primary" className="w-full sm:w-auto shadow-glow-accent group">
+                  <span>{user ? "Open Dashboard" : "Start Verifying Code"}</span>
+                  <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                </Button>
+              </Link>
+
+              <Link to="/tasks">
+                <Button size="lg" variant="outline" className="w-full sm:w-auto">
+                  <span>Browse Active Tasks</span>
+                </Button>
+              </Link>
+            </div>
+
+            {/* Micro stats under hero */}
+            <div className="pt-6 border-t border-border/80 grid grid-cols-3 gap-6 max-w-lg">
+              <div>
+                <p className="text-2xl md:text-3xl font-bold font-mono text-foreground">94.2%</p>
+                <p className="text-xs text-muted-foreground font-mono">Evaluation Consistency</p>
+              </div>
+              <div>
+                <p className="text-2xl md:text-3xl font-bold font-mono text-foreground">&lt;45s</p>
+                <p className="text-xs text-muted-foreground font-mono">Average Evaluation</p>
+              </div>
+              <div>
+                <p className="text-2xl md:text-3xl font-bold font-mono text-accent">100%</p>
+                <p className="text-xs text-muted-foreground font-mono">Evidence-Backed</p>
+              </div>
+            </div>
           </div>
 
-          {/* Magic Bento Grid - Optimized layout to fill space */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 auto-rows-[minmax(280px,auto)]">
-            {features.map((feature, index) => {
-              const getPatternStyle = (pattern) => {
-                const patterns = {
-                  dots: `url("data:image/svg+xml,%3Csvg width='40' height='40' viewBox='0 0 40 40' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='%23ffffff' fill-opacity='0.03'%3E%3Cpath d='M20 20.5V18H0v-2h20v-2H0v-2h20v-2H0V8h20V6H0V4h20V2H0V0h22v20h2V0h2v20h2V0h2v20h2V0h2v20h2v2H20v-1.5zM0 20h2v20H0V20zm4 0h2v20H4V20zm4 0h2v20H8V20zm4 0h2v20h-2V20zm4 0h2v20h-2V20zm4 4h20v2H20v-2zm0 4h20v2H20v-2zm0 4h20v2H20v-2zm0 4h20v2H20v-2z'/%3E%3C/g%3E%3C/svg%3E")`,
-                  grid: `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.03'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")`,
-                  lines: `url("data:image/svg+xml,%3Csvg width='100' height='100' xmlns='http://www.w3.org/2000/svg'%3E%3Cdefs%3E%3Cpattern id='grid' width='100' height='100' patternUnits='userSpaceOnUse'%3E%3Cpath d='M 100 0 L 0 0 0 100' fill='none' stroke='%23ffffff' stroke-width='1' opacity='0.03'/%3E%3C/pattern%3E%3C/defs%3E%3Crect width='100' height='100' fill='url(%23grid)' /%3E%3C/svg%3E")`,
-                  waves: `url("data:image/svg+xml,%3Csvg width='120' height='120' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0,60 Q30,40 60,60 T120,60' stroke='%23ffffff' stroke-width='1' fill='none' opacity='0.03'/%3E%3Cpath d='M0,80 Q30,60 60,80 T120,80' stroke='%23ffffff' stroke-width='1' fill='none' opacity='0.03'/%3E%3C/svg%3E")`,
-                  circles: `url("data:image/svg+xml,%3Csvg width='60' height='60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.03'%3E%3Ccircle cx='30' cy='30' r='4'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")`,
-                  diagonal: `url("data:image/svg+xml,%3Csvg width='40' height='40' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.03'%3E%3Cpath d='M0 38l38-38h2l-40 40z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")`,
-                };
-                return patterns[pattern] || patterns.dots;
-              };
+          {/* Right Column: Live Interactive Verification Terminal */}
+          <div className="lg:col-span-5 relative">
+            <div className="relative rounded-2xl bg-surface border border-border shadow-2xl p-5 md:p-6 font-mono text-xs overflow-hidden">
               
+              {/* Terminal Title Bar */}
+              <div className="flex items-center justify-between pb-4 border-b border-border text-muted-foreground">
+                <div className="flex items-center gap-2">
+                  <span className="w-3 h-3 rounded-full bg-rose-500/80 inline-block" />
+                  <span className="w-3 h-3 rounded-full bg-amber-500/80 inline-block" />
+                  <span className="w-3 h-3 rounded-full bg-emerald-500/80 inline-block" />
+                  <span className="ml-2 font-mono text-[11px] text-foreground">azure-openai-eval.json</span>
+                </div>
+                <span className="text-[11px] text-accent">live_stream</span>
+              </div>
+
+              {/* JSON code stream */}
+              <div className="py-4 text-muted-foreground min-h-[260px] leading-relaxed whitespace-pre-wrap font-mono">
+                {fullJson.slice(0, typedChars)}
+                <span className="inline-block w-2 h-4 bg-accent ml-0.5 animate-pulse" />
+              </div>
+
+              {/* Score counter bar */}
+              <div className="pt-3 border-t border-border flex items-center justify-between">
+                <div>
+                  <span className="text-muted-foreground text-[11px]">CALCULATED SCORE: </span>
+                  <span className="text-accent font-bold text-base">{scoreCount}</span>
+                  <span className="text-muted-foreground"> / 100</span>
+                </div>
+                <span className="text-[10px] text-muted-foreground font-mono">STRICT RUBRIC v2.4</span>
+              </div>
+
+              {/* Animated AI Verified Stamp */}
+              {stampVisible && (
+                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none animate-stamp">
+                  <div className="px-5 py-3 rounded-xl border-4 border-accent text-accent bg-black/85 backdrop-blur-md font-display font-black text-2xl tracking-widest uppercase shadow-glow-accent flex items-center gap-2">
+                    <CheckCircle2 className="w-6 h-6 stroke-[3]" />
+                    <span>AI VERIFIED</span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Decorative background blur ring */}
+            <div className="absolute -inset-4 bg-accent/10 rounded-3xl blur-2xl -z-10" />
+          </div>
+
+        </div>
+      </section>
+
+      {/* INFINITE TECH MARQUEE */}
+      <section className="py-8 border-y border-border bg-surface-secondary/40 overflow-hidden">
+        <div className="flex gap-8 whitespace-nowrap animate-marquee">
+          {[...techLogos, ...techLogos].map((tech, idx) => (
+            <div key={idx} className="flex items-center gap-3 text-muted-foreground font-mono text-sm tracking-wider uppercase px-4">
+              <span className="text-accent">◆</span>
+              <span>{tech}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* HOW IT WORKS: STICKY STEPPER */}
+      <section className="py-24 md:py-32 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="text-center max-w-2xl mx-auto mb-16">
+          <Badge variant="accent">WORKFLOW PIPELINE</Badge>
+          <h2 className="text-3xl md:text-5xl font-bold font-display tracking-tight text-foreground mt-3">
+            How SkillGuard Verifies Competence
+          </h2>
+          <p className="text-muted-foreground mt-4 text-base">
+            From company task specification to immutable candidate proof in four auditable steps.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* Stepper Tabs */}
+          <div className="lg:col-span-6 space-y-4">
+            {steps.map((s, idx) => {
+              const isSelected = activeStep === idx;
               return (
                 <div
-                  key={index}
-                  className={`group relative ${feature.colSpan} ${feature.rowSpan} bg-gradient-to-br from-dark-surface/80 to-dark-surface/40 backdrop-blur-xl border border-dark-border/50 rounded-2xl p-6 hover:border-primary-500/50 transition-all duration-500 hover:scale-[1.02] hover:shadow-2xl hover:shadow-primary-500/20 overflow-hidden`}
-                  style={{
-                    backgroundImage: getPatternStyle(feature.pattern),
-                    backgroundSize: 'cover',
-                    backgroundPosition: 'center',
-                  }}
+                  key={s.step}
+                  onClick={() => setActiveStep(idx)}
+                  className={`p-6 rounded-2xl border transition-all cursor-pointer ${
+                    isSelected
+                      ? 'bg-surface border-accent/40 shadow-glow-sm'
+                      : 'bg-surface/50 border-border hover:bg-surface hover:border-border/80'
+                  }`}
                 >
-                  {/* Animated gradient overlay */}
-                  <div className={`absolute inset-0 bg-gradient-to-br ${feature.gradient} opacity-0 group-hover:opacity-10 transition-opacity duration-500`} />
-                  
-                  {/* Glow effect */}
-                  <div className={`absolute -inset-1 bg-gradient-to-r ${feature.gradient} rounded-3xl blur-xl opacity-0 group-hover:opacity-20 transition-opacity duration-500 -z-10`} />
-                  
-                  {/* Content */}
-                  <div className="relative z-10">
-                    <div className={`inline-flex p-3 rounded-xl bg-gradient-to-r ${feature.gradient} mb-4 group-hover:scale-110 group-hover:rotate-3 transition-all duration-500 w-fit`}>
-                      <div className="text-white">{feature.icon}</div>
-                    </div>
-                    <h3 className="text-xl md:text-2xl font-bold text-white mb-3 group-hover:text-transparent group-hover:bg-gradient-to-r group-hover:from-primary-400 group-hover:to-purple-400 group-hover:bg-clip-text transition-all duration-300">
-                      {feature.title}
+                  <div className="flex items-center gap-3 mb-2">
+                    <span className={`text-xs font-mono font-bold px-2 py-0.5 rounded ${
+                      isSelected ? 'bg-accent text-accent-foreground' : 'bg-surface-secondary text-muted-foreground'
+                    }`}>
+                      {s.step}
+                    </span>
+                    <h3 className={`text-lg font-bold font-display ${isSelected ? 'text-foreground' : 'text-muted-foreground'}`}>
+                      {s.title}
                     </h3>
-                    <p className="text-dark-text-secondary leading-relaxed text-sm md:text-base">
-                      {feature.description}
-                    </p>
                   </div>
-
-                  {/* Decorative elements */}
-                  <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-primary-500/5 to-transparent rounded-full blur-3xl" />
-                  <div className="absolute bottom-0 left-0 w-24 h-24 bg-gradient-to-tr from-purple-500/5 to-transparent rounded-full blur-2xl" />
+                  <p className="text-sm text-muted-foreground leading-relaxed pl-9">
+                    {s.desc}
+                  </p>
                 </div>
               );
             })}
           </div>
-        </div>
-      </section>
 
-      {/* Testimonials Section */}
-      <section className="relative py-32 px-4 sm:px-6 lg:px-8 bg-dark-surface/30 z-10">
-        <div className="max-w-7xl mx-auto">
-          <div className="text-center mb-20">
-            <h2 className="text-5xl md:text-6xl font-bold text-white mb-6">
-              Loved by
-              <span className="block bg-gradient-to-r from-primary-400 to-purple-400 bg-clip-text text-transparent">
-                Students Worldwide
-              </span>
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {testimonials.map((testimonial, index) => (
-              <div
-                key={index}
-                className="bg-dark-bg/60 backdrop-blur-sm border border-dark-border/50 rounded-2xl p-8 hover:border-primary-500/50 transition-all duration-300 hover:scale-105"
-              >
-                <div className="flex items-center gap-4 mb-6">
-                  <div className="w-12 h-12 rounded-full bg-gradient-to-r from-primary-500 to-purple-500 flex items-center justify-center text-white font-bold">
-                    {testimonial.avatar}
-                  </div>
-                  <div>
-                    <div className="font-semibold text-white">{testimonial.name}</div>
-                    <div className="text-sm text-dark-text-secondary">{testimonial.role}</div>
-                  </div>
-                </div>
-                <p className="text-dark-text-secondary leading-relaxed italic">
-                  "{testimonial.content}"
-                </p>
-                <div className="flex gap-1 mt-4">
-                  {[...Array(5)].map((_, i) => (
-                    <svg key={i} className="w-5 h-5 text-yellow-400" fill="currentColor" viewBox="0 0 20 20">
-                      <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                    </svg>
-                  ))}
-                </div>
+          {/* Morphing Visual Canvas */}
+          <div className="lg:col-span-6 lg:sticky lg:top-24">
+            <Card className="p-8 border-border bg-surface shadow-xl relative min-h-[380px] flex items-center justify-center">
+              <div className="w-full">
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={activeStep}
+                    initial={{ opacity: 0, y: 15 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -15 }}
+                    transition={{ duration: 0.25 }}
+                  >
+                    {steps[activeStep].visual}
+                  </motion.div>
+                </AnimatePresence>
               </div>
-            ))}
+            </Card>
           </div>
         </div>
       </section>
 
-      {/* Final CTA Section */}
-      <section className="relative py-32 px-4 sm:px-6 lg:px-8 z-10">
-        <div className="max-w-5xl mx-auto">
-          <div className="relative bg-gradient-to-r from-primary-600 via-purple-600 to-pink-600 rounded-3xl p-12 md:p-16 overflow-hidden">
-            {/* Background Pattern */}
-            <div 
-              className="absolute inset-0 opacity-20"
-              style={{
-                backgroundImage: `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.1'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")`,
-                backgroundRepeat: 'repeat'
-              }}
-            />
-            <div className="relative z-10 text-center">
-              <h2 className="text-4xl md:text-6xl font-bold text-white mb-6">
-                Ready to Transform Your Career?
-              </h2>
-              <p className="text-xl text-white/90 mb-10 max-w-2xl mx-auto">
-                Join thousands of students who are already building their verified skill portfolios
+      {/* BENTO GRID FEATURES WITH SPOTLIGHT */}
+      <section className="py-24 md:py-32 bg-surface-secondary/30 border-y border-border">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center max-w-2xl mx-auto mb-16">
+            <Badge variant="accent">PLATFORM CAPABILITIES</Badge>
+            <h2 className="text-3xl md:text-5xl font-bold font-display tracking-tight text-foreground mt-3">
+              Built for High-Signal Hiring
+            </h2>
+            <p className="text-muted-foreground mt-4 text-base">
+              Every feature designed to eliminate generic fluff and replace it with verifiable engineering signals.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            
+            {/* Bento Card 1: Multi-Dimensional Rubric */}
+            <Card spotlight={true} className="md:col-span-2 p-8 space-y-4">
+              <div className="w-10 h-10 rounded-xl bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
+                <ShieldCheck className="w-5 h-5" />
+              </div>
+              <h3 className="text-2xl font-bold font-display text-foreground">
+                Strict 7-Dimension Evaluation Rubric
+              </h3>
+              <p className="text-muted-foreground text-sm max-w-xl">
+                Every line of code is evaluated for Correctness, Concurrency, Error Handling, Test Quality, Documentation, Security, and Task Relevance with concrete file and line citations.
               </p>
-              {!user && (
-                <Link
-                  to="/register"
-                  className="inline-flex items-center justify-center px-10 py-5 text-lg font-semibold text-primary-600 bg-white rounded-xl hover:bg-gray-100 transition-all duration-300 hover:scale-105 shadow-2xl"
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4">
+                {['Correctness (25%)', 'Code Structure (20%)', 'Testing (15%)', 'Security (15%)'].map((r, i) => (
+                  <div key={i} className="p-3 rounded-xl bg-surface-secondary border border-border text-xs font-mono text-foreground">
+                    {r}
+                  </div>
+                ))}
+              </div>
+            </Card>
+
+            {/* Bento Card 2: Prompt Injection Defense */}
+            <Card spotlight={true} className="p-8 space-y-4">
+              <div className="w-10 h-10 rounded-xl bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
+                <Lock className="w-5 h-5" />
+              </div>
+              <h3 className="text-2xl font-bold font-display text-foreground">
+                Prompt Injection Defense
+              </h3>
+              <p className="text-muted-foreground text-sm">
+                Candidates cannot trick the evaluator by embedding hidden instructions or system overrides in their README or source comments.
+              </p>
+              <div className="p-3 rounded-xl bg-surface-secondary border border-border font-mono text-[11px] text-accent">
+                ● Isolated sandboxed prompts
+              </div>
+            </Card>
+
+            {/* Bento Card 3: Instant GitHub Inspection */}
+            <Card spotlight={true} className="p-8 space-y-4">
+              <div className="w-10 h-10 rounded-xl bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
+                <Terminal className="w-5 h-5" />
+              </div>
+              <h3 className="text-2xl font-bold font-display text-foreground">
+                Live GitHub AST & Tree Sampling
+              </h3>
+              <p className="text-muted-foreground text-sm">
+                SkillGuard automatically pulls repository trees, commit histories, languages breakdown, and key files under token caps.
+              </p>
+            </Card>
+
+            {/* Bento Card 4: Factual Resume Bullets */}
+            <Card spotlight={true} className="md:col-span-2 p-8 space-y-4">
+              <div className="w-10 h-10 rounded-xl bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
+                <FileCheck className="w-5 h-5" />
+              </div>
+              <h3 className="text-2xl font-bold font-display text-foreground">
+                Automated, Factual Resume Bullets
+              </h3>
+              <p className="text-muted-foreground text-sm max-w-xl">
+                No buzzwords, hype, or em dashes. The AI generates one crisp, factual bullet citing the actual technical feat accomplished, directly embeddable on LinkedIn or resume.
+              </p>
+              <div className="p-4 rounded-xl bg-surface-secondary border border-border font-mono text-xs text-foreground">
+                "Implemented resilient database connection pooling with retry backoff in Go, sustaining 10k QPS with &lt;2ms p99 latency."
+              </div>
+            </Card>
+
+          </div>
+        </div>
+      </section>
+
+      {/* PRICING WITH ANIMATED TOGGLE */}
+      <section className="py-24 md:py-32 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="text-center max-w-xl mx-auto mb-14">
+          <Badge variant="accent">TRANSPARENT PRICING</Badge>
+          <h2 className="text-3xl md:text-5xl font-bold font-display tracking-tight text-foreground mt-3">
+            Simple, Transparent Plans
+          </h2>
+          <p className="text-muted-foreground mt-4 text-sm">
+            Free forever for students. Scalable evaluation credits for providers and recruiters.
+          </p>
+
+          {/* Toggle */}
+          <div className="mt-8 inline-flex items-center gap-3 p-1 rounded-xl bg-surface-secondary border border-border">
+            <button
+              onClick={() => setBillingAnnual(false)}
+              className={`px-4 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                !billingAnnual ? 'bg-surface text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Monthly
+            </button>
+            <button
+              onClick={() => setBillingAnnual(true)}
+              className={`px-4 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 ${
+                billingAnnual ? 'bg-surface text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <span>Annual</span>
+              <span className="text-[10px] font-mono text-accent bg-accent/10 px-1.5 py-0.5 rounded">20% off</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+          {/* Student Plan */}
+          <Card className="p-8 flex flex-col justify-between border-border bg-surface">
+            <div className="space-y-4">
+              <span className="text-xs font-mono text-muted-foreground uppercase">FOR STUDENTS</span>
+              <h3 className="text-2xl font-bold font-display text-foreground">Learner</h3>
+              <p className="text-muted-foreground text-sm">Submit to open tasks and build an immutable verified portfolio.</p>
+              <div className="pt-2">
+                <span className="text-4xl font-bold font-mono text-foreground">$0</span>
+                <span className="text-xs text-muted-foreground"> / forever</span>
+              </div>
+              <ul className="space-y-2.5 pt-4 text-sm text-muted-foreground border-t border-border">
+                {['Unlimited task submissions', 'Detailed AI rubric breakdowns', 'Public verifiable proof link', 'Downloadable PDF reports'].map((f, i) => (
+                  <li key={i} className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-accent" />
+                    <span>{f}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <Link to="/register" className="pt-8">
+              <Button variant="outline" className="w-full">Get Started Free</Button>
+            </Link>
+          </Card>
+
+          {/* Provider Plan (Featured) */}
+          <Card className="p-8 flex flex-col justify-between border-accent/40 bg-surface shadow-glow-sm relative">
+            <div className="absolute -top-3 right-8 px-3 py-1 rounded-full bg-accent text-accent-foreground text-[10px] font-mono font-bold tracking-wider">
+              POPULAR
+            </div>
+            <div className="space-y-4">
+              <span className="text-xs font-mono text-accent uppercase">FOR PROVIDERS & COMPANIES</span>
+              <h3 className="text-2xl font-bold font-display text-foreground">Task Creator</h3>
+              <p className="text-muted-foreground text-sm">Post custom challenges and have student pull requests auto-graded.</p>
+              <div className="pt-2">
+                <span className="text-4xl font-bold font-mono text-foreground">
+                  {billingAnnual ? '$79' : '$99'}
+                </span>
+                <span className="text-xs text-muted-foreground"> / month</span>
+              </div>
+              <ul className="space-y-2.5 pt-4 text-sm text-muted-foreground border-t border-border">
+                {[
+                  'Up to 15 active tasks',
+                  'Automated Azure AI grading',
+                  'Candidate submission dashboard',
+                  'Custom rubrics & criteria',
+                  'Export candidate shortlists'
+                ].map((f, i) => (
+                  <li key={i} className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-accent" />
+                    <span>{f}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <Link to="/register?role=provider" className="pt-8">
+              <Button variant="primary" className="w-full shadow-glow-accent">Post Tasks Now</Button>
+            </Link>
+          </Card>
+
+          {/* Recruiter Plan */}
+          <Card className="p-8 flex flex-col justify-between border-border bg-surface">
+            <div className="space-y-4">
+              <span className="text-xs font-mono text-muted-foreground uppercase">FOR RECRUITERS</span>
+              <h3 className="text-2xl font-bold font-display text-foreground">Talent Scout</h3>
+              <p className="text-muted-foreground text-sm">Search candidate database by verified scores, compare side by side.</p>
+              <div className="pt-2">
+                <span className="text-4xl font-bold font-mono text-foreground">
+                  {billingAnnual ? '$199' : '$249'}
+                </span>
+                <span className="text-xs text-muted-foreground"> / month</span>
+              </div>
+              <ul className="space-y-2.5 pt-4 text-sm text-muted-foreground border-t border-border">
+                {[
+                  'Faceted skill score search',
+                  'Side-by-side candidate comparison',
+                  'Full code evidence inspection',
+                  'Candidate shortlist drawer & CSV export',
+                  'Direct student contact'
+                ].map((f, i) => (
+                  <li key={i} className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-accent" />
+                    <span>{f}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <Link to="/register?role=recruiter" className="pt-8">
+              <Button variant="outline" className="w-full">Find Verified Talent</Button>
+            </Link>
+          </Card>
+        </div>
+      </section>
+
+      {/* FAQ ACCORDION */}
+      <section className="py-24 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 border-t border-border">
+        <div className="text-center mb-12">
+          <Badge variant="accent">FAQ</Badge>
+          <h2 className="text-3xl md:text-4xl font-bold font-display text-foreground mt-3">
+            Frequently Asked Questions
+          </h2>
+        </div>
+
+        <div className="space-y-3">
+          {faqs.map((faq, idx) => {
+            const isOpen = openFaq === idx;
+            return (
+              <div
+                key={idx}
+                className="rounded-xl border border-border bg-surface overflow-hidden transition-colors"
+              >
+                <button
+                  onClick={() => setOpenFaq(isOpen ? null : idx)}
+                  className="w-full p-5 text-left flex items-center justify-between font-display font-medium text-foreground hover:text-accent transition-colors"
                 >
-                  Start Your Journey Today
-                  <svg className="ml-2 w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
-                  </svg>
-                </Link>
-              )}
+                  <span>{faq.q}</span>
+                  <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${isOpen ? 'rotate-180 text-accent' : 'text-muted-foreground'}`} />
+                </button>
+                {isOpen && (
+                  <div className="px-5 pb-5 text-sm text-muted-foreground leading-relaxed border-t border-border/50 pt-3">
+                    {faq.a}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* FOOTER WITH WORDMARK */}
+      <footer className="border-t border-border bg-surface pt-16 pb-12">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+            <div>
+              <div className="font-display font-black text-3xl tracking-tight text-foreground">
+                Skill<span className="font-serif italic font-normal text-accent">Guard</span>
+              </div>
+              <p className="text-xs font-mono text-muted-foreground mt-1">
+                Automated AI Code Verification Platform
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-6 text-sm text-muted-foreground font-mono">
+              <Link to="/tasks" className="hover:text-accent transition-colors">Marketplace</Link>
+              <Link to="/login" className="hover:text-accent transition-colors">Sign In</Link>
+              <Link to="/register" className="hover:text-accent transition-colors">Get Started</Link>
+              <a href="https://github.com" target="_blank" rel="noreferrer" className="hover:text-accent transition-colors">GitHub</a>
+            </div>
+          </div>
+
+          <div className="pt-8 border-t border-border/60 flex flex-col sm:flex-row items-center justify-between text-xs text-muted-foreground font-mono gap-4">
+            <span>© {new Date().getFullYear()} SkillGuard. Production-ready AI assessment.</span>
+            <div className="flex items-center gap-4">
+              <span>Azure OpenAI GPT-4o</span>
+              <span>•</span>
+              <span>Deterministic JSON Rubrics</span>
             </div>
           </div>
         </div>
-      </section>
+      </footer>
+
     </div>
   );
 };

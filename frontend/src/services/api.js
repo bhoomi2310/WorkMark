@@ -2,15 +2,15 @@ import axios from 'axios';
 
 const API_URL = import.meta.env.VITE_API_URL || '/api';
 
-// Create axios instance
 const api = axios.create({
   baseURL: API_URL,
   headers: {
     'Content-Type': 'application/json',
   },
+  withCredentials: true,
 });
 
-// Add token to requests
+// Request interceptor to attach JWT
 api.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('token');
@@ -19,38 +19,26 @@ api.interceptors.request.use(
     }
     return config;
   },
-  (error) => {
-    return Promise.reject(error);
-  }
+  (error) => Promise.reject(error)
 );
 
-// Handle errors
+// Response interceptor for auth errors
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    // Network error
     if (!error.response) {
-      console.error('Network error:', error.message);
-      return Promise.reject(new Error('Unable to connect to server. Please check if the backend is running.'));
+      return Promise.reject(new Error('Unable to connect to SkillGuard API. Please ensure backend is running.'));
     }
 
-    // 401 Unauthorized
     if (error.response?.status === 401) {
       localStorage.removeItem('token');
-      // Only redirect if not already on login/register page
-      if (!window.location.pathname.includes('/login') && !window.location.pathname.includes('/register')) {
+      if (
+        !window.location.pathname.includes('/login') && 
+        !window.location.pathname.includes('/register') &&
+        window.location.pathname !== '/'
+      ) {
         window.location.href = '/login';
       }
-    }
-
-    // Log error in development
-    if (import.meta.env.DEV) {
-      console.error('API Error:', {
-        url: error.config?.url,
-        method: error.config?.method,
-        status: error.response?.status,
-        message: error.response?.data?.message || error.message,
-      });
     }
 
     return Promise.reject(error);
@@ -86,14 +74,25 @@ export const taskService = {
 
 // Submission Service
 export const submissionService = {
-  createSubmission: (submissionData) =>
-    api.post('/submissions', submissionData).then((res) => res.data),
+  createSubmission: (submissionData) => {
+    // If formData is passed (for file upload)
+    if (submissionData instanceof FormData) {
+      return api.post('/submissions', submissionData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      }).then((res) => res.data);
+    }
+    return api.post('/submissions', submissionData).then((res) => res.data);
+  },
   getMySubmissions: () =>
     api.get('/submissions/my-submissions').then((res) => res.data),
   getSubmission: (id) =>
     api.get(`/submissions/${id}`).then((res) => res.data),
   getTaskSubmissions: (taskId) =>
     api.get(`/submissions/task/${taskId}`).then((res) => res.data),
+  retryEvaluation: (id) =>
+    api.post(`/submissions/${id}/retry-evaluation`).then((res) => res.data),
+  getPublicVerification: (id) =>
+    api.get(`/submissions/verify/${id}`).then((res) => res.data),
 };
 
 // Recruiter Service
@@ -103,24 +102,9 @@ export const recruiterService = {
   getStudentProfile: (studentId) =>
     api.get(`/recruiter/student/${studentId}`).then((res) => res.data),
   getVerificationReport: (verificationId) =>
-    api
-      .get(`/recruiter/verification/${verificationId}`)
-      .then((res) => res.data),
+    api.get(`/recruiter/verification/${verificationId}`).then((res) => res.data),
   getStudentSummary: (studentId) =>
-    api
-      .get(`/recruiter/student/${studentId}/summary`, {
-        responseType: 'blob',
-      })
-      .then((res) => {
-        const url = window.URL.createObjectURL(new Blob([res.data]));
-        const link = document.createElement('a');
-        link.href = url;
-        link.setAttribute('download', `student-${studentId}-summary.json`);
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-      }),
+    api.get(`/recruiter/student/${studentId}/summary`).then((res) => res.data),
 };
 
 export default api;
-

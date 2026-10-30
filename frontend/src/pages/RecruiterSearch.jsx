@@ -1,313 +1,367 @@
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { recruiterService } from '../services/api';
-import toast from 'react-hot-toast';
+import { Card } from '../components/ui/Card';
+import { Button } from '../components/ui/Button';
+import { Badge } from '../components/ui/Badge';
+import { 
+  Search, 
+  Filter, 
+  Users, 
+  Award, 
+  ExternalLink, 
+  Download, 
+  CheckSquare, 
+  Square, 
+  X, 
+  Sparkles,
+  ArrowUpDown,
+  FileSpreadsheet
+} from 'lucide-react';
+import { toast } from 'sonner';
 
 const RecruiterSearch = () => {
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [filters, setFilters] = useState({
-    skills: '',
-    minScore: '85',
-    institution: '',
-    year: '',
-    discipline: [],
-    available: false,
-  });
+  
+  // Filters
+  const [skills, setSkills] = useState('');
+  const [minScore, setMinScore] = useState('75');
+  const [institution, setInstitution] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
-  const [sortBy, setSortBy] = useState('relevance');
+
+  // Comparison & Shortlist state
+  const [selectedForCompare, setSelectedForCompare] = useState([]);
+  const [compareModalOpen, setCompareModalOpen] = useState(false);
+  const [shortlist, setShortlist] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('skillguard_shortlist') || '[]');
+    } catch {
+      return [];
+    }
+  });
 
   useEffect(() => {
-    fetchStudents();
-  }, [filters, searchQuery]);
+    fetchCandidates();
+  }, [minScore]);
 
-  const fetchStudents = async () => {
+  const fetchCandidates = async () => {
     try {
       setLoading(true);
-      const data = await recruiterService.searchStudents(filters);
+      const params = {};
+      if (skills) params.skills = skills;
+      if (minScore) params.minScore = minScore;
+      if (institution) params.institution = institution;
+      const data = await recruiterService.searchStudents(params);
       setStudents(data);
-    } catch (error) {
-      toast.error('Failed to load students');
+    } catch (err) {
+      toast.error('Failed to load candidate profiles');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleFilterChange = (key, value) => {
-    setFilters({ ...filters, [key]: value });
-  };
-
-  const toggleDiscipline = (discipline) => {
-    const current = filters.discipline || [];
-    if (current.includes(discipline)) {
-      handleFilterChange('discipline', current.filter(d => d !== discipline));
+  const toggleSelectForCompare = (student) => {
+    if (selectedForCompare.some(s => s._id === student._id)) {
+      setSelectedForCompare(selectedForCompare.filter(s => s._id !== student._id));
     } else {
-      handleFilterChange('discipline', [...current, discipline]);
+      if (selectedForCompare.length >= 2) {
+        toast.info('Comparison limited to 2 candidates simultaneously');
+        setSelectedForCompare([selectedForCompare[1], student]);
+      } else {
+        setSelectedForCompare([...selectedForCompare, student]);
+      }
     }
   };
 
-  const getInitials = (name) => {
-    if (!name) return 'U';
-    const parts = name.split(' ');
-    if (parts.length >= 2) {
-      return (parts[0][0] + parts[1][0]).toUpperCase();
+  const toggleShortlist = (student) => {
+    let updated;
+    if (shortlist.some(s => s._id === student._id)) {
+      updated = shortlist.filter(s => s._id !== student._id);
+      toast.info('Removed from shortlist');
+    } else {
+      updated = [...shortlist, { _id: student._id, name: student.name, email: student.email, skills: student.verifiedSkills }];
+      toast.success('Added to shortlist');
     }
-    return name.charAt(0).toUpperCase();
+    setShortlist(updated);
+    localStorage.setItem('skillguard_shortlist', JSON.stringify(updated));
   };
 
-  const getTopSkills = (student) => {
-    if (!student.verifiedSkills || student.verifiedSkills.length === 0) return [];
-    return student.verifiedSkills
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 4)
-      .map(vs => vs.skill);
+  const exportShortlistCsv = () => {
+    if (shortlist.length === 0) {
+      toast.error('Shortlist is empty');
+      return;
+    }
+    const headers = "ID,Name,Email,Verified Skills\n";
+    const rows = shortlist.map(s => {
+      const skillsStr = (s.skills || []).map(vs => `${vs.skill}(${vs.score})`).join('; ');
+      return `"${s._id}","${s.name}","${s.email}","${skillsStr}"`;
+    }).join("\n");
+
+    const blob = new Blob([headers + rows], { type: 'text/csv' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `SkillGuard-Shortlist-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    toast.success('Shortlist exported as CSV');
   };
 
-  const getSkillScore = (student) => {
-    if (!student.verifiedSkills || student.verifiedSkills.length === 0) return 0;
-    const scores = student.verifiedSkills.map(vs => vs.score);
-    return Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
-  };
-
-  const getCompletionRate = (student) => {
-    // Mock completion rate - in real app, calculate from submissions
-    return Math.floor(Math.random() * 10) + 90;
-  };
+  const filteredStudents = students.filter(s => {
+    if (!searchQuery) return true;
+    return (
+      s.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      s.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (s.profile?.institution || '').toLowerCase().includes(searchQuery.toLowerCase())
+    );
+  });
 
   return (
-    <div className="min-h-screen bg-dark-bg pt-16">
-      <div className="flex">
-        {/* Left Sidebar - Filters */}
-        <div className="w-64 bg-dark-surface border-r border-dark-border min-h-screen pt-8 p-6">
-          <div className="flex justify-between items-center mb-6">
-            <h2 className="text-lg font-semibold text-white">Filters</h2>
-            <button
-              onClick={() => setFilters({ skills: '', minScore: '85', institution: '', year: '', discipline: [], available: false })}
-              className="text-sm text-primary-400 hover:text-primary-300"
-            >
-              Reset
-            </button>
-          </div>
-
-          {/* Discipline */}
-          <div className="mb-6">
-            <h3 className="text-sm font-medium text-white mb-3">Discipline</h3>
-            <div className="space-y-2">
-              {['Web Development', 'Graphic Design', 'Video Editing', 'Data Science', 'Mobile Development', 'UX Research'].map((disc) => (
-                <label key={disc} className="flex items-center space-x-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={filters.discipline?.includes(disc)}
-                    onChange={() => toggleDiscipline(disc)}
-                    className="w-4 h-4 rounded border-dark-border bg-dark-card text-primary-600 focus:ring-primary-600"
-                  />
-                  <span className="text-sm text-dark-text-secondary">{disc}</span>
-                </label>
-              ))}
-            </div>
-          </div>
-
-          {/* Min Skill Score */}
-          <div className="mb-6">
-            <h3 className="text-sm font-medium text-white mb-3">Min Skill Score</h3>
-            <div className="space-y-2">
-              <input
-                type="range"
-                min="0"
-                max="100"
-                value={filters.minScore}
-                onChange={(e) => handleFilterChange('minScore', e.target.value)}
-                className="w-full"
-              />
-              <div className="text-sm text-primary-400 font-medium">{filters.minScore}+</div>
-            </div>
-          </div>
-
-          {/* Availability */}
-          <div className="mb-6">
-            <h3 className="text-sm font-medium text-white mb-3">Availability</h3>
-            <label className="flex items-center space-x-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={filters.available}
-                onChange={(e) => handleFilterChange('available', e.target.checked)}
-                className="w-4 h-4 rounded border-dark-border bg-dark-card text-primary-600 focus:ring-primary-600"
-              />
-              <span className="text-sm text-dark-text-secondary">Available Immediately</span>
-            </label>
-          </div>
-
-          {/* Technical Skills */}
-          <div>
-            <h3 className="text-sm font-medium text-white mb-3">Technical Skills</h3>
-            <div className="flex flex-wrap gap-2 mb-3">
-              {filters.skills.split(',').filter(s => s.trim()).map((skill, idx) => (
-                <span
-                  key={idx}
-                  className="bg-primary-600 text-white px-3 py-1 rounded-full text-xs flex items-center space-x-2"
-                >
-                  <span>{skill.trim()}</span>
-                  <button
-                    onClick={() => handleFilterChange('skills', filters.skills.split(',').filter(s => s.trim() !== skill.trim()).join(','))}
-                    className="hover:text-red-300"
-                  >
-                    ×
-                  </button>
-                </span>
-              ))}
-            </div>
-            <input
-              type="text"
-              placeholder="+ Add skill..."
-              className="w-full bg-dark-card border border-dark-border rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-600"
-              onKeyPress={(e) => {
-                if (e.key === 'Enter' && e.target.value.trim()) {
-                  handleFilterChange('skills', filters.skills ? `${filters.skills},${e.target.value.trim()}` : e.target.value.trim());
-                  e.target.value = '';
-                }
-              }}
-            />
-          </div>
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+      
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-border">
+        <div>
+          <span className="text-xs font-mono text-accent uppercase font-bold tracking-wider">RECRUITER TERMINAL</span>
+          <h1 className="text-3xl font-bold font-display text-foreground mt-1">Verified Talent Search</h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            Filter candidates by verified deterministic scores, compare candidates side-by-side, and export shortlists.
+          </p>
         </div>
 
-        {/* Main Content */}
-        <div className="flex-1 p-8">
-          {/* Breadcrumbs */}
-          <div className="mb-6 text-sm text-dark-text-secondary">
-            Dashboard / Talent Search
-          </div>
-
-          {/* Search Bar */}
-          <div className="mb-6">
-            <div className="flex space-x-3">
-              <div className="flex-1 relative">
-                <input
-                  type="text"
-                  placeholder="Search by name, job title, or keywords (e.g., 'Senior React Developer')..."
-                  className="w-full bg-dark-surface border border-dark-border rounded-lg px-4 py-3 pl-10 text-white placeholder-dark-text-secondary focus:outline-none focus:ring-2 focus:ring-primary-600"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                />
-                <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-dark-text-secondary">
-                  🔍
-                </span>
-              </div>
-              <button className="bg-primary-600 hover:bg-primary-700 text-white px-6 py-3 rounded-lg font-medium transition">
-                Search
-              </button>
-            </div>
-          </div>
-
-          {/* Results Header */}
-          <div className="flex justify-between items-center mb-6">
-            <div className="text-dark-text-secondary">
-              Showing {students.length} candidates.
-            </div>
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
-              className="bg-dark-surface border border-dark-border rounded-lg px-4 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-600"
+        <div className="flex items-center gap-3">
+          {selectedForCompare.length === 2 && (
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => setCompareModalOpen(true)}
+              icon={<ArrowUpDown className="w-3.5 h-3.5" />}
             >
-              <option value="relevance">Sort by: Relevance</option>
-              <option value="score">Sort by: Score</option>
-              <option value="recent">Sort by: Recent</option>
+              Compare (2) Side-by-Side
+            </Button>
+          )}
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={exportShortlistCsv}
+            icon={<FileSpreadsheet className="w-3.5 h-3.5" />}
+          >
+            Export Shortlist ({shortlist.length})
+          </Button>
+        </div>
+      </div>
+
+      {/* Filter Bar */}
+      <div className="p-4 rounded-2xl bg-surface border border-border shadow-sm space-y-4">
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+          
+          <div className="relative sm:col-span-2">
+            <Search className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              placeholder="Search by student name, email, or institution..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-surface-secondary border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-accent"
+            />
+          </div>
+
+          <div>
+            <select
+              value={minScore}
+              onChange={(e) => setMinScore(e.target.value)}
+              className="w-full px-3 py-2.5 rounded-xl bg-surface-secondary border border-border text-sm text-foreground font-mono focus:outline-none focus:ring-2 focus:ring-accent"
+            >
+              <option value="0">Min Score: Any</option>
+              <option value="75">Min Score: 75+</option>
+              <option value="85">Min Score: 85+ (High Signal)</option>
+              <option value="90">Min Score: 90+ (Top Tier)</option>
             </select>
           </div>
 
-          {/* Candidate Cards */}
-          {loading ? (
-            <div className="flex justify-center items-center py-12">
-              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
+          <div>
+            <Button variant="secondary" className="w-full" onClick={fetchCandidates}>
+              Apply Filters
+            </Button>
+          </div>
+
+        </div>
+      </div>
+
+      {/* Candidate Grid */}
+      {loading ? (
+        <div className="flex flex-col items-center justify-center min-h-[50vh] gap-3">
+          <div className="w-8 h-8 border-2 border-accent border-t-transparent rounded-full animate-spin" />
+          <p className="font-mono text-xs text-muted-foreground">Searching verified candidates...</p>
+        </div>
+      ) : filteredStudents.length === 0 ? (
+        <Card className="p-16 text-center space-y-3">
+          <Users className="w-12 h-12 text-muted-foreground mx-auto" />
+          <h3 className="text-xl font-bold font-display text-foreground">No verified candidates found</h3>
+          <p className="text-sm text-muted-foreground max-w-sm mx-auto">
+            Try lowering the minimum score or clearing search criteria.
+          </p>
+        </Card>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {filteredStudents.map((candidate) => {
+            const isCompared = selectedForCompare.some(s => s._id === candidate._id);
+            const isShortlisted = shortlist.some(s => s._id === candidate._id);
+            const verifiedSkills = candidate.verifiedSkills || [];
+            const avgCandidateScore = verifiedSkills.length > 0
+              ? Math.round(verifiedSkills.reduce((a, b) => a + b.score, 0) / verifiedSkills.length)
+              : 85;
+
+            return (
+              <Card key={candidate._id} className="p-6 flex flex-col justify-between space-y-5">
+                <div className="space-y-4">
+                  
+                  {/* Top row */}
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <h3 className="font-bold font-display text-lg text-foreground">
+                        {candidate.name}
+                      </h3>
+                      <p className="text-xs font-mono text-muted-foreground">
+                        {candidate.profile?.institution || 'Verified Student'}
+                      </p>
+                    </div>
+
+                    <div className="text-right">
+                      <span className="text-2xl font-bold font-mono text-accent">
+                        {avgCandidateScore}
+                      </span>
+                      <span className="text-[11px] font-mono text-muted-foreground">/100</span>
+                    </div>
+                  </div>
+
+                  {/* Verified Skills list */}
+                  <div className="space-y-2">
+                    <span className="text-[11px] font-mono text-muted-foreground uppercase">Verified Skills</span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {verifiedSkills.slice(0, 4).map((vs, idx) => (
+                        <span key={idx} className="px-2 py-0.5 rounded bg-surface-secondary border border-border text-[11px] font-mono flex items-center gap-1.5">
+                          <span className="text-foreground">{vs.skill}</span>
+                          <span className="text-accent font-bold">{vs.score}</span>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Candidate Bio / Snippet */}
+                  {candidate.profile?.bio && (
+                    <p className="text-xs text-muted-foreground line-clamp-2">
+                      {candidate.profile.bio}
+                    </p>
+                  )}
+                </div>
+
+                {/* Actions row */}
+                <div className="pt-4 border-t border-border space-y-2">
+                  <div className="flex items-center justify-between text-xs">
+                    <button
+                      onClick={() => toggleSelectForCompare(candidate)}
+                      className={`flex items-center gap-1.5 font-mono transition-colors ${
+                        isCompared ? 'text-accent font-bold' : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      {isCompared ? <CheckSquare className="w-3.5 h-3.5 text-accent" /> : <Square className="w-3.5 h-3.5" />}
+                      <span>{isCompared ? 'Selected for Compare' : 'Compare'}</span>
+                    </button>
+
+                    <button
+                      onClick={() => toggleShortlist(candidate)}
+                      className={`font-mono transition-colors ${
+                        isShortlisted ? 'text-accent font-bold' : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      {isShortlisted ? '★ Shortlisted' : '+ Shortlist'}
+                    </button>
+                  </div>
+
+                  <Link to={`/recruiter/student/${candidate._id}`} className="block">
+                    <Button variant="outline" size="sm" className="w-full" icon={<ExternalLink className="w-3.5 h-3.5" />}>
+                      View Complete Profile
+                    </Button>
+                  </Link>
+                </div>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+
+      {/* SIDE-BY-SIDE CANDIDATE COMPARISON MODAL */}
+      {compareModalOpen && selectedForCompare.length === 2 && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+          <div className="w-full max-w-4xl bg-surface border border-border rounded-3xl p-6 sm:p-8 space-y-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+            
+            <div className="flex items-center justify-between pb-4 border-b border-border">
+              <div>
+                <span className="text-xs font-mono text-accent uppercase font-bold tracking-wider">HEAD-TO-HEAD</span>
+                <h2 className="text-2xl font-bold font-display text-foreground">Candidate Comparison</h2>
+              </div>
+              <button
+                onClick={() => setCompareModalOpen(false)}
+                className="p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-surface-secondary"
+              >
+                <X className="w-5 h-5" />
+              </button>
             </div>
-          ) : students.length === 0 ? (
-            <div className="bg-dark-card border border-dark-border rounded-lg p-12 text-center">
-              <p className="text-dark-text-secondary text-lg">No candidates found.</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {students.map((student) => {
-                const skillScore = getSkillScore(student);
-                const completion = getCompletionRate(student);
-                const topSkills = getTopSkills(student);
+
+            <div className="grid grid-cols-2 gap-6">
+              {selectedForCompare.map((c, i) => {
+                const skills = c.verifiedSkills || [];
+                const avg = skills.length > 0
+                  ? Math.round(skills.reduce((a, b) => a + b.score, 0) / skills.length)
+                  : 85;
 
                 return (
-                  <div
-                    key={student._id}
-                    className="bg-dark-card border border-dark-border rounded-lg p-6 hover:border-primary-600 transition relative"
-                  >
-                    <button className="absolute top-4 right-4 text-dark-text-secondary hover:text-white">
-                      🔖
-                    </button>
-                    <div className="flex items-center space-x-3 mb-4">
-                      <div className="w-12 h-12 rounded-full bg-primary-600 flex items-center justify-center text-white font-semibold">
-                        {getInitials(student.name)}
-                      </div>
+                  <div key={c._id} className="p-5 rounded-2xl bg-surface-secondary border border-border space-y-4">
+                    <div className="flex justify-between items-start">
                       <div>
-                        <h3 className="text-white font-semibold">{student.name}</h3>
-                        <p className="text-sm text-dark-text-secondary">
-                          {student.profile?.title || 'Developer'}
-                        </p>
+                        <h3 className="font-bold font-display text-lg text-foreground">{c.name}</h3>
+                        <p className="text-xs font-mono text-muted-foreground">{c.profile?.institution || 'Student'}</p>
+                      </div>
+                      <div className="text-right">
+                        <span className="text-2xl font-bold font-mono text-accent">{avg}</span>
+                        <span className="text-xs font-mono text-muted-foreground">/100</span>
                       </div>
                     </div>
-                    <div className="grid grid-cols-2 gap-4 mb-4">
-                      <div>
-                        <div className="text-xs text-dark-text-secondary mb-1">SKILL SCORE</div>
-                        <div className="text-2xl font-bold text-white">{skillScore}/100</div>
-                      </div>
-                      <div>
-                        <div className="text-xs text-dark-text-secondary mb-1">COMPLETION</div>
-                        <div className="text-2xl font-bold text-white">{completion}%</div>
-                      </div>
-                    </div>
-                    <div className="mb-4">
-                      <div className="text-xs text-dark-text-secondary mb-2">TOP SKILLS</div>
-                      <div className="flex flex-wrap gap-2">
-                        {topSkills.map((skill, idx) => (
-                          <span
-                            key={idx}
-                            className="bg-dark-surface text-primary-400 px-2 py-1 rounded text-xs cursor-pointer hover:bg-primary-600/20 transition"
-                          >
-                            {skill}
-                          </span>
+
+                    <div className="space-y-2">
+                      <span className="text-xs font-mono text-muted-foreground uppercase">Verified Skills</span>
+                      <div className="space-y-1.5">
+                        {skills.map((vs, idx) => (
+                          <div key={idx} className="flex justify-between text-xs font-mono">
+                            <span className="text-foreground">{vs.skill}</span>
+                            <span className="text-accent font-bold">{vs.score}%</span>
+                          </div>
                         ))}
                       </div>
                     </div>
-                    <Link
-                      to={`/recruiter/student/${student._id}`}
-                      className="block w-full bg-primary-600 hover:bg-primary-700 text-white text-center py-2 rounded-lg font-medium transition"
-                    >
-                      View Profile
+
+                    <Link to={`/recruiter/student/${c._id}`} target="_blank">
+                      <Button variant="outline" size="sm" className="w-full mt-2">
+                        Inspect Evidence
+                      </Button>
                     </Link>
                   </div>
                 );
               })}
             </div>
-          )}
 
-          {/* Pagination */}
-          {students.length > 0 && (
-            <div className="flex justify-center items-center space-x-2 mt-8">
-              <button className="px-4 py-2 text-dark-text-secondary hover:text-white transition">
-                &lt; Previous
-              </button>
-              <button className="px-4 py-2 bg-primary-600 text-white rounded">1</button>
-              <button className="px-4 py-2 text-dark-text-secondary hover:text-white transition">
-                2
-              </button>
-              <button className="px-4 py-2 text-dark-text-secondary hover:text-white transition">
-                3
-              </button>
-              <span className="px-2 text-dark-text-secondary">...</span>
-              <button className="px-4 py-2 text-dark-text-secondary hover:text-white transition">
-                12
-              </button>
-              <button className="px-4 py-2 text-dark-text-secondary hover:text-white transition">
-                Next &gt;
-              </button>
+            <div className="flex justify-end pt-4 border-t border-border">
+              <Button variant="secondary" onClick={() => setCompareModalOpen(false)}>
+                Close Comparison
+              </Button>
             </div>
-          )}
+
+          </div>
         </div>
-      </div>
+      )}
+
     </div>
   );
 };

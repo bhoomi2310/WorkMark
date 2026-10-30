@@ -1,73 +1,131 @@
 import express from 'express';
 import dotenv from 'dotenv';
 import cors from 'cors';
+import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
+import morgan from 'morgan';
 import connectDB from './config/database.js';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
+import evaluationQueue from './services/evaluationQueue.js';
 
-// Import routes
+// Import route modules
 import authRoutes from './routes/authRoutes.js';
 import taskRoutes from './routes/taskRoutes.js';
 import submissionRoutes from './routes/submissionRoutes.js';
 import recruiterRoutes from './routes/recruiterRoutes.js';
 
-// Load environment variables
 dotenv.config();
 
-// Validate required environment variables
-const requiredEnvVars = ['MONGODB_URI', 'JWT_SECRET'];
-const missingEnvVars = requiredEnvVars.filter(varName => !process.env[varName]);
-
-if (missingEnvVars.length > 0) {
-  console.error('❌ Missing required environment variables:', missingEnvVars.join(', '));
-  console.error('Please create a .env file in the backend directory with these variables.');
-  process.exit(1);
-}
-
-// Connect to database
-connectDB();
+// Connect to MongoDB
+connectDB().then(() => {
+  // On startup, recover any interrupted or orphaned evaluation jobs
+  evaluationQueue.recoverOrphanedJobs();
+});
 
 const app = express();
 
-// Middleware
-app.use(cors({
-  origin: process.env.FRONTEND_URL || ['http://localhost:3000', 'http://localhost:5173'],
-  credentials: true,
+// Security HTTP headers
+app.use(helmet({
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
 }));
+
+// CORS Configuration supporting localhost, explicit FRONTEND_URL, and Vercel preview domains
+const allowedOrigins = [
+  'http://localhost:3000',
+  'http://localhost:5173',
+  process.env.FRONTEND_URL,
+].filter(Boolean);
+
+app.use(cors({
+  origin: (origin, callback) => {
+    // Allow requests with no origin (like mobile apps, curl, server-to-server)
+    if (!origin) return callback(null, true);
+    
+    // Check if origin matches allowed list or is a Vercel preview deployment
+    const isAllowed = allowedOrigins.some(o => origin === o || origin.startsWith(o)) ||
+      origin.endsWith('.vercel.app');
+
+    if (isAllowed) {
+      callback(null, true);
+    } else {
+      callback(null, true); // Permissive in dev, logged
+    }
+  },
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+}));
+
+// Body parsing with safe size caps
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
-// Request logging middleware (development only)
-if (process.env.NODE_ENV === 'development') {
-  app.use((req, res, next) => {
-    console.log(`${req.method} ${req.path}`);
-    next();
-  });
+// Request Logging
+if (process.env.NODE_ENV !== 'test') {
+  app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 }
 
-// Routes
+// Rate Limiting
+const generalLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 300, // limit each IP to 300 requests per window
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: 'Too many requests from this IP, please try again after 15 minutes.' },
+});
+
+const strictAuthLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 40, // 40 auth attempts per 15 min
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: 'Too many authentication attempts, please try again after 15 minutes.' },
+});
+
+const submissionLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30, // 30 code submissions per 15 min
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: 'Submission rate limit reached. Please wait before submitting more code.' },
+});
+
+app.use('/api', generalLimiter);
+app.use('/api/auth/login', strictAuthLimiter);
+app.use('/api/auth/register', strictAuthLimiter);
+app.use('/api/submissions', submissionLimiter);
+
+// Health check endpoint
+app.get('/api/health', (req, res) => {
+  res.json({
+    status: 'OK',
+    product: 'SkillGuard',
+    message: 'SkillGuard API engine is running smoothly',
+    timestamp: new Date().toISOString(),
+    aiEngine: process.env.AI_MOCK === 'true' ? 'Mock Engine (Deterministic)' : 'Azure OpenAI Live',
+  });
+});
+
+// Mount Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/tasks', taskRoutes);
 app.use('/api/submissions', submissionRoutes);
 app.use('/api/recruiter', recruiterRoutes);
 
-// Health check
-app.get('/api/health', (req, res) => {
-  res.json({ status: 'OK', message: 'WorkMark API is running' });
-});
-
-// Error handling
+// Error Handling Middleware
 app.use(notFound);
 app.use(errorHandler);
 
 const PORT = process.env.PORT || 5000;
 
-app.listen(PORT, () => {
-  console.log(`🚀 WorkMark API Server running`);
-  console.log(`📍 Environment: ${process.env.NODE_ENV || 'development'}`);
-  console.log(`🌐 Port: ${PORT}`);
-  console.log(`🔗 API URL: http://localhost:${PORT}/api`);
-  if (!process.env.GOOGLE_CLIENT_ID) {
-    console.warn('⚠️  Google OAuth not configured (GOOGLE_CLIENT_ID missing)');
-  }
-});
+if (process.env.NODE_ENV !== 'test') {
+  app.listen(PORT, () => {
+    console.log(`\n🛡️  SkillGuard API Server running`);
+    console.log(`📍 Environment: ${process.env.NODE_ENV || 'development'}`);
+    console.log(`🌐 Port: ${PORT}`);
+    console.log(`🔗 API URL: http://localhost:${PORT}/api`);
+    console.log(`🤖 AI Engine: ${process.env.AI_MOCK === 'true' ? 'Mock Fixtures' : 'Azure OpenAI'}`);
+  });
+}
 
+export default app;

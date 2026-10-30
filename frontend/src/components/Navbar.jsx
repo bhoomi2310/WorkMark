@@ -1,172 +1,205 @@
+import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import Logo from './Logo';
-import { useState, useEffect, useRef } from 'react';
+import { Button } from './ui/Button';
+import { 
+  Sun, 
+  Moon, 
+  Search, 
+  Menu, 
+  X, 
+  LayoutDashboard, 
+  Briefcase, 
+  Users, 
+  PlusCircle, 
+  LogOut 
+} from 'lucide-react';
 
 const Navbar = () => {
   const { user, logout } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
-  const [activeIndex, setActiveIndex] = useState(-1);
-  const navRef = useRef(null);
-  const blobRef = useRef(null);
-
-  useEffect(() => {
-    // Set active index based on current route
-    const path = location.pathname;
-    if (path.includes('/dashboard')) setActiveIndex(0);
-    else if (path.includes('/tasks')) setActiveIndex(1);
-    else if (path.includes('/recruiter')) setActiveIndex(2);
-    else setActiveIndex(-1);
-  }, [location]);
-
-  useEffect(() => {
-    const blob = blobRef.current;
-    const nav = navRef.current;
-    if (!blob || !nav) return;
-
-    const handleMouseMove = (e) => {
-      const rect = nav.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const y = e.clientY - rect.top;
-
-      blob.style.left = `${x}px`;
-      blob.style.top = `${y}px`;
-      blob.style.transform = 'translate(-50%, -50%) scale(1)';
-    };
-
-    const handleMouseLeave = () => {
-      blob.style.transform = 'translate(-50%, -50%) scale(0.8)';
-      blob.style.opacity = '0.3';
-    };
-
-    const handleMouseEnter = () => {
-      blob.style.opacity = '1';
-    };
-
-    nav.addEventListener('mousemove', handleMouseMove);
-    nav.addEventListener('mouseleave', handleMouseLeave);
-    nav.addEventListener('mouseenter', handleMouseEnter);
-    
-    return () => {
-      nav.removeEventListener('mousemove', handleMouseMove);
-      nav.removeEventListener('mouseleave', handleMouseLeave);
-      nav.removeEventListener('mouseenter', handleMouseEnter);
-    };
-  }, []);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const handleLogout = () => {
     logout();
     navigate('/');
+    setMobileMenuOpen(false);
   };
 
-  const getNavItems = () => {
-    if (!user) return [];
-    
+  const getNavLinks = () => {
+    if (!user) {
+      return [
+        { to: '/tasks', label: 'Explore Tasks' },
+      ];
+    }
     if (user.role === 'student') {
       return [
         { to: '/dashboard', label: 'Dashboard' },
         { to: '/tasks', label: 'Marketplace' },
       ];
-    } else if (user.role === 'provider') {
+    }
+    if (user.role === 'provider') {
       return [
-        { to: '/provider/dashboard', label: 'Dashboard' },
+        { to: '/provider/dashboard', label: 'My Tasks' },
+        { to: '/provider/tasks/new', label: 'Post Task' },
       ];
-    } else if (user.role === 'recruiter') {
+    }
+    if (user.role === 'recruiter') {
       return [
         { to: '/recruiter/dashboard', label: 'Dashboard' },
-        { to: '/recruiter/search', label: 'Search' },
+        { to: '/recruiter/search', label: 'Talent Search' },
       ];
     }
     return [];
   };
 
-  const navItems = getNavItems();
+  const navLinks = getNavLinks();
 
   return (
-    <nav className="fixed top-4 left-1/2 transform -translate-x-1/2 z-50 w-full max-w-6xl px-4">
-      <div className="relative bg-dark-surface/80 backdrop-blur-xl border border-dark-border/50 rounded-2xl p-2 shadow-2xl" ref={navRef}>
-        {/* Gooey blob effect */}
-        <div
-          ref={blobRef}
-          className="absolute w-32 h-16 bg-primary-500/40 rounded-full blur-3xl transition-all duration-500 pointer-events-none"
-          style={{ 
-            transform: 'translate(-50%, -50%) scale(0.8)',
-            opacity: 0.3,
-            left: '50%',
-            top: '50%'
-          }}
-        />
+    <header className="fixed top-0 left-0 right-0 z-40 bg-background/80 backdrop-blur-xl border-b border-border/80 transition-colors">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+        {/* Brand */}
+        <Link to="/" className="flex items-center gap-3 group">
+          <Logo className="w-8 h-8 group-hover:scale-105 transition-transform" showText={true} />
+        </Link>
 
-        <div className="relative flex items-center justify-between">
-          {/* Logo */}
-          <Link to="/" className="flex items-center space-x-3 group z-10">
-            <Logo className="w-10 h-10 group-hover:scale-110 transition-transform duration-300" />
-            <span className="text-xl font-bold text-white">WorkMark</span>
-          </Link>
+        {/* Desktop Nav */}
+        <nav className="hidden md:flex items-center gap-1">
+          {navLinks.map((link) => {
+            const isActive = location.pathname === link.to;
+            return (
+              <Link
+                key={link.to}
+                to={link.to}
+                className={`relative px-3.5 py-1.5 rounded-xl text-sm font-medium transition-all ${
+                  isActive
+                    ? 'text-foreground bg-surface-secondary shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-surface-secondary/60'
+                }`}
+              >
+                {link.label}
+                {isActive && (
+                  <span className="absolute bottom-0 left-3 right-3 h-[2px] bg-accent rounded-full" />
+                )}
+              </Link>
+            );
+          })}
+        </nav>
 
-          {/* Navigation Items */}
-          {user && navItems.length > 0 && (
-            <div className="flex items-center space-x-2">
-              {navItems.map((item, index) => {
-                const isActive = location.pathname === item.to || 
-                  (item.to === '/dashboard' && location.pathname.startsWith('/dashboard'));
-                return (
-                  <Link
-                    key={item.to}
-                    to={item.to}
-                    onMouseEnter={() => setActiveIndex(index)}
-                    onMouseLeave={() => setActiveIndex(-1)}
-                    className={`relative px-6 py-2.5 rounded-xl text-sm font-medium transition-all duration-300 z-10 ${
-                      isActive
-                        ? 'text-white bg-primary-500/20'
-                        : 'text-dark-text-secondary hover:text-white'
-                    }`}
-                  >
-                    {item.label}
-                    {isActive && (
-                      <div className="absolute inset-0 bg-primary-500/10 rounded-xl blur-sm" />
-                    )}
-                  </Link>
-                );
-              })}
+        {/* Right Actions */}
+        <div className="flex items-center gap-2.5">
+          {/* Cmd+K shortcut pill */}
+          <button
+            onClick={() => {
+              const event = new KeyboardEvent('keydown', { key: 'k', metaKey: true });
+              document.dispatchEvent(event);
+            }}
+            className="hidden sm:flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-surface-secondary text-xs text-muted-foreground border border-border hover:border-accent/40 hover:text-foreground transition-all"
+            title="Press Cmd+K to search"
+          >
+            <Search className="w-3.5 h-3.5" />
+            <span className="font-mono text-[11px]">⌘K</span>
+          </button>
+
+          {/* Theme Switcher */}
+          <button
+            onClick={toggleTheme}
+            aria-label="Toggle theme"
+            className="p-2 rounded-xl bg-surface-secondary text-muted-foreground hover:text-foreground border border-border transition-all"
+          >
+            {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-blue-400" />}
+          </button>
+
+          {/* Auth State */}
+          {user ? (
+            <div className="flex items-center gap-2">
+              <div className="hidden sm:flex flex-col text-right">
+                <span className="text-xs font-semibold text-foreground leading-tight">
+                  {user.name}
+                </span>
+                <span className="text-[10px] font-mono text-accent capitalize">
+                  {user.role}
+                </span>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleLogout}
+                icon={<LogOut className="w-3.5 h-3.5" />}
+                className="hidden sm:inline-flex"
+              >
+                Logout
+              </Button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2">
+              <Link to="/login">
+                <Button variant="ghost" size="sm">
+                  Sign In
+                </Button>
+              </Link>
+              <Link to="/register">
+                <Button variant="primary" size="sm">
+                  Get Started
+                </Button>
+              </Link>
             </div>
           )}
 
-          {/* User Actions */}
-          <div className="flex items-center space-x-3 z-10">
-            {user ? (
-              <>
-                <div className="flex items-center space-x-2 text-dark-text-secondary">
-                  <span className="text-sm font-medium">{user.name?.split(' ')[0] || 'User'}</span>
-                </div>
-                <button
-                  onClick={handleLogout}
-                  className="px-4 py-2 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 rounded-xl transition-all duration-300"
-                >
-                  Logout
-                </button>
-              </>
-            ) : (
-              <div className="flex items-center space-x-2">
-                <Link
-                  to="/login"
-                  className="px-4 py-2 text-sm font-medium text-dark-text-secondary hover:text-white transition-colors"
-                >
-                  Log in
-                </Link>
-                <Link
-                  to="/register"
-                  className="px-4 py-2 text-sm font-medium text-white bg-primary-600 hover:bg-primary-700 rounded-xl transition-all duration-300"
-                >
-                  Sign up
-                </Link>
-              </div>
-            )}
-          </div>
+          {/* Mobile hamburger */}
+          <button
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            className="md:hidden p-2 rounded-xl text-muted-foreground hover:text-foreground"
+          >
+            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
         </div>
       </div>
-    </nav>
+
+      {/* Mobile Menu */}
+      {mobileMenuOpen && (
+        <div className="md:hidden border-b border-border bg-surface px-4 py-4 space-y-2 animate-in slide-in-from-top-2">
+          {navLinks.map((link) => (
+            <Link
+              key={link.to}
+              to={link.to}
+              onClick={() => setMobileMenuOpen(false)}
+              className="block px-3 py-2 rounded-xl text-sm font-medium text-foreground hover:bg-surface-secondary"
+            >
+              {link.label}
+            </Link>
+          ))}
+          {user ? (
+            <div className="pt-2 border-t border-border flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-foreground">{user.name}</p>
+                <p className="text-xs font-mono text-accent capitalize">{user.role}</p>
+              </div>
+              <Button variant="outline" size="sm" onClick={handleLogout}>
+                Logout
+              </Button>
+            </div>
+          ) : (
+            <div className="pt-2 border-t border-border grid grid-cols-2 gap-2">
+              <Link to="/login" onClick={() => setMobileMenuOpen(false)}>
+                <Button variant="outline" size="sm" className="w-full">
+                  Sign In
+                </Button>
+              </Link>
+              <Link to="/register" onClick={() => setMobileMenuOpen(false)}>
+                <Button variant="primary" size="sm" className="w-full">
+                  Get Started
+                </Button>
+              </Link>
+            </div>
+          )}
+        </div>
+      )}
+    </header>
   );
 };
 

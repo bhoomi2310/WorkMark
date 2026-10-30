@@ -1,231 +1,203 @@
-import { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import toast from 'react-hot-toast';
 import Logo from '../components/Logo';
+import { Card } from '../components/ui/Card';
+import { Button } from '../components/ui/Button';
+import { Mail, Lock, User, Briefcase, GraduationCap, Building2 } from 'lucide-react';
+import { toast } from 'sonner';
 
 const Register = () => {
   const [formData, setFormData] = useState({
     name: '',
     email: '',
     password: '',
-    confirmPassword: '',
     role: 'student',
+    profile: {
+      institution: '',
+      company: '',
+    }
   });
+
   const [loading, setLoading] = useState(false);
-  const [googleLoading, setGoogleLoading] = useState(false);
-  const { register, googleLogin } = useAuth();
+  const { register } = useAuth();
   const navigate = useNavigate();
 
-  useEffect(() => {
-    // Load Google Identity Services
-    if (import.meta.env.VITE_GOOGLE_CLIENT_ID && !window.google) {
-      const script = document.createElement('script');
-      script.src = 'https://accounts.google.com/gsi/client';
-      script.async = true;
-      script.defer = true;
-      document.head.appendChild(script);
-
-      script.onload = () => {
-        if (window.google) {
-          window.google.accounts.id.initialize({
-            client_id: import.meta.env.VITE_GOOGLE_CLIENT_ID,
-            callback: handleGoogleCallback,
-          });
-
-          // Render button
-          const buttonDiv = document.getElementById('google-signup-button');
-          if (buttonDiv && window.google.accounts.id) {
-            window.google.accounts.id.renderButton(buttonDiv, {
-              theme: 'outline',
-              size: 'large',
-              width: '100%',
-              text: 'signup_with',
-            });
-          }
-        }
-      };
-    }
-  }, []);
-
   const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
+    const { name, value } = e.target;
+    if (name === 'institution' || name === 'company') {
+      setFormData(prev => ({
+        ...prev,
+        profile: { ...prev.profile, [name]: value }
+      }));
+    } else {
+      setFormData(prev => ({ ...prev, [name]: value }));
+    }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-
-    if (formData.password !== formData.confirmPassword) {
-      toast.error('Passwords do not match');
-      return;
-    }
-
     setLoading(true);
 
     try {
-      const response = await register({
-        name: formData.name,
-        email: formData.email,
-        password: formData.password,
-        role: formData.role,
-      });
-      toast.success('Registration successful!');
-      navigate('/onboarding');
+      const response = await register(formData);
+      toast.success('Account created successfully!');
+      if (response.role === 'provider') {
+        navigate('/provider/dashboard');
+      } else if (response.role === 'recruiter') {
+        navigate('/recruiter/dashboard');
+      } else {
+        navigate('/dashboard');
+      }
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Registration failed');
+      toast.error(error.response?.data?.message || 'Registration failed.');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleGoogleCallback = async (response) => {
-    setGoogleLoading(true);
-    try {
-      const result = await googleLogin(response.credential, formData.role);
-      toast.success('Registration successful!');
-      navigate('/onboarding');
-    } catch (error) {
-      toast.error(error.response?.data?.message || 'Google sign up failed');
-    } finally {
-      setGoogleLoading(false);
-    }
-  };
-
   return (
-    <div className="min-h-screen flex items-center justify-center bg-dark-bg py-12 px-4 sm:px-6 lg:px-8 relative overflow-hidden">
-      {/* Background decoration */}
-      <div className="absolute inset-0 -z-10">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-primary-500/10 rounded-full blur-3xl" />
-        <div className="absolute bottom-0 left-0 w-96 h-96 bg-purple-500/10 rounded-full blur-3xl" />
-      </div>
-
-      <div className="max-w-md w-full space-y-8 relative z-10">
-        <div className="text-center">
-          <div className="flex justify-center mb-6">
-            <Logo className="w-16 h-16" />
-          </div>
-          <h2 className="text-4xl font-extrabold text-white mb-2">
-            Create your account
-          </h2>
-          <p className="text-dark-text-secondary">
-            Join WorkMark and start proving your skills
+    <div className="min-h-[85vh] flex items-center justify-center px-4 py-12">
+      <div className="w-full max-w-md space-y-6">
+        
+        <div className="text-center space-y-2">
+          <Link to="/" className="inline-block">
+            <Logo className="w-10 h-10 mx-auto" showText={true} textClassName="text-2xl" />
+          </Link>
+          <h1 className="text-2xl font-bold font-display text-foreground pt-2">
+            Create an Account
+          </h1>
+          <p className="text-xs text-muted-foreground font-mono">
+            Join SkillGuard to verify code or post tasks
           </p>
         </div>
-        <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
-          <div className="space-y-4">
-            <div>
-              <label htmlFor="name" className="block text-sm font-medium text-dark-text-secondary mb-2">
-                Full Name
-              </label>
-              <input
-                id="name"
-                name="name"
-                type="text"
-                required
-                className="w-full px-4 py-3 bg-dark-surface border border-dark-border placeholder-dark-text-secondary text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-600 focus:border-transparent sm:text-sm"
-                value={formData.name}
-                onChange={handleChange}
-              />
-            </div>
-            <div>
-              <label htmlFor="email" className="block text-sm font-medium text-dark-text-secondary mb-2">
-                Email
-              </label>
-              <input
-                id="email"
-                name="email"
-                type="email"
-                required
-                className="w-full px-4 py-3 bg-dark-surface border border-dark-border placeholder-dark-text-secondary text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-600 focus:border-transparent sm:text-sm"
-                value={formData.email}
-                onChange={handleChange}
-              />
-            </div>
-            <div>
-              <label htmlFor="role" className="block text-sm font-medium text-dark-text-secondary mb-2">
-                Role
-              </label>
-              <select
-                id="role"
-                name="role"
-                className="w-full px-4 py-3 bg-dark-surface border border-dark-border text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-600 focus:border-transparent sm:text-sm"
-                value={formData.role}
-                onChange={handleChange}
-              >
-                <option value="student">Student</option>
-                <option value="provider">Provider (Company/NGO)</option>
-                <option value="recruiter">Recruiter</option>
-              </select>
-            </div>
-            <div>
-              <label htmlFor="password" className="block text-sm font-medium text-dark-text-secondary mb-2">
-                Password
-              </label>
-              <input
-                id="password"
-                name="password"
-                type="password"
-                required
-                minLength={6}
-                className="w-full px-4 py-3 bg-dark-surface border border-dark-border placeholder-dark-text-secondary text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-600 focus:border-transparent sm:text-sm"
-                value={formData.password}
-                onChange={handleChange}
-              />
-            </div>
-            <div>
-              <label htmlFor="confirmPassword" className="block text-sm font-medium text-dark-text-secondary mb-2">
-                Confirm Password
-              </label>
-              <input
-                id="confirmPassword"
-                name="confirmPassword"
-                type="password"
-                required
-                className="w-full px-4 py-3 bg-dark-surface border border-dark-border placeholder-dark-text-secondary text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-600 focus:border-transparent sm:text-sm"
-                value={formData.confirmPassword}
-                onChange={handleChange}
-              />
-            </div>
-          </div>
 
-          <div>
-            <button
-              type="submit"
-              disabled={loading}
-              className="group relative w-full flex justify-center py-3 px-4 border border-transparent text-sm font-medium rounded-lg text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-50 transition"
-            >
-              {loading ? 'Creating account...' : 'Register'}
-            </button>
-          </div>
-
-          <div className="relative my-6">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-dark-border"></div>
+        <Card className="p-8 space-y-6 bg-surface shadow-xl">
+          <form onSubmit={handleSubmit} className="space-y-4">
+            
+            {/* Role selector */}
+            <div>
+              <label className="block text-xs font-mono text-muted-foreground mb-2">I AM A:</label>
+              <div className="grid grid-cols-3 gap-2">
+                {[
+                  { role: 'student', label: 'Student', icon: <GraduationCap className="w-4 h-4" /> },
+                  { role: 'provider', label: 'Provider', icon: <Building2 className="w-4 h-4" /> },
+                  { role: 'recruiter', label: 'Recruiter', icon: <Briefcase className="w-4 h-4" /> },
+                ].map((r) => (
+                  <button
+                    key={r.role}
+                    type="button"
+                    onClick={() => setFormData({ ...formData, role: r.role })}
+                    className={`py-2 px-2 rounded-xl text-xs font-mono flex flex-col items-center gap-1.5 border transition-all ${
+                      formData.role === r.role
+                        ? 'bg-accent/15 border-accent text-accent font-bold'
+                        : 'bg-surface-secondary border-border text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    {r.icon}
+                    <span>{r.label}</span>
+                  </button>
+                ))}
+              </div>
             </div>
-            <div className="relative flex justify-center text-sm">
-              <span className="px-2 bg-dark-bg text-dark-text-secondary">Or continue with</span>
-            </div>
-          </div>
 
-          <div>
-            {import.meta.env.VITE_GOOGLE_CLIENT_ID ? (
-              <div id="google-signup-button" className="w-full"></div>
+            {/* Name */}
+            <div>
+              <label className="block text-xs font-mono text-muted-foreground mb-2">FULL NAME</label>
+              <div className="relative">
+                <User className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  name="name"
+                  required
+                  placeholder="Alex Rivera"
+                  value={formData.name}
+                  onChange={handleChange}
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-surface-secondary border border-border text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent"
+                />
+              </div>
+            </div>
+
+            {/* Email */}
+            <div>
+              <label className="block text-xs font-mono text-muted-foreground mb-2">EMAIL</label>
+              <div className="relative">
+                <Mail className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="email"
+                  name="email"
+                  required
+                  placeholder="alex@example.com"
+                  value={formData.email}
+                  onChange={handleChange}
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-surface-secondary border border-border text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent"
+                />
+              </div>
+            </div>
+
+            {/* Password */}
+            <div>
+              <label className="block text-xs font-mono text-muted-foreground mb-2">PASSWORD (MIN 6 CHARS)</label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="password"
+                  name="password"
+                  required
+                  minLength={6}
+                  placeholder="••••••••"
+                  value={formData.password}
+                  onChange={handleChange}
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-surface-secondary border border-border text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent"
+                />
+              </div>
+            </div>
+
+            {/* Role specific detail */}
+            {formData.role === 'student' ? (
+              <div>
+                <label className="block text-xs font-mono text-muted-foreground mb-2">INSTITUTION / UNIVERSITY</label>
+                <input
+                  type="text"
+                  name="institution"
+                  placeholder="Stanford, MIT, Self-Taught, etc."
+                  value={formData.profile.institution}
+                  onChange={handleChange}
+                  className="w-full px-4 py-2.5 rounded-xl bg-surface-secondary border border-border text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent"
+                />
+              </div>
             ) : (
-              <p className="text-xs text-dark-text-secondary text-center">
-                Google Sign-In not configured. Set VITE_GOOGLE_CLIENT_ID in .env
-              </p>
+              <div>
+                <label className="block text-xs font-mono text-muted-foreground mb-2">COMPANY / ORGANIZATION</label>
+                <input
+                  type="text"
+                  name="company"
+                  placeholder="Acme Corp, OpenTech Labs, etc."
+                  value={formData.profile.company}
+                  onChange={handleChange}
+                  className="w-full px-4 py-2.5 rounded-xl bg-surface-secondary border border-border text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent"
+                />
+              </div>
             )}
-          </div>
 
-          <div className="text-center">
-            <Link
-              to="/login"
-              className="text-primary-400 hover:text-primary-300 text-sm"
+            <Button
+              type="submit"
+              variant="primary"
+              loading={loading}
+              className="w-full mt-2 shadow-glow-accent"
             >
-              Already have an account? Sign in
+              Create Account
+            </Button>
+          </form>
+
+          <div className="text-center pt-2 text-xs text-muted-foreground">
+            Already have an account?{' '}
+            <Link to="/login" className="text-accent hover:underline font-medium">
+              Sign In
             </Link>
           </div>
-        </form>
+        </Card>
+
       </div>
     </div>
   );

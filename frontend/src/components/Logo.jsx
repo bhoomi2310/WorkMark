@@ -1,27 +1,33 @@
-const Logo = ({ className = "w-8 h-8" }) => {
+import React from 'react';
+
+const Logo = ({ className = "w-8 h-8", showText = false, textClassName = "text-xl" }) => {
   return (
-    <svg
-      className={className}
-      viewBox="0 0 32 32"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <defs>
-        <linearGradient id="logoGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#3b82f6" />
-          <stop offset="100%" stopColor="#8b5cf6" />
-        </linearGradient>
-      </defs>
-      <rect width="32" height="32" rx="8" fill="url(#logoGradient)" />
-      <path
-        d="M10 16L14 20L22 12"
-        stroke="white"
-        strokeWidth="2.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle cx="16" cy="16" r="11" stroke="white" strokeWidth="1.5" strokeOpacity="0.3" />
-    </svg>
+    <div className="inline-flex items-center gap-2.5 select-none">
+      <div className={`relative flex items-center justify-center rounded-xl bg-surface border border-border/80 shadow-sm ${className}`}>
+        <svg viewBox="0 0 32 32" fill="none" className="w-3/4 h-3/4">
+          {/* Shield outline */}
+          <path
+            d="M16 4L25 8.5V16C25 21.8 21.2 26.5 16 28C10.8 26.5 7 21.8 7 16V8.5L16 4Z"
+            className="stroke-accent"
+            strokeWidth="2"
+            strokeLinejoin="round"
+          />
+          {/* Internal checkmark / code spark */}
+          <path
+            d="M12 16.5L14.8 19.5L20.5 13"
+            className="stroke-accent"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </div>
+      {showText && (
+        <span className={`font-display font-bold tracking-tight text-foreground ${textClassName}`}>
+          Skill<span className="text-accent font-serif italic font-normal tracking-normal ml-0.5">Guard</span>
+        </span>
+      )}
+    </div>
   );
 };
 

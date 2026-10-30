@@ -2,14 +2,13 @@ import User from '../models/User.js';
 import SkillVerification from '../models/SkillVerification.js';
 import Submission from '../models/Submission.js';
 
-// @desc    Search students by verified skills
+// @desc    Search students by verified skills & score thresholds
 // @route   GET /api/recruiter/search
 // @access  Private (Recruiter only)
-export const searchStudents = async (req, res) => {
+export const searchStudents = async (req, res, next) => {
   try {
-    const { skills, minScore, institution, year } = req.query;
+    const { skills, minScore, institution, year, page = 1, limit = 50 } = req.query;
 
-    // Build query for users with verified skills
     const query = { role: 'student' };
 
     if (institution) {
@@ -20,41 +19,36 @@ export const searchStudents = async (req, res) => {
       query['profile.year'] = year;
     }
 
-    let users = await User.find(query);
+    const minScoreNum = minScore ? parseInt(minScore) : 0;
+    const skillList = skills
+      ? skills.split(',').map(s => s.trim()).filter(Boolean)
+      : [];
 
-    // Filter by skills and scores
-    if (skills || minScore) {
-      const skillArray = skills ? skills.split(',') : [];
-      const minScoreNum = minScore ? parseInt(minScore) : 0;
-
-      users = users.filter((user) => {
-        if (!user.verifiedSkills || user.verifiedSkills.length === 0) {
-          return false;
-        }
-
-        // If specific skills requested, check if user has them
-        if (skillArray.length > 0) {
-          const userSkills = user.verifiedSkills.map((vs) => vs.skill.toLowerCase());
-          const hasRequiredSkills = skillArray.some((skill) =>
-            userSkills.includes(skill.toLowerCase())
-          );
-          if (!hasRequiredSkills) return false;
-        }
-
-        // Check minimum score
-        if (minScoreNum > 0) {
-          const maxScore = Math.max(
-            ...user.verifiedSkills.map((vs) => vs.score),
-            0
-          );
-          if (maxScore < minScoreNum) return false;
-        }
-
-        return true;
-      });
+    if (minScoreNum > 0 || skillList.length > 0) {
+      const elemMatch = {};
+      if (minScoreNum > 0) {
+        elemMatch.score = { $gte: minScoreNum };
+      }
+      if (skillList.length > 0) {
+        elemMatch.skill = { $in: skillList.map(s => new RegExp(s, 'i')) };
+      }
+      query.verifiedSkills = { $elemMatch: elemMatch };
     }
 
-    // Populate with verification details
+    const pageNum = Math.max(1, parseInt(page));
+    const limitNum = Math.min(100, Math.max(1, parseInt(limit)));
+    const skip = (pageNum - 1) * limitNum;
+
+    const [users, total] = await Promise.all([
+      User.find(query)
+        .select('name email profile verifiedSkills createdAt')
+        .sort({ updatedAt: -1 })
+        .skip(skip)
+        .limit(limitNum),
+      User.countDocuments(query),
+    ]);
+
+    // Populate recent verifications for top candidates
     const studentsWithDetails = await Promise.all(
       users.map(async (user) => {
         const verifications = await SkillVerification.find({
@@ -62,7 +56,7 @@ export const searchStudents = async (req, res) => {
         })
           .populate('taskId', 'title description')
           .sort({ verifiedAt: -1 })
-          .limit(10);
+          .limit(5);
 
         return {
           _id: user._id,
@@ -77,36 +71,35 @@ export const searchStudents = async (req, res) => {
 
     res.json(studentsWithDetails);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
-// @desc    Get student's complete skill profile
+// @desc    Get student's complete verified skill profile
 // @route   GET /api/recruiter/student/:studentId
 // @access  Private (Recruiter only)
-export const getStudentProfile = async (req, res) => {
+export const getStudentProfile = async (req, res, next) => {
   try {
     const student = await User.findById(req.params.studentId);
 
     if (!student || student.role !== 'student') {
-      return res.status(404).json({ message: 'Student not found' });
+      return res.status(404).json({ message: 'Student profile not found' });
     }
 
-    const verifications = await SkillVerification.find({
-      studentId: student._id,
-    })
-      .populate('taskId', 'title description requiredSkills difficulty')
-      .populate('submissionId', 'submissionType githubRepo fileUpload')
-      .sort({ verifiedAt: -1 });
+    const [verifications, submissions] = await Promise.all([
+      SkillVerification.find({ studentId: student._id })
+        .populate('taskId', 'title description requiredSkills difficulty')
+        .populate('submissionId', 'submissionType githubRepo fileUpload')
+        .sort({ verifiedAt: -1 }),
+      Submission.find({ studentId: student._id })
+        .populate('taskId', 'title description')
+        .populate('evaluationResult')
+        .sort({ submittedAt: -1 }),
+    ]);
 
-    const submissions = await Submission.find({ studentId: student._id })
-      .populate('taskId', 'title description')
-      .populate('evaluationResult')
-      .sort({ submittedAt: -1 });
-
-    // Calculate skill statistics
+    // Calculate aggregated skill statistics
     const skillStats = {};
-    student.verifiedSkills.forEach((vs) => {
+    (student.verifiedSkills || []).forEach((vs) => {
       if (!skillStats[vs.skill]) {
         skillStats[vs.skill] = {
           skill: vs.skill,
@@ -137,14 +130,14 @@ export const getStudentProfile = async (req, res) => {
       submissions,
     });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
-// @desc    Get AI skill report for a verification
+// @desc    Get AI skill report for a specific verification
 // @route   GET /api/recruiter/verification/:verificationId
 // @access  Private (Recruiter only)
-export const getVerificationReport = async (req, res) => {
+export const getVerificationReport = async (req, res, next) => {
   try {
     const verification = await SkillVerification.findById(req.params.verificationId)
       .populate('taskId', 'title description requiredSkills evaluationCriteria')
@@ -152,19 +145,19 @@ export const getVerificationReport = async (req, res) => {
       .populate('submissionId', 'submissionType githubRepo fileUpload submittedAt');
 
     if (!verification) {
-      return res.status(404).json({ message: 'Verification not found' });
+      return res.status(404).json({ message: 'Verification report not found' });
     }
 
     res.json(verification);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
 
-// @desc    Download student summary (JSON format)
+// @desc    Download student summary (JSON export)
 // @route   GET /api/recruiter/student/:studentId/summary
 // @access  Private (Recruiter only)
-export const getStudentSummary = async (req, res) => {
+export const getStudentSummary = async (req, res, next) => {
   try {
     const student = await User.findById(req.params.studentId);
 
@@ -172,35 +165,9 @@ export const getStudentSummary = async (req, res) => {
       return res.status(404).json({ message: 'Student not found' });
     }
 
-    const verifications = await SkillVerification.find({
-      studentId: student._id,
-    })
+    const verifications = await SkillVerification.find({ studentId: student._id })
       .populate('taskId', 'title description')
       .sort({ verifiedAt: -1 });
-
-    // Calculate aggregated skill scores
-    const skillAggregation = {};
-    student.verifiedSkills.forEach((vs) => {
-      if (!skillAggregation[vs.skill]) {
-        skillAggregation[vs.skill] = {
-          scores: [],
-          highestScore: 0,
-          latestVerification: null,
-        };
-      }
-      skillAggregation[vs.skill].scores.push(vs.score);
-      if (vs.score > skillAggregation[vs.skill].highestScore) {
-        skillAggregation[vs.skill].highestScore = vs.score;
-      }
-    });
-
-    const skillSummary = Object.entries(skillAggregation).map(([skill, data]) => ({
-      skill,
-      highestScore: data.highestScore,
-      averageScore:
-        data.scores.reduce((a, b) => a + b, 0) / data.scores.length,
-      verificationCount: data.scores.length,
-    }));
 
     const summary = {
       student: {
@@ -208,28 +175,27 @@ export const getStudentSummary = async (req, res) => {
         email: student.email,
         profile: student.profile,
       },
-      skills: skillSummary,
       totalVerifications: verifications.length,
       resumeBullets: verifications.map((v) => v.resumeBullet),
       verifications: verifications.map((v) => ({
-        task: v.taskId.title,
+        task: v.taskId?.title,
         overallScore: v.overallScore,
-        skillBreakdown: Object.fromEntries(v.skillBreakdown),
+        skillBreakdown: v.skillBreakdown instanceof Map ? Object.fromEntries(v.skillBreakdown) : v.skillBreakdown,
         strengths: v.strengths,
         weaknesses: v.weaknesses,
         verifiedAt: v.verifiedAt,
       })),
       generatedAt: new Date().toISOString(),
+      platform: 'SkillGuard Verified Credentials',
     };
 
     res.setHeader('Content-Type', 'application/json');
     res.setHeader(
       'Content-Disposition',
-      `attachment; filename="student-${student._id}-summary.json"`
+      `attachment; filename="skillguard-${student._id}-summary.json"`
     );
     res.json(summary);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    next(error);
   }
 };
-
