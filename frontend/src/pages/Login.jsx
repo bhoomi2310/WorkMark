@@ -20,15 +20,27 @@ const Login = () => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
-  const fillDemo = (demoRole) => {
-    if (demoRole === 'student') {
-      setFormData({ email: 'student@demo.com', password: 'demo123' });
-    } else if (demoRole === 'provider') {
-      setFormData({ email: 'provider@demo.com', password: 'demo123' });
-    } else if (demoRole === 'recruiter') {
-      setFormData({ email: 'recruiter@demo.com', password: 'demo123' });
+  const fillDemo = async (demoRole) => {
+    const creds = {
+      student:   { email: 'student@demo.com',   password: 'demo123' },
+      provider:  { email: 'provider@demo.com',  password: 'demo123' },
+      recruiter: { email: 'recruiter@demo.com', password: 'demo123' },
+    };
+    const { email, password } = creds[demoRole];
+    setFormData({ email, password });
+    toast.info(`Signing in as ${demoRole}…`);
+    setLoading(true);
+    try {
+      const response = await login(email, password);
+      toast.success(`Welcome! Logged in as ${demoRole}.`);
+      if (response.role === 'provider') navigate('/provider/dashboard');
+      else if (response.role === 'recruiter') navigate('/recruiter/dashboard');
+      else navigate('/dashboard');
+    } catch (err) {
+      toast.error(err.response?.data?.message || `Demo login failed — backend may be offline.`);
+    } finally {
+      setLoading(false);
     }
-    toast.info(`Filled credentials for ${demoRole}`);
   };
 
   const handleSubmit = async (e) => {
@@ -116,34 +128,32 @@ const Login = () => {
           </p>
         </div>
 
-        {/* Demo Fast Fill Buttons */}
-        <div className="p-3.5 rounded-2xl bg-surface border border-accent/30 space-y-2">
+        {/* Demo One-Click Login */}
+        <div className="p-4 rounded-2xl bg-surface border border-accent/40 space-y-3">
           <span className="text-[11px] font-mono text-accent uppercase font-bold flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5" /> Quick Demo Fill
+            <Sparkles className="w-3.5 h-3.5" /> Try a demo account — one click logs you in
           </span>
           <div className="grid grid-cols-3 gap-2">
-            <button
-              type="button"
-              onClick={() => fillDemo('student')}
-              className="py-1.5 px-2 rounded-lg bg-surface-secondary text-xs font-mono text-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
-            >
-              Student
-            </button>
-            <button
-              type="button"
-              onClick={() => fillDemo('provider')}
-              className="py-1.5 px-2 rounded-lg bg-surface-secondary text-xs font-mono text-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
-            >
-              Provider
-            </button>
-            <button
-              type="button"
-              onClick={() => fillDemo('recruiter')}
-              className="py-1.5 px-2 rounded-lg bg-surface-secondary text-xs font-mono text-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
-            >
-              Recruiter
-            </button>
+            {[
+              { role: 'student',   label: 'Student',   emoji: '🎓' },
+              { role: 'provider',  label: 'Provider',  emoji: '🏢' },
+              { role: 'recruiter', label: 'Recruiter', emoji: '🔍' },
+            ].map(({ role: r, label, emoji }) => (
+              <button
+                key={r}
+                type="button"
+                disabled={loading}
+                onClick={() => fillDemo(r)}
+                className="flex flex-col items-center gap-1 py-2.5 px-2 rounded-xl bg-surface-secondary border border-border text-xs font-mono text-foreground hover:border-accent hover:bg-accent hover:text-accent-foreground transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <span className="text-base leading-none">{emoji}</span>
+                <span>{label}</span>
+              </button>
+            ))}
           </div>
+          <p className="text-[10px] font-mono text-muted-foreground text-center">
+            demo accounts are pre-seeded · no sign-up needed
+          </p>
         </div>
 
         {/* Form Card */}
