@@ -73,6 +73,19 @@ const skillVerificationSchema = new mongoose.Schema(
       type: String,
       default: 'gpt-4o',
     },
+    evaluationProvider: {
+      type: String,
+      enum: ['azure', 'gemini', 'nemotron', 'mock'],
+      default: 'azure',
+    },
+    evaluationProviderAttempts: [
+      {
+        provider: String,
+        status: String,
+        error: String,
+        durationMs: Number,
+      },
+    ],
     aiPrompt: {
       type: String,
       required: true,

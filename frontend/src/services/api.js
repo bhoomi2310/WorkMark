@@ -115,6 +115,8 @@ export const adminService = {
     api.get('/admin/submissions', { params }).then((res) => res.data),
   deleteUser: (userId) =>
     api.delete(`/users/${userId}`).then((res) => res.data),
+  getAIProviderStatus: () =>
+    api.get('/admin/ai-provider-status').then((res) => res.data),
 };
 
 export default api;

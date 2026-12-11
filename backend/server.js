@@ -7,6 +7,7 @@ import morgan from 'morgan';
 import connectDB from './config/database.js';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
 import evaluationQueue from './services/evaluationQueue.js';
+import aiProviderOrchestrator from './services/aiProviderOrchestrator.js';
 
 // Import route modules
 import authRoutes from './routes/authRoutes.js';
@@ -18,8 +19,9 @@ import userRoutes from './routes/userRoutes.js';
 
 dotenv.config();
 
-// Connect to MongoDB (skip during automated unit/integration tests that mock models)
+// Validate AI provider configuration & connect to MongoDB on startup
 if (process.env.NODE_ENV !== 'test') {
+  aiProviderOrchestrator.validateStartupConfig();
   connectDB().then(() => {
     // On startup, recover any interrupted or orphaned evaluation jobs
     evaluationQueue.recoverOrphanedJobs();
@@ -101,12 +103,15 @@ app.use('/api/submissions', submissionLimiter);
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {
+  const providerStatus = aiProviderOrchestrator.getStatus();
   res.json({
     status: 'OK',
     product: 'SkillGuard',
     message: 'SkillGuard API engine is running smoothly',
     timestamp: new Date().toISOString(),
-    aiEngine: process.env.AI_MOCK === 'true' ? 'Mock Engine (Deterministic)' : 'Azure OpenAI Live',
+    aiEngine: providerStatus.mockMode
+      ? 'Mock Engine (Test Only)'
+      : `Provider Chain (${providerStatus.providerOrder.join(' -> ')})`,
   });
 });
 
@@ -130,7 +135,7 @@ if (process.env.NODE_ENV !== 'test') {
     console.log(`📍 Environment: ${process.env.NODE_ENV || 'development'}`);
     console.log(`🌐 Port: ${PORT}`);
     console.log(`🔗 API URL: http://localhost:${PORT}/api`);
-    console.log(`🤖 AI Engine: ${process.env.AI_MOCK === 'true' ? 'Mock Fixtures' : 'Azure OpenAI'}`);
+    console.log(`🤖 AI Provider Order: ${aiProviderOrchestrator.getProviderOrder().join(' -> ')}`);
   });
 }
 

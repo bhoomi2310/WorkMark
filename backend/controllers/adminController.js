@@ -3,6 +3,7 @@ import User from '../models/User.js';
 import Task from '../models/Task.js';
 import Submission from '../models/Submission.js';
 import SkillVerification from '../models/SkillVerification.js';
+import aiProviderOrchestrator from '../services/aiProviderOrchestrator.js';
 
 const escapeRegex = (value = '') =>
   String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -239,6 +240,44 @@ export const deleteUser = async (req, res, next) => {
       message: 'User deleted successfully',
       deletedUserId: targetUser._id,
       role: targetUser.role,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Get AI evaluation provider chain health, cooldown state, and recent usage counts
+// @route   GET /api/admin/ai-provider-status
+// @access  Private (Admin only)
+export const getAIProviderStatus = async (req, res, next) => {
+  try {
+    const status = aiProviderOrchestrator.getStatus();
+    const usageAgg = await SkillVerification.aggregate([
+      {
+        $group: {
+          _id: { $ifNull: ['$evaluationProvider', 'azure'] },
+          count: { $sum: 1 },
+          lastVerifiedAt: { $max: '$verifiedAt' },
+        },
+      },
+    ]);
+
+    const usageByProvider = {};
+    for (const entry of usageAgg) {
+      usageByProvider[entry._id] = {
+        totalVerifications: entry.count,
+        lastVerifiedAt: entry.lastVerifiedAt,
+      };
+    }
+
+    res.json({
+      ...status,
+      usageByProvider,
+      providers: status.providers.map((p) => ({
+        ...p,
+        totalVerifications: usageByProvider[p.name]?.totalVerifications || 0,
+        lastVerifiedAt: usageByProvider[p.name]?.lastVerifiedAt || null,
+      })),
     });
   } catch (error) {
     next(error);

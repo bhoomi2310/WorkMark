@@ -395,4 +395,28 @@ describe('Admin & Moderation API Routes', () => {
       assert.strictEqual(studentRes.status, 403);
     });
   });
+
+  describe('GET /api/admin/ai-provider-status', () => {
+    it('returns provider chain status for admin and denies non-admin', async () => {
+      setupAuthUserLookup();
+      stubMethod(SkillVerification, 'aggregate', async () => [
+        { _id: 'azure', count: 3, lastVerifiedAt: new Date().toISOString() },
+      ]);
+
+      const adminRes = await invokeApp(app, {
+        path: '/api/admin/ai-provider-status',
+        headers: { Authorization: `Bearer ${signToken(adminId)}` },
+      });
+      assert.strictEqual(adminRes.status, 200);
+      assert.ok(Array.isArray(adminRes.body.providerOrder));
+      assert.strictEqual(adminRes.body.providers.length, 3);
+      assert.strictEqual(adminRes.body.usageByProvider.azure.totalVerifications, 3);
+
+      const evalRes = await invokeApp(app, {
+        path: '/api/admin/ai-provider-status',
+        headers: { Authorization: `Bearer ${signToken(evaluatorId)}` },
+      });
+      assert.strictEqual(evalRes.status, 403);
+    });
+  });
 });

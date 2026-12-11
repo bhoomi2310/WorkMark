@@ -37,6 +37,7 @@ const AdminDashboard = () => {
   const [users, setUsers] = useState([]);
   const [tasks, setTasks] = useState([]);
   const [submissions, setSubmissions] = useState([]);
+  const [aiStatus, setAiStatus] = useState(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('overview');
 
@@ -81,16 +82,18 @@ const AdminDashboard = () => {
   const fetchDashboardData = useCallback(async () => {
     try {
       setLoading(true);
-      const [usersRes, allTasks, subsRes] = await Promise.all([
+      const [usersRes, allTasks, subsRes, providerStatusRes] = await Promise.all([
         fetchUsers(),
         taskService.getTasks({ status: 'all', limit: 100 }),
         fetchSubmissions(),
+        adminService.getAIProviderStatus().catch(() => null),
       ]);
 
       const roleCounts = usersRes.roleCounts || {};
       const statusCounts = subsRes.statusCounts || {};
       const tasksList = Array.isArray(allTasks) ? allTasks : [];
 
+      setAiStatus(providerStatusRes);
       setTasks(tasksList);
       setStats({
         totalUsers: roleCounts.total ?? (usersRes.users?.length || 0),
@@ -255,6 +258,58 @@ const AdminDashboard = () => {
           <Activity className="w-8 h-8 text-orange-400 opacity-50" />
         </Card>
       </div>
+
+      {/* AI Provider Chain Status */}
+      {aiStatus && (
+        <Card className="p-5 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <span className="text-xs font-mono text-accent uppercase font-bold tracking-wider">
+                AI EVALUATION CHAIN
+              </span>
+              <h2 className="text-base font-bold font-display text-foreground">
+                Active Provider Order: {aiStatus.providerOrder?.join(' → ')}
+              </h2>
+            </div>
+            <span className="text-xs font-mono text-muted-foreground">
+              Cooldown window: {Math.round((aiStatus.cooldownMs || 300000) / 1000)}s
+            </span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {(aiStatus.providers || []).map((p, idx) => (
+              <div
+                key={p.name}
+                className="p-4 rounded-xl bg-surface-secondary border border-border space-y-2"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-mono font-bold text-foreground uppercase">
+                    #{idx + 1} {p.name}
+                  </span>
+                  <Badge variant={p.inCooldown ? 'danger' : p.configured ? 'success' : 'default'}>
+                    {p.inCooldown
+                      ? `Cooldown (${p.cooldownRemainingSec}s)`
+                      : p.configured
+                      ? 'Healthy'
+                      : 'Unconfigured'}
+                  </Badge>
+                </div>
+                <p className="text-xs font-mono text-muted-foreground truncate" title={p.model}>
+                  Model: {p.model}
+                </p>
+                <div className="flex items-center justify-between text-[11px] font-mono text-muted-foreground pt-1 border-t border-border/60">
+                  <span>Verifications: {p.totalVerifications || 0}</span>
+                  <span>Failures: {p.failureCount || 0}</span>
+                </div>
+                {p.lastError && (
+                  <p className="text-[11px] font-mono text-destructive line-clamp-2" title={p.lastError}>
+                    Last error: {p.lastError}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
 
       {/* Tabs */}
       <div className="flex flex-wrap gap-1 p-1 rounded-xl bg-surface border border-border">

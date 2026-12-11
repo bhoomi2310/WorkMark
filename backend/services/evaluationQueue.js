@@ -2,7 +2,7 @@ import Submission from '../models/Submission.js';
 import Task from '../models/Task.js';
 import SkillVerification from '../models/SkillVerification.js';
 import User from '../models/User.js';
-import azureOpenAIService from './azureOpenAI.js';
+import aiProviderOrchestrator from './aiProviderOrchestrator.js';
 
 class EvaluationQueue {
   constructor() {
@@ -95,10 +95,10 @@ class EvaluationQueue {
       throw new Error('Associated task for submission not found');
     }
 
-    console.log(`[Queue] Executing Azure OpenAI evaluation for submission ${submissionId} on task "${task.title}"`);
+    console.log(`[Queue] Executing AI evaluation via orchestrator for submission ${submissionId} on task "${task.title}"`);
 
-    // Call Azure OpenAI Service
-    const evaluation = await azureOpenAIService.evaluateSubmission({
+    // Call AI Provider Orchestrator (Azure -> Gemini -> Nemotron sequential fallback)
+    const evaluation = await aiProviderOrchestrator.evaluateSubmission({
       taskTitle: task.title,
       taskDescription: task.description,
       requiredSkills: task.requiredSkills,
@@ -149,7 +149,9 @@ class EvaluationQueue {
         summary: result.summary,
         promptVersion: evaluation.promptVersion,
         tokenUsage: evaluation.tokenUsage,
-        aiModel: 'gpt-4o',
+        aiModel: evaluation.model || 'gpt-4o',
+        evaluationProvider: evaluation.evaluationProvider || 'azure',
+        evaluationProviderAttempts: evaluation.evaluationProviderAttempts || [],
         aiPrompt: evaluation.prompt,
         aiResponse: evaluation.rawResponse,
         verifiedAt: new Date(),
