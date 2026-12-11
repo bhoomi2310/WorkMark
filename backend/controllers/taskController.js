@@ -9,9 +9,9 @@ export const getTasks = async (req, res, next) => {
     const { status, difficulty, skill, search, page = 1, limit = 50 } = req.query;
     const query = {};
 
-    if (status) {
+    if (status && status !== 'all') {
       query.status = status;
-    } else {
+    } else if (!status) {
       query.status = 'active'; // default to active tasks
     }
 
@@ -67,7 +67,7 @@ export const getTask = async (req, res, next) => {
 
 // @desc    Create new task
 // @route   POST /api/tasks
-// @access  Private (Provider only)
+// @access  Private (Evaluator only)
 export const createTask = async (req, res, next) => {
   try {
     const errors = validationResult(req);
@@ -88,7 +88,7 @@ export const createTask = async (req, res, next) => {
 
 // @desc    Update task
 // @route   PUT /api/tasks/:id
-// @access  Private (Provider only - own tasks)
+// @access  Private (Evaluator only - own tasks)
 export const updateTask = async (req, res, next) => {
   try {
     const errors = validationResult(req);
@@ -120,7 +120,7 @@ export const updateTask = async (req, res, next) => {
 
 // @desc    Delete task
 // @route   DELETE /api/tasks/:id
-// @access  Private (Provider only - own tasks)
+// @access  Private (Owning Evaluator or Admin)
 export const deleteTask = async (req, res, next) => {
   try {
     const task = await Task.findById(req.params.id);
@@ -129,7 +129,8 @@ export const deleteTask = async (req, res, next) => {
       return res.status(404).json({ message: 'Task not found' });
     }
 
-    if (task.providerId.toString() !== req.user._id.toString()) {
+    const isAdmin = req.user.role === 'admin';
+    if (!isAdmin && task.providerId.toString() !== req.user._id.toString()) {
       return res.status(403).json({ message: 'Not authorized to delete this task' });
     }
 
@@ -141,9 +142,9 @@ export const deleteTask = async (req, res, next) => {
   }
 };
 
-// @desc    Get provider's tasks
-// @route   GET /api/tasks/provider/my-tasks
-// @access  Private (Provider only)
+// @desc    Get evaluator's tasks
+// @route   GET /api/tasks/evaluator/my-tasks
+// @access  Private (Evaluator only)
 export const getMyTasks = async (req, res, next) => {
   try {
     const tasks = await Task.find({ providerId: req.user._id }).sort({

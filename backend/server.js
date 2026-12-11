@@ -13,14 +13,18 @@ import authRoutes from './routes/authRoutes.js';
 import taskRoutes from './routes/taskRoutes.js';
 import submissionRoutes from './routes/submissionRoutes.js';
 import recruiterRoutes from './routes/recruiterRoutes.js';
+import adminRoutes from './routes/adminRoutes.js';
+import userRoutes from './routes/userRoutes.js';
 
 dotenv.config();
 
-// Connect to MongoDB
-connectDB().then(() => {
-  // On startup, recover any interrupted or orphaned evaluation jobs
-  evaluationQueue.recoverOrphanedJobs();
-});
+// Connect to MongoDB (skip during automated unit/integration tests that mock models)
+if (process.env.NODE_ENV !== 'test') {
+  connectDB().then(() => {
+    // On startup, recover any interrupted or orphaned evaluation jobs
+    evaluationQueue.recoverOrphanedJobs();
+  });
+}
 
 const app = express();
 
@@ -111,6 +115,8 @@ app.use('/api/auth', authRoutes);
 app.use('/api/tasks', taskRoutes);
 app.use('/api/submissions', submissionRoutes);
 app.use('/api/recruiter', recruiterRoutes);
+app.use('/api/admin', adminRoutes);
+app.use('/api/users', userRoutes);
 
 // Error Handling Middleware
 app.use(notFound);

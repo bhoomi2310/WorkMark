@@ -33,15 +33,15 @@ const taskValidation = [
 // Public task discovery
 router.get('/', getTasks);
 
-// IMPORTANT: Define specific route '/provider/my-tasks' BEFORE parameterized '/:id' to avoid route collision
-router.get('/provider/my-tasks', protect, authorize('provider'), getMyTasks);
+// IMPORTANT: Define specific route '/evaluator/my-tasks' BEFORE parameterized '/:id' to avoid route collision
+router.get('/evaluator/my-tasks', protect, authorize('evaluator'), getMyTasks);
 
 // Parameterized task detail route
 router.get('/:id', getTask);
 
-// Provider task management
-router.post('/', protect, authorize('provider'), taskValidation, createTask);
-router.put('/:id', protect, authorize('provider'), taskValidation, updateTask);
-router.delete('/:id', protect, authorize('provider'), deleteTask);
+// Evaluator & Admin task management
+router.post('/', protect, authorize('evaluator'), taskValidation, createTask);
+router.put('/:id', protect, authorize('evaluator'), taskValidation, updateTask);
+router.delete('/:id', protect, authorize('evaluator', 'admin'), deleteTask);
 
 export default router;

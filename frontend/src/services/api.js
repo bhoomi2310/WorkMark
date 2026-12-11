@@ -69,7 +69,7 @@ export const taskService = {
     api.put(`/tasks/${id}`, taskData).then((res) => res.data),
   deleteTask: (id) => api.delete(`/tasks/${id}`).then((res) => res.data),
   getMyTasks: () =>
-    api.get('/tasks/provider/my-tasks').then((res) => res.data),
+    api.get('/tasks/evaluator/my-tasks').then((res) => res.data),
 };
 
 // Submission Service
@@ -105,6 +105,16 @@ export const recruiterService = {
     api.get(`/recruiter/verification/${verificationId}`).then((res) => res.data),
   getStudentSummary: (studentId) =>
     api.get(`/recruiter/student/${studentId}/summary`).then((res) => res.data),
+};
+
+// Admin Service
+export const adminService = {
+  getUsers: (params) =>
+    api.get('/admin/users', { params }).then((res) => res.data),
+  getSubmissions: (params) =>
+    api.get('/admin/submissions', { params }).then((res) => res.data),
+  deleteUser: (userId) =>
+    api.delete(`/users/${userId}`).then((res) => res.data),
 };
 
 export default api;
