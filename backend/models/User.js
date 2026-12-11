@@ -33,7 +33,7 @@ const userSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ['student', 'provider', 'recruiter'],
+      enum: ['student', 'evaluator', 'admin'],
       required: [true, 'Please provide a role'],
     },
     profile: {

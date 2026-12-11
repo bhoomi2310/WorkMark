@@ -9,9 +9,9 @@ import { protect, authorize } from '../middleware/auth.js';
 
 const router = express.Router();
 
-// All routes require recruiter role
+// All routes require evaluator or admin role
 router.use(protect);
-router.use(authorize('recruiter'));
+router.use(authorize('evaluator', 'admin'));
 
 router.get('/search', searchStudents);
 router.get('/student/:studentId', getStudentProfile);

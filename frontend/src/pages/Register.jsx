@@ -1,3 +1,4 @@
+
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -42,10 +43,10 @@ const Register = () => {
     try {
       const response = await register(formData);
       toast.success('Account created successfully!');
-      if (response.role === 'provider') {
-        navigate('/provider/dashboard');
-      } else if (response.role === 'recruiter') {
-        navigate('/recruiter/dashboard');
+      if (response.role === 'evaluator') {
+        navigate('/evaluator/dashboard');
+      } else if (response.role === 'admin') {
+        navigate('/admin/dashboard');
       } else {
         navigate('/dashboard');
       }
@@ -59,7 +60,7 @@ const Register = () => {
   return (
     <div className="min-h-[85vh] flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-md space-y-6">
-        
+
         <div className="text-center space-y-2">
           <Link to="/" className="inline-block">
             <Logo className="w-10 h-10 mx-auto" showText={true} textClassName="text-2xl" />
@@ -74,25 +75,24 @@ const Register = () => {
 
         <Card className="p-8 space-y-6 bg-surface shadow-xl">
           <form onSubmit={handleSubmit} className="space-y-4">
-            
+
             {/* Role selector */}
             <div>
               <label className="block text-xs font-mono text-muted-foreground mb-2">I AM A:</label>
               <div className="grid grid-cols-3 gap-2">
                 {[
                   { role: 'student', label: 'Student', icon: <GraduationCap className="w-4 h-4" /> },
-                  { role: 'provider', label: 'Provider', icon: <Building2 className="w-4 h-4" /> },
-                  { role: 'recruiter', label: 'Recruiter', icon: <Briefcase className="w-4 h-4" /> },
+                  { role: 'evaluator', label: 'Evaluator', icon: <Building2 className="w-4 h-4" /> },
+                  { role: 'admin', label: 'Admin', icon: <Briefcase className="w-4 h-4" /> },
                 ].map((r) => (
                   <button
                     key={r.role}
                     type="button"
                     onClick={() => setFormData({ ...formData, role: r.role })}
-                    className={`py-2 px-2 rounded-xl text-xs font-mono flex flex-col items-center gap-1.5 border transition-all ${
-                      formData.role === r.role
+                    className={`py-2 px-2 rounded-xl text-xs font-mono flex flex-col items-center gap-1.5 border transition-all ${formData.role === r.role
                         ? 'bg-accent/15 border-accent text-accent font-bold'
                         : 'bg-surface-secondary border-border text-muted-foreground hover:text-foreground'
-                    }`}
+                      }`}
                   >
                     {r.icon}
                     <span>{r.label}</span>
@@ -166,13 +166,25 @@ const Register = () => {
                   className="w-full px-4 py-2.5 rounded-xl bg-surface-secondary border border-border text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent"
                 />
               </div>
-            ) : (
+            ) : formData.role === 'evaluator' ? (
               <div>
                 <label className="block text-xs font-mono text-muted-foreground mb-2">COMPANY / ORGANIZATION</label>
                 <input
                   type="text"
                   name="company"
                   placeholder="Acme Corp, OpenTech Labs, etc."
+                  value={formData.profile.company}
+                  onChange={handleChange}
+                  className="w-full px-4 py-2.5 rounded-xl bg-surface-secondary border border-border text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent"
+                />
+              </div>
+            ) : (
+              <div>
+                <label className="block text-xs font-mono text-muted-foreground mb-2">DEPARTMENT / ORGANIZATION</label>
+                <input
+                  type="text"
+                  name="company"
+                  placeholder="Platform Admin, Security Team, etc."
                   value={formData.profile.company}
                   onChange={handleChange}
                   className="w-full px-4 py-2.5 rounded-xl bg-surface-secondary border border-border text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent"

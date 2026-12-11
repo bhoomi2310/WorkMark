@@ -18,7 +18,13 @@ const PrivateRoute = ({ children, allowedRoles = [], requireOnboarding = true })
   }
 
   if (allowedRoles.length > 0 && !allowedRoles.includes(user.role)) {
-    return <Navigate to="/dashboard" replace />;
+    const fallback =
+      user.role === 'evaluator'
+        ? '/evaluator/dashboard'
+        : user.role === 'admin'
+        ? '/admin/dashboard'
+        : '/dashboard';
+    return <Navigate to={fallback} replace />;
   }
 
   // Check onboarding status (skip for onboarding page itself)

@@ -20,8 +20,8 @@ const seedDatabase = async () => {
       email: { 
         $in: [
           'student@demo.com', 
-          'provider@demo.com', 
-          'recruiter@demo.com',
+          'evaluator@demo.com', 
+          'admin@demo.com',
           'sarah.chen@stanford.edu',
           'marcus.vance@mit.edu',
           'priya.patel@berkeley.edu'
@@ -31,12 +31,12 @@ const seedDatabase = async () => {
 
     console.log('Creating demo users...');
 
-    // 1. Provider
-    const provider = await User.create({
+    // 1. Evaluator (formerly Provider)
+    const evaluator = await User.create({
       name: 'Elena Rostova',
-      email: 'provider@demo.com',
+      email: 'evaluator@demo.com',
       password: 'demo123',
-      role: 'provider',
+      role: 'evaluator',
       onboardingCompleted: true,
       profile: {
         company: 'Vanguard Cloud Systems',
@@ -45,17 +45,17 @@ const seedDatabase = async () => {
       },
     });
 
-    // 2. Recruiter
-    const recruiter = await User.create({
-      name: 'Jordan Hayes',
-      email: 'recruiter@demo.com',
+    // 2. Admin
+    const admin = await User.create({
+      name: 'Admin User',
+      email: 'admin@demo.com',
       password: 'demo123',
-      role: 'recruiter',
+      role: 'admin',
       onboardingCompleted: true,
       profile: {
-        company: 'Apex Technical Recruiting',
-        bio: 'Principal Technical Recruiter specializing in distributed systems and cloud infrastructure.',
-        location: 'New York, NY',
+        company: 'SkillGuard Platform',
+        bio: 'Platform Administrator',
+        location: 'Remote',
       },
     });
 
@@ -81,7 +81,7 @@ const seedDatabase = async () => {
       ],
     });
 
-    // Additional realistic candidates for Recruiter search
+    // Additional realistic candidates for Evaluator search
     const student2 = await User.create({
       name: 'Sarah Chen',
       email: 'sarah.chen@stanford.edu',
@@ -128,7 +128,7 @@ const seedDatabase = async () => {
       {
         title: 'Distributed Rate Limiter Middleware with Redis Token Bucket',
         description: 'Implement a production-grade distributed rate limiting middleware in Node.js using atomic Redis transactions to prevent cascading service degradation.',
-        providerId: provider._id,
+        providerId: evaluator._id,
         requiredSkills: ['Node.js', 'Redis', 'TypeScript'],
         difficulty: 'advanced',
         deadline: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
@@ -141,7 +141,7 @@ const seedDatabase = async () => {
       {
         title: 'Real-time WebSocket Collaborative Document Sync Engine',
         description: 'Build an operational transformation or CRDT-based sync server supporting simultaneous multi-cursor document editing.',
-        providerId: provider._id,
+        providerId: evaluator._id,
         requiredSkills: ['TypeScript', 'WebSocket', 'React'],
         difficulty: 'intermediate',
         deadline: new Date(Date.now() + 45 * 24 * 60 * 60 * 1000),
@@ -154,7 +154,7 @@ const seedDatabase = async () => {
       {
         title: 'High-Performance In-Memory Cache with LRU Eviction',
         description: 'Design and benchmark an in-memory thread-safe LRU cache with O(1) get and put operations.',
-        providerId: provider._id,
+        providerId: evaluator._id,
         requiredSkills: ['Go', 'Algorithms', 'Concurrency'],
         difficulty: 'advanced',
         deadline: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000),
@@ -244,8 +244,8 @@ const seedDatabase = async () => {
     console.log('===============================================');
     console.log('DEMO ACCOUNTS:');
     console.log('  👨‍💻 Student:   student@demo.com   / demo123');
-    console.log('  🏢 Provider:  provider@demo.com  / demo123');
-    console.log('  🔍 Recruiter: recruiter@demo.com / demo123');
+    console.log('  🧪 Evaluator: evaluator@demo.com / demo123');
+    console.log('  ⚙️  Admin:     admin@demo.com     / demo123');
     console.log('===============================================\n');
 
     process.exit(0);

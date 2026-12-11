@@ -91,33 +91,40 @@ export const CommandPalette = () => {
                 </Command.Item>
               )}
 
-              {user?.role === 'provider' && (
+              {user?.role === 'evaluator' && (
                 <>
                   <Command.Item
-                    onSelect={() => runCommand(() => navigate('/provider/dashboard'))}
+                    onSelect={() => runCommand(() => navigate('/evaluator/dashboard'))}
                     className="flex items-center gap-3 px-3 py-2 rounded-xl text-sm text-foreground hover:bg-surface-secondary cursor-pointer"
                   >
                     <LayoutDashboard className="w-4 h-4 text-accent" />
-                    <span>Provider Dashboard</span>
+                    <span>Evaluator Dashboard</span>
                   </Command.Item>
                   <Command.Item
-                    onSelect={() => runCommand(() => navigate('/provider/tasks/new'))}
+                    onSelect={() => runCommand(() => navigate('/evaluator/tasks/new'))}
                     className="flex items-center gap-3 px-3 py-2 rounded-xl text-sm text-foreground hover:bg-surface-secondary cursor-pointer"
                   >
                     <PlusCircle className="w-4 h-4 text-accent" />
                     <span>Create New Task</span>
                   </Command.Item>
+                  <Command.Item
+                    onSelect={() => runCommand(() => navigate('/recruiter/search'))}
+                    className="flex items-center gap-3 px-3 py-2 rounded-xl text-sm text-foreground hover:bg-surface-secondary cursor-pointer"
+                  >
+                    <Users className="w-4 h-4 text-accent" />
+                    <span>Talent Search</span>
+                  </Command.Item>
                 </>
               )}
 
-              {user?.role === 'recruiter' && (
+              {user?.role === 'admin' && (
                 <>
                   <Command.Item
-                    onSelect={() => runCommand(() => navigate('/recruiter/dashboard'))}
+                    onSelect={() => runCommand(() => navigate('/admin/dashboard'))}
                     className="flex items-center gap-3 px-3 py-2 rounded-xl text-sm text-foreground hover:bg-surface-secondary cursor-pointer"
                   >
                     <LayoutDashboard className="w-4 h-4 text-accent" />
-                    <span>Recruiter Dashboard</span>
+                    <span>Admin Panel</span>
                   </Command.Item>
                   <Command.Item
                     onSelect={() => runCommand(() => navigate('/recruiter/search'))}

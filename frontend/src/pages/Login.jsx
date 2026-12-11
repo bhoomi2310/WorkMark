@@ -23,8 +23,8 @@ const Login = () => {
   const fillDemo = async (demoRole) => {
     const creds = {
       student:   { email: 'student@demo.com',   password: 'demo123' },
-      provider:  { email: 'provider@demo.com',  password: 'demo123' },
-      recruiter: { email: 'recruiter@demo.com', password: 'demo123' },
+      evaluator: { email: 'evaluator@demo.com', password: 'demo123' },
+      admin:     { email: 'admin@demo.com',     password: 'demo123' },
     };
     const { email, password } = creds[demoRole];
     setFormData({ email, password });
@@ -33,8 +33,8 @@ const Login = () => {
     try {
       const response = await login(email, password);
       toast.success(`Welcome! Logged in as ${demoRole}.`);
-      if (response.role === 'provider') navigate('/provider/dashboard');
-      else if (response.role === 'recruiter') navigate('/recruiter/dashboard');
+      if (response.role === 'evaluator') navigate('/evaluator/dashboard');
+      else if (response.role === 'admin') navigate('/admin/dashboard');
       else navigate('/dashboard');
     } catch (err) {
       toast.error(err.response?.data?.message || `Demo login failed — backend may be offline.`);
@@ -50,10 +50,10 @@ const Login = () => {
     try {
       const response = await login(formData.email, formData.password);
       toast.success('Welcome back to SkillGuard!');
-      if (response.role === 'provider') {
-        navigate('/provider/dashboard');
-      } else if (response.role === 'recruiter') {
-        navigate('/recruiter/dashboard');
+      if (response.role === 'evaluator') {
+        navigate('/evaluator/dashboard');
+      } else if (response.role === 'admin') {
+        navigate('/admin/dashboard');
       } else {
         navigate('/dashboard');
       }
@@ -98,10 +98,10 @@ const Login = () => {
     try {
       const result = await googleLogin(response.credential, role);
       toast.success('Signed in with Google!');
-      if (result.role === 'provider') {
-        navigate('/provider/dashboard');
-      } else if (result.role === 'recruiter') {
-        navigate('/recruiter/dashboard');
+      if (result.role === 'evaluator') {
+        navigate('/evaluator/dashboard');
+      } else if (result.role === 'admin') {
+        navigate('/admin/dashboard');
       } else {
         navigate('/dashboard');
       }
@@ -136,8 +136,8 @@ const Login = () => {
           <div className="grid grid-cols-3 gap-2">
             {[
               { role: 'student',   label: 'Student',   emoji: '🎓' },
-              { role: 'provider',  label: 'Provider',  emoji: '🏢' },
-              { role: 'recruiter', label: 'Recruiter', emoji: '🔍' },
+              { role: 'evaluator', label: 'Evaluator', emoji: '🧪' },
+              { role: 'admin',     label: 'Admin',     emoji: '⚙️' },
             ].map(({ role: r, label, emoji }) => (
               <button
                 key={r}

@@ -42,15 +42,16 @@ const Navbar = () => {
         { to: '/tasks', label: 'Marketplace' },
       ];
     }
-    if (user.role === 'provider') {
+    if (user.role === 'evaluator') {
       return [
-        { to: '/provider/dashboard', label: 'My Tasks' },
-        { to: '/provider/tasks/new', label: 'Post Task' },
+        { to: '/evaluator/dashboard', label: 'My Tasks' },
+        { to: '/evaluator/tasks/new', label: 'Post Task' },
+        { to: '/recruiter/search', label: 'Talent Search' },
       ];
     }
-    if (user.role === 'recruiter') {
+    if (user.role === 'admin') {
       return [
-        { to: '/recruiter/dashboard', label: 'Dashboard' },
+        { to: '/admin/dashboard', label: 'Admin Panel' },
         { to: '/recruiter/search', label: 'Talent Search' },
       ];
     }

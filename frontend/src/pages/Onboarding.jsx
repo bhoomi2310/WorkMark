@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { authService } from '../services/api';
-import toast from 'react-hot-toast';
+import { toast } from 'sonner';
 
 const Onboarding = () => {
   const { user, fetchUser } = useAuth();
@@ -22,12 +22,18 @@ const Onboarding = () => {
     portfolio: '',
     experience: '',
     education: '',
-    company: '', // For providers/recruiters
+    company: '', // For evaluators/admins
   });
+
+  const getRoleHome = (role) => {
+    if (role === 'evaluator') return '/evaluator/dashboard';
+    if (role === 'admin') return '/admin/dashboard';
+    return '/dashboard';
+  };
 
   useEffect(() => {
     if (user?.onboardingCompleted) {
-      navigate('/dashboard');
+      navigate(getRoleHome(user.role));
     }
     if (user?.profile) {
       setFormData({
@@ -67,7 +73,7 @@ const Onboarding = () => {
       await authService.updateProfile(formData, true);
       await fetchUser();
       toast.success('Profile completed successfully!');
-      navigate('/dashboard');
+      navigate(getRoleHome(user?.role));
     } catch (error) {
       toast.error(error.response?.data?.message || 'Failed to save profile');
     } finally {
@@ -84,8 +90,8 @@ const Onboarding = () => {
   };
 
   const isStudent = user?.role === 'student';
-  const isProvider = user?.role === 'provider';
-  const isRecruiter = user?.role === 'recruiter';
+  const isEvaluator = user?.role === 'evaluator';
+  const isAdmin = user?.role === 'admin';
 
   return (
     <div className="min-h-screen bg-dark-bg py-12 px-4 sm:px-6 lg:px-8">
@@ -177,7 +183,7 @@ const Onboarding = () => {
                 </>
               )}
 
-              {(isProvider || isRecruiter) && (
+              {(isEvaluator || isAdmin) && (
                 <div>
                   <label className="block text-sm font-medium text-dark-text-secondary mb-2">
                     Company/Organization

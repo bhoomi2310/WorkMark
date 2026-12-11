@@ -1,7 +1,7 @@
 import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'sonner';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import PrivateRoute from './components/PrivateRoute';
 import Navbar from './components/Navbar';
@@ -18,12 +18,21 @@ import TaskDetail from './pages/TaskDetail';
 import SubmissionForm from './pages/SubmissionForm';
 import EvaluationResult from './pages/EvaluationResult';
 import PublicVerify from './pages/PublicVerify';
-import ProviderDashboard from './pages/ProviderDashboard';
-import ProviderTaskWizard from './pages/ProviderTaskWizard';
-import ProviderSubmissions from './pages/ProviderSubmissions';
-import RecruiterDashboard from './pages/RecruiterDashboard';
+import EvaluatorDashboard from './pages/EvaluatorDashboard';
+import EvaluatorTaskWizard from './pages/EvaluatorTaskWizard';
+import EvaluatorSubmissions from './pages/EvaluatorSubmissions';
 import RecruiterSearch from './pages/RecruiterSearch';
 import StudentProfile from './pages/StudentProfile';
+import AdminDashboard from './pages/AdminDashboard';
+
+const LegacyRecruiterDashboardRedirect = () => {
+  const { user, loading } = useAuth();
+  if (loading) return null;
+  if (!user) return <Navigate to="/login" replace />;
+  if (user.role === 'evaluator') return <Navigate to="/evaluator/dashboard" replace />;
+  if (user.role === 'admin') return <Navigate to="/admin/dashboard" replace />;
+  return <Navigate to="/dashboard" replace />;
+};
 
 function App() {
   return (
@@ -79,45 +88,51 @@ function App() {
                 }
               />
 
-              {/* Provider Routes */}
+              {/* Evaluator Routes */}
               <Route
-                path="/provider/dashboard"
+                path="/evaluator/dashboard"
                 element={
-                  <PrivateRoute allowedRoles={['provider']}>
-                    <ProviderDashboard />
+                  <PrivateRoute allowedRoles={['evaluator']}>
+                    <EvaluatorDashboard />
                   </PrivateRoute>
                 }
               />
               <Route
-                path="/provider/tasks/new"
+                path="/evaluator/tasks/new"
                 element={
-                  <PrivateRoute allowedRoles={['provider']}>
-                    <ProviderTaskWizard />
+                  <PrivateRoute allowedRoles={['evaluator']}>
+                    <EvaluatorTaskWizard />
                   </PrivateRoute>
                 }
               />
               <Route
-                path="/provider/tasks/:id/submissions"
+                path="/evaluator/tasks/:id/submissions"
                 element={
-                  <PrivateRoute allowedRoles={['provider', 'recruiter']}>
-                    <ProviderSubmissions />
+                  <PrivateRoute allowedRoles={['evaluator', 'admin']}>
+                    <EvaluatorSubmissions />
                   </PrivateRoute>
                 }
               />
 
-              {/* Recruiter Routes */}
+              {/* Admin Routes */}
               <Route
-                path="/recruiter/dashboard"
+                path="/admin/dashboard"
                 element={
-                  <PrivateRoute allowedRoles={['recruiter']}>
-                    <RecruiterDashboard />
+                  <PrivateRoute allowedRoles={['admin']}>
+                    <AdminDashboard />
                   </PrivateRoute>
                 }
+              />
+
+              {/* Talent Search Routes (Evaluator & Admin) */}
+              <Route
+                path="/recruiter/dashboard"
+                element={<LegacyRecruiterDashboardRedirect />}
               />
               <Route
                 path="/recruiter/search"
                 element={
-                  <PrivateRoute allowedRoles={['recruiter']}>
+                  <PrivateRoute allowedRoles={['evaluator', 'admin']}>
                     <RecruiterSearch />
                   </PrivateRoute>
                 }
@@ -125,7 +140,7 @@ function App() {
               <Route
                 path="/recruiter/student/:id"
                 element={
-                  <PrivateRoute allowedRoles={['recruiter']}>
+                  <PrivateRoute allowedRoles={['evaluator', 'admin']}>
                     <StudentProfile />
                   </PrivateRoute>
                 }

@@ -19,8 +19,8 @@ const registerValidation = [
     .isLength({ min: 6 })
     .withMessage('Password must be at least 6 characters'),
   body('role')
-    .isIn(['student', 'provider', 'recruiter'])
-    .withMessage('Role must be student, provider, or recruiter'),
+    .isIn(['student', 'evaluator', 'admin'])
+    .withMessage('Role must be student, evaluator, or admin'),
 ];
 
 const loginValidation = [

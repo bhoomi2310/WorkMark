@@ -62,7 +62,7 @@ router.post('/:id/retry-evaluation', protect, retryEvaluation);
 router.get(
   '/task/:taskId',
   protect,
-  authorize('provider', 'recruiter'),
+  authorize('evaluator', 'admin'),
   getTaskSubmissions
 );
 

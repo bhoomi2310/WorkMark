@@ -150,12 +150,12 @@ export const getSubmission = async (req, res, next) => {
 
     // Role-based authorization
     const isOwner = submission.studentId._id.toString() === req.user._id.toString();
-    const isRecruiter = req.user.role === 'recruiter';
-    const isProviderOfTask = 
-      req.user.role === 'provider' &&
+    const isAdmin = req.user.role === 'admin';
+    const isEvaluatorOfTask = 
+      req.user.role === 'evaluator' &&
       submission.taskId?.providerId?.toString() === req.user._id.toString();
 
-    if (!isOwner && !isRecruiter && !isProviderOfTask) {
+    if (!isOwner && !isAdmin && !isEvaluatorOfTask) {
       return res.status(403).json({ message: 'Not authorized to view this submission' });
     }
 
@@ -167,7 +167,7 @@ export const getSubmission = async (req, res, next) => {
 
 // @desc    Get all submissions for a specific task
 // @route   GET /api/submissions/task/:taskId
-// @access  Private (Provider of task or Recruiter)
+// @access  Private (Evaluator of task or Admin)
 export const getTaskSubmissions = async (req, res, next) => {
   try {
     const task = await Task.findById(req.params.taskId);
@@ -176,7 +176,10 @@ export const getTaskSubmissions = async (req, res, next) => {
       return res.status(404).json({ message: 'Task not found' });
     }
 
-    if (req.user.role !== 'recruiter' && task.providerId.toString() !== req.user._id.toString()) {
+    const isAdmin = req.user.role === 'admin';
+    const isEvaluatorOfTask = req.user.role === 'evaluator' && task.providerId.toString() === req.user._id.toString();
+
+    if (!isAdmin && !isEvaluatorOfTask) {
       return res.status(403).json({ message: 'Not authorized to view submissions for this task' });
     }
 
@@ -203,7 +206,8 @@ export const retryEvaluation = async (req, res, next) => {
     }
 
     const isOwner = submission.studentId.toString() === req.user._id.toString();
-    if (!isOwner && req.user.role !== 'recruiter') {
+    const isAdmin = req.user.role === 'admin';
+    if (!isOwner && !isAdmin) {
       return res.status(403).json({ message: 'Not authorized to retry evaluation' });
     }
 

@@ -37,9 +37,24 @@ const StudentProfile = () => {
     }
   };
 
-  const downloadCandidateSummary = () => {
-    window.open(`/api/recruiter/student/${id}/summary`, '_blank');
-    toast.success('Downloading candidate summary JSON...');
+  const downloadCandidateSummary = async () => {
+    try {
+      const summary = await recruiterService.getStudentSummary(id);
+      const blob = new Blob([JSON.stringify(summary, null, 2)], {
+        type: 'application/json',
+      });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `skillguard-${id}-summary.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+      toast.success('Downloaded candidate summary JSON');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to download candidate summary');
+    }
   };
 
   if (loading) {
