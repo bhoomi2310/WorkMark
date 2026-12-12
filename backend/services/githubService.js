@@ -6,7 +6,6 @@ import axios from 'axios';
  */
 class GitHubService {
   constructor() {
-    this.token = process.env.GITHUB_TOKEN;
     this.baseURL = 'https://api.github.com';
   }
 
@@ -15,8 +14,9 @@ class GitHubService {
       'User-Agent': 'WorkMark-Code-Verifier/2.0',
       'Accept': 'application/vnd.github.v3+json',
     };
-    if (this.token && this.token !== 'optional-github-token') {
-      headers['Authorization'] = `token ${this.token}`;
+    const token = process.env.GITHUB_TOKEN?.trim();
+    if (token && !/^optional[-_]github/i.test(token)) {
+      headers.Authorization = `Bearer ${token}`;
     }
     return headers;
   }

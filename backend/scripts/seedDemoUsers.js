@@ -1,3 +1,5 @@
+import { buildCoreChallengeTasks } from './coreChallengeCatalog.js';
+import { DEMO_DATABASE, isDemoEnabled } from '../config/demo.js';
 import dotenv from 'dotenv';
 import mongoose from 'mongoose';
 import User from '../models/User.js';
@@ -17,15 +19,16 @@ import {
 dotenv.config();
 
 const seedDatabase = async () => {
-  const mongoUri = process.env.MONGODB_URI || 'mongodb://localhost:27017/workmark';
+  const mongoUri = process.env.MONGODB_URI;
   
   try {
-    console.log('Connecting to MongoDB at:', mongoUri);
-    await mongoose.connect(mongoUri);
+    if (!mongoUri || process.env.WORKMARK_DEMO_MODE !== 'true') throw new Error('Isolated demo mode is required');
+    await mongoose.connect(mongoUri, { autoIndex: false, autoCreate: false });
+    if (!isDemoEnabled()) throw new Error('Expected isolated database ' + DEMO_DATABASE);
     console.log('Connected to MongoDB');
 
-    // Clean existing demo data
-    await User.deleteMany({
+    // Legacy fixture setup runs only on a fresh isolated database.
+    if (await User.exists({
       email: { 
         $in: [
           'student@demo.com', 
@@ -36,7 +39,7 @@ const seedDatabase = async () => {
           'priya.patel@berkeley.edu'
         ] 
       }
-    });
+    })) throw new Error('Legacy demo accounts already exist. Use provisionDemoAccounts.js for idempotent setup.');
 
     console.log('Creating demo users...');
 
@@ -124,45 +127,7 @@ const seedDatabase = async () => {
     console.log('Seeding realistic engineering tasks...');
 
     const tasks = await Task.create([
-      {
-        title: 'Distributed Rate Limiter Middleware with Redis Token Bucket',
-        description: 'Implement a production-grade distributed rate limiting middleware in Node.js using atomic Redis transactions to prevent cascading service degradation.',
-        providerId: evaluator._id,
-        requiredSkills: ['Node.js', 'Redis', 'TypeScript'],
-        difficulty: 'advanced',
-        deadline: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-        status: 'active',
-        maxSubmissions: 50,
-        currentSubmissions: 2,
-        instructions: `1. Implement the TokenBucket class in src/limiter.ts supporting configurable refill rates and max burst capacities.\n2. Leverage Redis EVAL with Lua scripts or MULTI/EXEC to eliminate race conditions under concurrent requests.\n3. Implement unit tests simulating 2,000 concurrent client requests.`,
-        evaluationCriteria: `1. Concurrency safety: Zero race conditions under high concurrent loads.\n2. Error resilience: Graceful fallback when Redis encounters network partitions.\n3. Test coverage: Comprehensive assertions on token depletion and refill intervals.`,
-      },
-      {
-        title: 'Real-time WebSocket Collaborative Document Sync Engine',
-        description: 'Build an operational transformation or CRDT-based sync server supporting simultaneous multi-cursor document editing.',
-        providerId: evaluator._id,
-        requiredSkills: ['TypeScript', 'WebSocket', 'React'],
-        difficulty: 'intermediate',
-        deadline: new Date(Date.now() + 45 * 24 * 60 * 60 * 1000),
-        status: 'active',
-        maxSubmissions: 40,
-        currentSubmissions: 1,
-        instructions: `1. Set up WebSocket connection management with heartbeat keepalive.\n2. Implement conflict resolution using vector clocks or CRDT sequence nodes.\n3. Include an automated test suite verifying concurrent edit convergence.`,
-        evaluationCriteria: `1. Conflict resolution: Consistent state convergence across all connected peers.\n2. Heartbeat & reconnect logic: Smooth reconnection without state corruption.\n3. Clean event handling and memory leak prevention.`,
-      },
-      {
-        title: 'High-Performance In-Memory Cache with LRU Eviction',
-        description: 'Design and benchmark an in-memory thread-safe LRU cache with O(1) get and put operations.',
-        providerId: evaluator._id,
-        requiredSkills: ['Go', 'Algorithms', 'Concurrency'],
-        difficulty: 'advanced',
-        deadline: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000),
-        status: 'active',
-        maxSubmissions: 60,
-        currentSubmissions: 1,
-        instructions: `1. Combine doubly linked list and hash map for O(1) operations.\n2. Implement thread safety using read-write mutexes (sync.RWMutex).\n3. Benchmark performance against Go standard library maps.`,
-        evaluationCriteria: `1. Algorithmic complexity: Strict O(1) lookup and eviction.\n2. Thread safety under race detector (go test -race).\n3. Benchmark metrics under 100k operations.`,
-      },
+      ...buildCoreChallengeTasks(evaluator._id),
       ...buildAiMlEasyTasks(evaluator._id),
       ...buildHtmlAndSystemDesignTasks(evaluator._id),
       ...buildAiDebuggingTasks(evaluator._id),
@@ -247,15 +212,11 @@ const seedDatabase = async () => {
     console.log('\n===============================================');
     console.log('✅ WorkMark Database Seeded Successfully!');
     console.log('===============================================');
-    console.log('DEMO ACCOUNTS:');
-    console.log('  👨‍💻 Student:   student@demo.com   / demo123');
-    console.log('  🧪 Evaluator: evaluator@demo.com / demo123');
-    console.log('  ⚙️  Admin:     admin@demo.com     / demo123');
     console.log('===============================================\n');
 
     process.exit(0);
   } catch (err) {
-    console.error('Error seeding database:', err);
+    console.error('Legacy demo seed failed:', err.name);
     process.exit(1);
   }
 };

@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import express from 'express';
 import dotenv from 'dotenv';
 import cors from 'cors';
@@ -9,6 +10,7 @@ import connectDB, {
   isDatabaseReady,
   logDatabaseConnectionFailure,
 } from './config/database.js';
+import { isDemoEnabled } from './config/demo.js';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
 import evaluationQueue from './services/evaluationQueue.js';
 import aiProviderOrchestrator from './services/aiProviderOrchestrator.js';
@@ -45,6 +47,10 @@ if (!isTest) {
 let backgroundWorkStarted = false;
 async function initializeDatabase() {
   await connectDB();
+  if (process.env.WORKMARK_DEMO_MODE === 'true' && !isDemoEnabled()) {
+    console.error('[Demo] Demo mode requires the isolated workmark_demo database.');
+    throw new Error('Demo database mismatch');
+  }
   if (!backgroundWorkStarted) {
     backgroundWorkStarted = true;
     void evaluationQueue.recoverOrphanedJobs();
@@ -53,6 +59,24 @@ async function initializeDatabase() {
 }
 
 const app = express();
+
+if (process.env.RENDER === 'true') {
+  // Public requests reach Render through Cloudflare and Render's proxy chain.
+  // Require the edge-provided client IP to match the address at the trusted boundary.
+  app.set('trust proxy', 3);
+  app.use((req, res, next) => {
+    const edgeClientIp = req.headers['cf-connecting-ip'];
+    if (
+      typeof edgeClientIp !== 'string' ||
+      !isIP(edgeClientIp) ||
+      req.ips.length !== 3 ||
+      req.ip !== edgeClientIp
+    ) {
+      delete req.headers['x-forwarded-for'];
+    }
+    next();
+  });
+}
 
 // Security HTTP headers
 app.use(helmet({

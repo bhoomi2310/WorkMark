@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { authService } from '../services/api';
 import Logo from '../components/Logo';
 import OAuthButtons from '../components/OAuthButtons';
 import { Card } from '../components/ui/Card';
@@ -14,6 +15,14 @@ const Login = () => {
   const prefilledEmail = searchParams.get('email') || '';
   const [formData, setFormData] = useState({ email: prefilledEmail, password: '' });
   const [loading, setLoading] = useState(false);
+  const [demoEnabled, setDemoEnabled] = useState(false);
+  useEffect(() => {
+    let mounted = true;
+    authService.getOAuthProviders().then((providers) => {
+      if (mounted) setDemoEnabled(providers.demo === true);
+    }).catch(() => {});
+    return () => { mounted = false; };
+  }, []);
   const [errorMsg, setErrorMsg] = useState('');
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -34,6 +43,7 @@ const Login = () => {
   };
 
   const fillDemo = async (demoRole) => {
+    if (!demoEnabled) return;
     const creds = {
       student: { email: 'student@demo.com', password: 'demo123' },
       evaluator: { email: 'evaluator@demo.com', password: 'demo123' },
@@ -88,35 +98,36 @@ const Login = () => {
           </p>
         </div>
 
-        {/* One-click Demo Accounts */}
-        <Card className="p-4 bg-surface-secondary border-border space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-foreground">
-              Pre-seeded demo accounts
-            </span>
-            <span className="text-[11px] font-mono text-muted-foreground">
-              One-click sign in
-            </span>
-          </div>
-          <div className="grid grid-cols-3 gap-2">
-            {[
-              { role: 'student', label: 'Student', Icon: GraduationCap },
-              { role: 'evaluator', label: 'Evaluator', Icon: ClipboardCheck },
-              { role: 'admin', label: 'Admin', Icon: Shield },
-            ].map(({ role: r, label, Icon }) => (
-              <button
-                key={r}
-                type="button"
-                disabled={loading}
-                onClick={() => fillDemo(r)}
-                className="min-h-[52px] flex flex-col items-center justify-center gap-1 py-2 px-2 rounded-lg bg-surface border border-border text-xs font-medium text-foreground hover:border-accent hover:text-accent-text transition-colors duration-150 disabled:opacity-50 cursor-pointer"
-              >
-                <Icon className="w-4 h-4" aria-hidden="true" />
-                <span>{label}</span>
-              </button>
-            ))}
-          </div>
-        </Card>
+        {demoEnabled && (
+          <Card className="p-4 bg-surface-secondary border-border space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-foreground">
+                Pre-seeded demo accounts
+              </span>
+              <span className="text-[11px] font-mono text-muted-foreground">
+                One-click sign in
+              </span>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                { role: 'student', label: 'Student', Icon: GraduationCap },
+                { role: 'evaluator', label: 'Evaluator', Icon: ClipboardCheck },
+                { role: 'admin', label: 'Admin', Icon: Shield },
+              ].map(({ role: r, label, Icon }) => (
+                <button
+                  key={r}
+                  type="button"
+                  disabled={loading}
+                  onClick={() => fillDemo(r)}
+                  className="min-h-[52px] flex flex-col items-center justify-center gap-1 py-2 px-2 rounded-lg bg-surface border border-border text-xs font-medium text-foreground hover:border-accent hover:text-accent-text transition-colors duration-150 disabled:opacity-50 cursor-pointer"
+                >
+                  <Icon className="w-4 h-4" aria-hidden="true" />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
+          </Card>
+        )}
 
         <Card className="p-6 sm:p-8 space-y-5">
           {errorMsg && (

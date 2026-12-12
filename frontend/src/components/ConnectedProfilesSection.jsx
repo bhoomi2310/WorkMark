@@ -194,9 +194,11 @@ export const ConnectedProfilesSection = ({
 
   const getCooldownMinutesLeft = (platform, existing) => {
     const explicitUntil = cooldownMap[platform] || 0;
-    const checkedUntil = existing?.lastCheckedAt
-      ? new Date(existing.lastCheckedAt).getTime() + MANUAL_COOLDOWN_MS
-      : 0;
+    const checkedUntil = existing?.nextSyncAt
+      ? new Date(existing.nextSyncAt).getTime()
+      : existing?.lastCheckedAt
+        ? new Date(existing.lastCheckedAt).getTime() + (existing.lastSyncError ? 30_000 : MANUAL_COOLDOWN_MS)
+        : 0;
     const targetUntil = Math.max(explicitUntil, checkedUntil);
     const remaining = targetUntil - nowMs;
     if (remaining <= 0) return 0;
@@ -218,8 +220,8 @@ export const ConnectedProfilesSection = ({
       const data = await profileService.connectProfile(platform, inputValue.trim());
       setEditingPlatform(null);
       setInputValue('');
-      if (data.profile?.status === 'unavailable') {
-        toast.warning('Profile sync failed. WorkMark will retry automatically.');
+      if (data.profile?.lastSyncError) {
+        toast.warning('Profile sync failed. See the profile row for retry details.');
       } else {
         toast.success('Profile connected');
       }
@@ -236,8 +238,8 @@ export const ConnectedProfilesSection = ({
       setRefreshingPlatform(platform);
       const data = await profileService.refreshProfile(platform);
       setNowMs(Date.now());
-      if (data.profile?.status === 'unavailable') {
-        toast.warning('Profile sync failed. WorkMark will retry automatically.');
+      if (data.profile?.lastSyncError) {
+        toast.warning('Profile sync failed. See the profile row for retry details.');
       } else {
         toast.success('Profile synced');
       }
@@ -268,7 +270,10 @@ export const ConnectedProfilesSection = ({
       }
       const syncedCount = (data.results || []).filter((r) => r.status === 'connected').length;
       const cooldownCount = (data.results || []).filter((r) => r.status === 'cooldown').length;
-      if (syncedCount > 0) {
+      const failureCount = (data.results || []).filter((r) => ['unavailable', 'retry_pending'].includes(r.status)).length;
+      if (failureCount > 0) {
+        toast.warning(`Synced ${syncedCount} profile(s). ${failureCount} failed or are waiting to retry.`);
+      } else if (syncedCount > 0) {
         toast.success(`Synced ${syncedCount} profile(s)`);
       } else if (cooldownCount > 0) {
         toast.info('Connected profiles are within their 5-minute sync cooldown window');
@@ -341,7 +346,7 @@ export const ConnectedProfilesSection = ({
           <p className="text-xs text-muted-foreground">
             {readOnly
               ? 'External coding accounts and self-reported portfolio links attached to this candidate.'
-              : 'Coding profiles sync automatically. NeetCode, Codolio, and LinkedIn are saved as links.'}
+              : 'Sync coding profiles here. NeetCode, Codolio, and LinkedIn are saved as links.'}
           </p>
         </div>
         {!readOnly && hasSyncableConnected && (
@@ -404,7 +409,7 @@ export const ConnectedProfilesSection = ({
                             onClick={() => handleRefresh(spec.platform)}
                             icon={<RotateCw className="w-3.5 h-3.5" />}
                           >
-                            {minsLeft > 0 ? `Available in ${minsLeft}m` : 'Sync now'}
+                            {minsLeft > 0 ? `${existing.lastSyncError ? 'Retry' : 'Available'} in ${minsLeft}m` : 'Sync now'}
                           </Button>
                         );
                       })()}
@@ -435,7 +440,9 @@ export const ConnectedProfilesSection = ({
                       : 'Last sync failed. '}
                     {existing.lastSyncedAt &&
                       `Last successful sync was ${new Date(existing.lastSyncedAt).toLocaleString()}. `}
-                    WorkMark will retry automatically.
+                    {spec.platform === 'github' && existing.nextSyncAt
+                      ? existing.lastSyncError
+                      : 'Use Sync now when the retry window ends.'}
                   </p>
                 )}
 

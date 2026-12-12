@@ -362,7 +362,7 @@ export const bookInterviewSlot = async (req, res, next) => {
         startTime: { $gt: new Date() },
       },
       { $set: { status: 'booked' } },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     if (!claimedSlot) {

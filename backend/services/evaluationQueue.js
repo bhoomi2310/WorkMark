@@ -157,7 +157,7 @@ class EvaluationQueue {
         aiResponse: evaluation.rawResponse,
         verifiedAt: new Date(),
       },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
 
     // Update Submission

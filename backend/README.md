@@ -7,7 +7,7 @@ Express + MongoDB REST API powering WorkMark challenge management, asynchronous 
 1. Install dependencies: `npm install`
 2. Copy `.env.example` to `.env` and populate required values (see [backend/.env.example](./.env.example))
 3. Ensure MongoDB is running
-4. Optionally seed demo accounts & challenges: `npm run seed:demo`
+4. For optional demo accounts or catalog data, follow the [production recovery guide](PRODUCTION-RECOVERY.md).
 5. Start development server: `npm run dev`
 
 ## NPM Scripts
@@ -15,12 +15,12 @@ Express + MongoDB REST API powering WorkMark challenge management, asynchronous 
 - `npm start` — Run production server (`node server.js`)
 - `npm run dev` — Run development server with `nodemon`
 - `npm test` — Run backend test suite (`NODE_ENV=test node --test tests/*.test.js`)
-- `npm run seed:demo` — Reset demo users, 6 partner companies, and all 20 challenges
+- `npm run seed:demo` — Legacy fixture setup for a fresh isolated demo database. Use `node scripts/provisionDemoAccounts.js` for idempotent demo sign-in provisioning.
 - `npm run seed:aiml` — Idempotently add beginner Agentic AI & ML challenges
 - `npm run seed:domains` — Idempotently add HTML/CSS & System Design challenges
 - `npm run seed:debug` — Idempotently add AI-assisted codebase debugging challenges
 - `npm run seed:starter` — Idempotently add beginner starter challenges
-- `npm run seed:companies` — Sync the 6 partner evaluator companies and reassign challenge ownership
+- `npm run seed:companies` — Update partner fixtures in the isolated demo database
 
 ## API Endpoints
 

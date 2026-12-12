@@ -486,7 +486,7 @@ export async function recomputeAndSaveCategoryScores(userId) {
       coveragePercent: result.coveragePercent,
       computedAt: result.computedAt,
     },
-    { upsert: true, new: true }
+    { upsert: true, returnDocument: 'after' }
   );
 
   return saved;

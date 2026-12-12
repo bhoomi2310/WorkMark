@@ -17,16 +17,43 @@ const router = express.Router();
 const storage = multer.memoryStorage();
 const upload = multer({
   storage,
-  limits: { fileSize: 10 * 1024 * 1024 }, // 10MB limit
+  limits: {
+    fileSize: 10 * 1024 * 1024,
+    files: 1,
+    fields: 8,
+    parts: 9,
+  },
   fileFilter: (req, file, cb) => {
     const allowedExtensions = /\.(zip|tar|gz|js|ts|jsx|tsx|py|go|rs|json|txt|java|cpp|c)$/i;
     if (file.originalname.match(allowedExtensions) || file.mimetype.includes('text') || file.mimetype.includes('zip')) {
       cb(null, true);
     } else {
-      cb(new Error('File format not supported. Please upload a code file (.js, .ts, .py, .go, .zip, etc.)'));
+      const error = new Error('File format not supported. Please upload a code file (.js, .ts, .py, .go, .zip, etc.)');
+      error.status = 400;
+      cb(error);
     }
   },
 });
+
+const parseSubmissionUpload = upload.single('file');
+
+function receiveSubmissionUpload(req, res, next) {
+  parseSubmissionUpload(req, res, (error) => {
+    if (!error) return next();
+    if (error instanceof multer.MulterError) {
+      const tooLarge = error.code === 'LIMIT_FILE_SIZE' || error.code === 'LIMIT_FIELD_VALUE';
+      return res.status(tooLarge ? 413 : 400).json({
+        status: 'error',
+        message: error.code === 'LIMIT_FILE_SIZE'
+          ? 'The uploaded file exceeds 10 MB.'
+          : 'The upload exceeds the allowed multipart limits.',
+        stack: null,
+      });
+    }
+    if (error.status === 400) res.status(400);
+    next(error);
+  });
+}
 
 // Validation rules
 const submissionValidation = [
@@ -48,7 +75,7 @@ router.post(
   '/',
   protect,
   authorize('student'),
-  upload.single('file'),
+  receiveSubmissionUpload,
   submissionValidation,
   createSubmission
 );

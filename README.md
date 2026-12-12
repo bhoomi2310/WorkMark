@@ -65,18 +65,9 @@ cp frontend/.env.example frontend/.env
 ```
 Configure `MONGODB_URI`, `JWT_SECRET`, and live credentials for the providers listed in `AI_PROVIDER_ORDER` in `backend/.env` (when running outside `NODE_ENV=test`, the server checks AI provider keys on startup). Configure `EMAIL_PROVIDER` (`smtp` or `resend`), `EMAIL_FROM`, and matching email credentials for notifications.
 
-### 3. Seed Demo Data & Challenges
-```bash
-cd backend
-npm run seed:demo
-```
-This resets demo records and seeds:
-- **Student**: `student@demo.com` / `demo123`
-- **Evaluator** (*Vanguard Cloud Systems*): `evaluator@demo.com` / `demo123` (plus partner company evaluators across *Vertex AI Labs*, *Lattice Data Studio*, *PixelCraft Web*, *SignalGrid Systems*, and *Northstar Commerce*)
-- **Admin**: `admin@demo.com` / `demo123`
-- **20 Challenges** across distributed systems, HTML/CSS, System Design, Agentic AI, ML, AI-assisted debugging, and beginner starter tasks.
+### 3. Provision demo accounts and challenges
 
-*(Individual idempotent seeders are also available without wiping existing data: `npm run seed:aiml`, `npm run seed:domains`, `npm run seed:debug`, `npm run seed:starter`, `npm run seed:companies`.)*
+Use the [isolated demo setup and insert-only challenge migration](backend/PRODUCTION-RECOVERY.md). For ordinary development and production use separate MongoDB databases and signing secrets.
 
 ### 4. Run Development Servers
 ```bash

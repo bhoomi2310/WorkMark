@@ -50,6 +50,7 @@ const connectedProfileSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    nextSyncAt: { type: Date, default: null },
     lastSyncError: {
       type: String,
       default: null,

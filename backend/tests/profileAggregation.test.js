@@ -417,6 +417,33 @@ describe('Phase 8 Multi-Platform Aggregation & Category Scoring', () => {
     assert.equal(evalAllowed.body.dsaMethodology.length, 5);
   });
 
+  it('preserves cached GitHub data and applies a shorter retry after a sync failure', async () => {
+    const userToken = jwt.sign({ id: studentId }, process.env.JWT_SECRET);
+    const headers = { Authorization: `Bearer ${userToken}` };
+    const stale = new Date(Date.now() - 10 * 60_000);
+    const savedMetrics = { publicRepos: 12, totalStars: 25 };
+    await ConnectedProfile.findOneAndUpdate({ userId: studentId, platform: 'github' }, {
+      userId: studentId, platform: 'github', tier: 'A', handle: 'octocat', status: 'connected',
+      rawMetrics: savedMetrics, lastSyncedAt: stale, lastCheckedAt: stale,
+    });
+    setConnectorOverrides({ github: { fetchMetrics: async () => {
+      throw new ConnectorError('UNAVAILABLE', 'GitHub temporarily unavailable.', 503);
+    } } });
+
+    const failed = await invokeApp('POST', '/api/profiles/me/github/refresh', { headers });
+    assert.equal(failed.status, 200);
+    assert.equal(failed.body.profile.status, 'connected');
+    assert.equal(failed.body.profile.lastSyncErrorCode, 'UNAVAILABLE');
+    assert.deepEqual(failed.body.profile.rawMetrics, savedMetrics);
+    assert.equal(failed.body.profile.lastSyncedAt, stale.toISOString());
+    assert.equal(failed.body.categoryScore.categories.dev.status, 'sufficient');
+
+    const retry = await invokeApp('POST', '/api/profiles/me/github/refresh', { headers });
+    assert.equal(retry.status, 429);
+    assert.equal(retry.body.code, 'RETRY_PENDING');
+    assert.ok(retry.body.retryAfterMs > 0 && retry.body.retryAfterMs <= 30_000);
+  });
+
   it('gives a single connected Codeforces profile its full DSA sub-score', () => {
     const dsa = computeDsaScore({
       codeforces: {

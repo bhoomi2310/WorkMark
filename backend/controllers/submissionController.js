@@ -90,13 +90,20 @@ export const createSubmission = async (req, res, next) => {
           contentSnippet: uploadedFile.buffer ? uploadedFile.buffer.toString('utf-8', 0, 5000) : '',
         };
       } else if (fileUpload) {
+        const claimedSize = Number(fileUpload.size ?? 0);
+        if (!Number.isSafeInteger(claimedSize) || claimedSize < 0) {
+          return res.status(400).json({ message: 'File size must be a non-negative integer.' });
+        }
+        if (claimedSize > 10 * 1024 * 1024) {
+          return res.status(413).json({ message: 'The uploaded file exceeds 10 MB.' });
+        }
         submissionData.fileUpload = {
           filename: fileUpload.filename || fileUpload.originalName || 'solution.txt',
           originalName: fileUpload.originalName || 'solution.txt',
           mimeType: fileUpload.mimeType || 'text/plain',
-          size: fileUpload.size || 0,
+          size: claimedSize,
           storagePath: fileUpload.storagePath || 'client_direct',
-          contentSnippet: fileUpload.contentSnippet || '',
+          contentSnippet: typeof fileUpload.contentSnippet === 'string' ? fileUpload.contentSnippet.slice(0, 5000) : '',
         };
       } else {
         return res.status(400).json({ message: 'File is required for file submissions' });

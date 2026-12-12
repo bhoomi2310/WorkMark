@@ -85,15 +85,14 @@ userSchema.index({ role: 1 });
 userSchema.index({ 'verifiedSkills.skill': 1, 'verifiedSkills.score': -1 });
 userSchema.index({ 'profile.institution': 1 });
 
-userSchema.pre('save', async function (next) {
+userSchema.pre('save', async function () {
   if (!this.isModified('password') || !this.password) {
-    return next();
+    return;
   }
   if (this.password && this.password.length < 60) {
     const salt = await bcrypt.genSalt(10);
     this.password = await bcrypt.hash(this.password, salt);
   }
-  next();
 });
 
 userSchema.methods.matchPassword = async function (enteredPassword) {

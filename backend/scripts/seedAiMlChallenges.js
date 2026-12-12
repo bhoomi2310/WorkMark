@@ -5,8 +5,6 @@ import mongoose from 'mongoose';
 import Task from '../models/Task.js';
 import User from '../models/User.js';
 
-dotenv.config();
-
 export const buildAiMlEasyTasks = (providerId) => [
   {
     title: 'Tool-Using Customer Support Triage Agent',
@@ -75,6 +73,7 @@ export const buildAiMlEasyTasks = (providerId) => [
 ];
 
 const runStandaloneSeed = async () => {
+  dotenv.config();
   const mongoUri = process.env.MONGODB_URI || 'mongodb://localhost:27017/workmark';
   try {
     await mongoose.connect(mongoUri);
@@ -103,7 +102,7 @@ const runStandaloneSeed = async () => {
     await mongoose.disconnect();
     process.exit(0);
   } catch (err) {
-    console.error('Error seeding AI/ML challenges:', err);
+    console.error('Error seeding AI/ML challenges:', err.name);
     process.exit(1);
   }
 };

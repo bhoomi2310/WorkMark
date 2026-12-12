@@ -57,7 +57,8 @@ const TaskMarketplace = () => {
       if (difficulty) params.difficulty = difficulty;
       if (skill) params.skill = skill;
       const data = await taskService.getTasks(params);
-      setTasks(Array.isArray(data) ? data : []);
+      if (!Array.isArray(data)) throw new Error('Unexpected challenge directory response.');
+      setTasks(data);
     } catch (err) {
       const msg = err.response?.data?.message || 'Failed to load challenge directory';
       setError(msg);

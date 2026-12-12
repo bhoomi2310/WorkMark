@@ -138,6 +138,10 @@ export function normalizePlatformInput(platform, rawInput) {
 
     const parts = parsed.pathname.split('/').filter(Boolean);
     const handle = parts[parts.length - 1] || '';
+    if (platform === 'github' && (parts.length !== 1 || !/^[a-z\d](?:[a-z\d-]{0,37}[a-z\d])?$/i.test(handle))) {
+      throw new ConnectorError('INVALID_INPUT', 'Enter a GitHub username or a profile URL such as https://github.com/username.', 400);
+    }
+
     if (!handle && !spec.linkOnly) {
       throw new ConnectorError('INVALID_INPUT', `Could not extract ${spec.label} handle from URL.`, 400);
     }
@@ -150,7 +154,8 @@ export function normalizePlatformInput(platform, rawInput) {
 
   // Plain handle input
   const cleanHandle = trimmed.replace(/^@/, '').replace(/\/+$/, '');
-  if (!/^[a-zA-Z0-9._-]+$/.test(cleanHandle)) {
+  if (!/^[a-zA-Z0-9._-]+$/.test(cleanHandle) ||
+      (platform === 'github' && !/^[a-z\d](?:[a-z\d-]{0,37}[a-z\d])?$/i.test(cleanHandle))) {
     throw new ConnectorError(
       'INVALID_INPUT',
       `Invalid ${spec.label} handle. Enter a valid username or full https:// profile URL.`,

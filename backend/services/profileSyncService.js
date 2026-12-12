@@ -10,6 +10,7 @@ import {
 import { recomputeAndSaveCategoryScores } from './categoryScoringService.js';
 
 const MANUAL_REFRESH_COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes per platform per user
+const FAILED_SYNC_COOLDOWN_MS = 30_000;
 const DEFAULT_SYNC_INTERVAL_HOURS = 1; // Hourly background re-sync (Phase 11.2)
 
 export async function connectOrUpdateProfile(userId, platform, handleOrUrl) {
@@ -33,17 +34,23 @@ export async function connectOrUpdateProfile(userId, platform, handleOrUrl) {
         status: 'link_only',
         lastSyncedAt: null,
         lastCheckedAt: now,
+        nextSyncAt: null,
         lastSyncError: null,
         lastSyncErrorCode: null,
         rawMetrics: null,
       },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
     const categoryScore = await recomputeAndSaveCategoryScores(userId);
     return { profile, categoryScore };
   }
 
-  let profile = await ConnectedProfile.findOneAndUpdate(
+  const existing = await ConnectedProfile.findOne({ userId, platform });
+  if (existing && existing.handle.toLowerCase() === handle.toLowerCase()) {
+    return refreshConnectedProfile(userId, platform);
+  }
+
+  const profile = await ConnectedProfile.findOneAndUpdate(
     { userId, platform },
     {
       userId,
@@ -53,35 +60,57 @@ export async function connectOrUpdateProfile(userId, platform, handleOrUrl) {
       profileUrl,
       status: 'unverified',
       lastCheckedAt: now,
+      lastSyncedAt: null,
       lastSyncError: null,
       lastSyncErrorCode: null,
+      nextSyncAt: new Date(now.getTime() + FAILED_SYNC_COOLDOWN_MS),
+      rawMetrics: null,
     },
-    { upsert: true, new: true }
+    { upsert: true, returnDocument: 'after' }
   );
 
+  return syncProfile(profile);
+}
+
+async function syncProfile(profile) {
+  const { platform, handle, userId } = profile;
+  let metrics;
+  let failure;
   try {
-    const metrics = await fetchPlatformMetrics(platform, handle);
-    profile.status = 'connected';
-    profile.profileUrl = metrics?.profileUrl || profileUrl;
-    profile.rawMetrics = metrics;
-    profile.lastSyncedAt = new Date();
-    profile.lastCheckedAt = profile.lastSyncedAt;
-    profile.lastSyncError = null;
-    profile.lastSyncErrorCode = null;
-    await profile.save();
-  } catch (err) {
-    profile.status = 'unavailable';
-    profile.lastCheckedAt = new Date();
-    profile.lastSyncError = err.message || 'Unable to sync profile metrics';
-    profile.lastSyncErrorCode = err instanceof ConnectorError ? err.code : 'UNAVAILABLE';
-    if (err instanceof ConnectorError && err.code === 'NOT_FOUND') {
-      profile.rawMetrics = null;
-    }
-    await profile.save();
+    metrics = await fetchPlatformMetrics(platform, handle);
+  } catch (error) {
+    failure = error instanceof ConnectorError
+      ? error
+      : new ConnectorError('UNAVAILABLE', 'Profile metrics are temporarily unavailable.', 503);
   }
 
+  const checked = new Date();
+  const cachedMetrics = profile.lastSyncedAt && profile.rawMetrics;
+  const update = failure ? {
+    status: cachedMetrics ? 'connected' : 'unavailable',
+    lastCheckedAt: checked,
+    lastSyncError: failure.message,
+    lastSyncErrorCode: failure.code,
+    nextSyncAt: new Date(checked.getTime() + Math.max(FAILED_SYNC_COOLDOWN_MS, failure.retryAfterMs || 0)),
+  } : {
+    status: 'connected',
+    profileUrl: metrics.profileUrl || profile.profileUrl,
+    rawMetrics: metrics,
+    lastSyncedAt: checked,
+    lastCheckedAt: checked,
+    lastSyncError: null,
+    lastSyncErrorCode: null,
+    nextSyncAt: new Date(checked.getTime() + MANUAL_REFRESH_COOLDOWN_MS),
+  };
+  // Apply the result only to the profile that was checked. An edit or disconnect can finish first.
+  const updated = await ConnectedProfile.findOneAndUpdate(
+    { _id: profile._id, userId, platform, handle, updatedAt: profile.updatedAt },
+    update,
+    { returnDocument: 'after' }
+  );
+  if (!updated) throw new ConnectorError('INVALID_INPUT', 'The profile changed during sync. Refresh and try again.', 409);
   const categoryScore = await recomputeAndSaveCategoryScores(userId);
-  return { profile, categoryScore };
+  return { profile: updated, categoryScore };
 }
 
 export async function refreshConnectedProfile(userId, platform, { bypassCooldown = false } = {}) {
@@ -90,51 +119,28 @@ export async function refreshConnectedProfile(userId, platform, { bypassCooldown
     throw new ConnectorError('NOT_FOUND', `No ${platform} profile is connected.`, 404);
   }
 
-  const spec = getPlatformSpec(platform);
-  if (spec?.linkOnly) {
+  if (getPlatformSpec(platform)?.linkOnly) {
     const categoryScore = await recomputeAndSaveCategoryScores(userId);
     return { profile, categoryScore };
   }
 
-  if (!bypassCooldown && profile.lastCheckedAt) {
-    const elapsed = Date.now() - new Date(profile.lastCheckedAt).getTime();
-    if (elapsed < MANUAL_REFRESH_COOLDOWN_MS) {
-      const remainingMs = MANUAL_REFRESH_COOLDOWN_MS - elapsed;
-      const waitMinutes = Math.ceil(remainingMs / 60000);
-      const err = new ConnectorError(
-        'RATE_LIMITED',
-        `Available again in ${waitMinutes}m — ${spec.label} can only be synced once every 5 minutes.`,
-        429
-      );
-      err.retryAfterMs = remainingMs;
-      err.nextSyncAt = new Date(Date.now() + remainingMs).toISOString();
-      throw err;
-    }
+  const failed = Boolean(profile.lastSyncError);
+  const fallbackCooldown = failed ? FAILED_SYNC_COOLDOWN_MS : MANUAL_REFRESH_COOLDOWN_MS;
+  const nextTime = profile.nextSyncAt?.getTime() ||
+    (profile.lastCheckedAt ? profile.lastCheckedAt.getTime() + fallbackCooldown : 0);
+  const remainingMs = nextTime - Date.now();
+  if (remainingMs > 0 && (!bypassCooldown || failed)) {
+    const err = new ConnectorError(
+      failed ? 'RETRY_PENDING' : 'COOLDOWN',
+      failed ? 'The last sync failed. Try again after the retry window.' : 'This profile synced recently.',
+      429
+    );
+    err.retryAfterMs = remainingMs;
+    err.nextSyncAt = new Date(nextTime).toISOString();
+    throw err;
   }
 
-  try {
-    const metrics = await fetchPlatformMetrics(platform, profile.handle);
-    profile.status = 'connected';
-    profile.profileUrl = metrics?.profileUrl || profile.profileUrl;
-    profile.rawMetrics = metrics;
-    profile.lastSyncedAt = new Date();
-    profile.lastCheckedAt = profile.lastSyncedAt;
-    profile.lastSyncError = null;
-    profile.lastSyncErrorCode = null;
-    await profile.save();
-  } catch (err) {
-    profile.status = 'unavailable';
-    profile.lastCheckedAt = new Date();
-    profile.lastSyncError = err.message || 'Sync failed';
-    profile.lastSyncErrorCode = err instanceof ConnectorError ? err.code : 'UNAVAILABLE';
-    if (err instanceof ConnectorError && err.code === 'NOT_FOUND') {
-      profile.rawMetrics = null;
-    }
-    await profile.save();
-  }
-
-  const categoryScore = await recomputeAndSaveCategoryScores(userId);
-  return { profile, categoryScore };
+  return syncProfile(profile);
 }
 
 export async function disconnectProfile(userId, platform) {
@@ -154,13 +160,14 @@ export async function refreshAllConnectedProfiles(userId) {
       const res = await refreshConnectedProfile(userId, profile.platform);
       results.push({
         platform: profile.platform,
-        status: res.profile.status,
+        status: res.profile.lastSyncError ? 'unavailable' : res.profile.status,
+        nextSyncAt: res.profile.nextSyncAt || null,
         error: res.profile.lastSyncError || null,
       });
     } catch (err) {
       results.push({
         platform: profile.platform,
-        status: err.code === 'RATE_LIMITED' ? 'cooldown' : 'unavailable',
+        status: err.code === 'COOLDOWN' ? 'cooldown' : err.code === 'RETRY_PENDING' ? 'retry_pending' : 'unavailable',
         error: err.message,
         retryAfterMs: err.retryAfterMs || null,
         nextSyncAt: err.nextSyncAt || null,
@@ -187,11 +194,11 @@ export async function runScheduledProfileSyncBatch() {
   for (const profile of staleProfiles) {
     try {
       const res = await refreshConnectedProfile(profile.userId, profile.platform, { bypassCooldown: true });
-      if (res.profile.status === 'connected') synced++;
+      if (!res.profile.lastSyncError) synced++;
       else unavailable++;
     } catch (err) {
       unavailable++;
-      console.warn(`[ProfileSync] Background sync failed for ${profile.platform}/${profile.handle}: ${err.message}`);
+      console.warn(`[ProfileSync] Background sync failed for ${profile.platform}: ${err.code || err.name}`);
     }
   }
 

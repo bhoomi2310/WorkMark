@@ -109,7 +109,7 @@ export const updateTask = async (req, res, next) => {
     const updatedTask = await Task.findByIdAndUpdate(
       req.params.id,
       req.body,
-      { new: true, runValidators: true }
+      { returnDocument: 'after', runValidators: true }
     );
 
     res.json(updatedTask);

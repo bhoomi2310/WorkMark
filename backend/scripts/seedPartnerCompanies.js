@@ -1,11 +1,10 @@
+import { isDemoEnabled } from '../config/demo.js';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
 import mongoose from 'mongoose';
 import User from '../models/User.js';
 import Task from '../models/Task.js';
-
-dotenv.config();
 
 export const PARTNER_EVALUATORS = [
   {
@@ -87,6 +86,7 @@ export const TASK_COMPANY_BY_TITLE = {
 };
 
 export async function ensurePartnerEvaluators() {
+  if (!isDemoEnabled()) throw new Error('Partner demo accounts require the isolated demo database');
   const byEmail = {};
   for (const spec of PARTNER_EVALUATORS) {
     let user = await User.findOne({ email: spec.email });
@@ -143,6 +143,7 @@ export async function assignTasksToPartnerCompanies(evaluatorsByEmail) {
 }
 
 const runStandaloneCompanySeed = async () => {
+  dotenv.config();
   const mongoUri = process.env.MONGODB_URI || 'mongodb://localhost:27017/workmark';
   try {
     await mongoose.connect(mongoUri);
@@ -152,7 +153,7 @@ const runStandaloneCompanySeed = async () => {
     await mongoose.disconnect();
     process.exit(0);
   } catch (err) {
-    console.error('Error assigning partner companies:', err);
+    console.error('Error assigning partner companies:', err.name);
     process.exit(1);
   }
 };

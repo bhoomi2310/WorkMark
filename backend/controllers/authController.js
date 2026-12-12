@@ -1,3 +1,4 @@
+import { isDemoEmail, isDemoEnabled } from '../config/demo.js';
 import { databaseUnavailable, isDatabaseUnavailable } from '../config/database.js';
 import jwt from 'jsonwebtoken';
 import axios from 'axios';
@@ -19,7 +20,7 @@ const getGoogleClient = () => {
 
 // Generate JWT Token
 const generateToken = (id) => {
-  return jwt.sign({ id }, process.env.JWT_SECRET, {
+  return jwt.sign({ id, ...(isDemoEnabled() ? { demo: true } : {}) }, process.env.JWT_SECRET, {
     expiresIn: process.env.JWT_EXPIRE || '7d',
   });
 };
@@ -28,6 +29,7 @@ const generateToken = (id) => {
 // @route   POST /api/auth/register
 // @access  Public
 export const register = async (req, res) => {
+  if (isDemoEnabled()) return res.status(403).json({ message: 'Sign in with a provisioned demo account.' });
   try {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
@@ -35,6 +37,7 @@ export const register = async (req, res) => {
     }
 
     const { name, email, password, role, profile, inviteToken } = req.body;
+    if (isDemoEmail(email)) return res.status(400).json({ message: 'This email is reserved for demonstration accounts.' });
 
     const userExists = await User.findOne({ email });
     if (userExists) {
@@ -109,7 +112,7 @@ export const login = async (req, res) => {
     const { email, password } = req.body;
 
     const user = await User.findOne({ email }).select('+password');
-    if (!user) {
+    if (!user || (!isDemoEnabled() && isDemoEmail(user.email))) {
       return res.status(401).json({ message: 'Invalid credentials' });
     }
 
@@ -170,7 +173,7 @@ export const updateProfile = async (req, res) => {
     const user = await User.findByIdAndUpdate(
       req.user._id,
       updateData,
-      { new: true, runValidators: true }
+      { returnDocument: 'after', runValidators: true }
     );
 
     res.json(user);
@@ -189,8 +192,9 @@ export const updateProfile = async (req, res) => {
 // @access  Public
 export const getOAuthProviders = (req, res) => {
   res.json({
-    google: Boolean(process.env.GOOGLE_CLIENT_ID),
-    linkedin: Boolean(process.env.LINKEDIN_CLIENT_ID && process.env.LINKEDIN_CLIENT_SECRET),
+    demo: isDemoEnabled(),
+    google: !isDemoEnabled() && Boolean(process.env.GOOGLE_CLIENT_ID),
+    linkedin: !isDemoEnabled() && Boolean(process.env.LINKEDIN_CLIENT_ID && process.env.LINKEDIN_CLIENT_SECRET),
   });
 };
 
@@ -198,6 +202,7 @@ export const getOAuthProviders = (req, res) => {
 // @route   POST /api/auth/google
 // @access  Public
 export const googleAuth = async (req, res) => {
+  if (isDemoEnabled()) return res.status(403).json({ message: 'Sign in with a provisioned demo account.' });
   try {
     const { token, role } = req.body;
 
@@ -217,6 +222,7 @@ export const googleAuth = async (req, res) => {
 
     const payload = ticket.getPayload();
     const { sub: googleId, email, name } = payload;
+    if (isDemoEmail(email)) return res.status(403).json({ message: 'This email is reserved for demonstration accounts.' });
 
     let user = await User.findOne({ $or: [{ email }, { googleId }] });
 
@@ -257,6 +263,7 @@ export const googleAuth = async (req, res) => {
 // @route   GET /api/auth/linkedin/url
 // @access  Public
 export const getLinkedInAuthUrl = (req, res) => {
+  if (isDemoEnabled()) return res.status(403).json({ message: 'Sign in with a provisioned demo account.' });
   const clientId = process.env.LINKEDIN_CLIENT_ID;
   const clientSecret = process.env.LINKEDIN_CLIENT_SECRET;
 
@@ -305,6 +312,7 @@ export const getLinkedInAuthUrl = (req, res) => {
 // @route   POST /api/auth/linkedin
 // @access  Public
 export const linkedinAuth = async (req, res) => {
+  if (isDemoEnabled()) return res.status(403).json({ message: 'Sign in with a provisioned demo account.' });
   try {
     const { code, state, redirectUri } = req.body;
 
@@ -363,6 +371,7 @@ export const linkedinAuth = async (req, res) => {
     });
 
     const { sub: linkedinId, email, name, given_name, family_name } = profileRes.data || {};
+    if (isDemoEmail(email)) return res.status(403).json({ message: 'This email is reserved for demonstration accounts.' });
     if (!linkedinId || !email) {
       return res.status(400).json({ message: 'LinkedIn account did not provide an email address' });
     }

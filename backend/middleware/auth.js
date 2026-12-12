@@ -1,3 +1,4 @@
+import { isDemoEmail, isDemoEnabled } from '../config/demo.js';
 import { databaseUnavailable, isDatabaseUnavailable } from '../config/database.js';
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
@@ -15,13 +16,13 @@ export const protect = async (req, res, next) => {
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
       // Reject single-purpose scoped tokens (e.g., assessment invites, OAuth state) from acting as auth sessions
-      if (decoded.purpose || !decoded.id) {
+      if (decoded.purpose || !decoded.id || Boolean(decoded.demo) !== isDemoEnabled()) {
         return res.status(401).json({ message: 'Not authorized, invalid session token scope' });
       }
 
       req.user = await User.findById(decoded.id).select('-password');
 
-      if (!req.user) {
+      if (!req.user || (!isDemoEnabled() && isDemoEmail(req.user.email))) {
         return res.status(401).json({ message: 'User not found' });
       }
 
