@@ -191,3 +191,4 @@ describe('Multi-Provider Email Service (SMTP & Resend)', () => {
     assert.equal(emailService.resolveEmailProvider(), 'smtp');
   });
 });
+
