@@ -16,92 +16,96 @@ import {
 } from '../lib/motion';
 import {
   ArrowRight,
-  Code2,
-  FileCheck,
+  ShieldCheck,
+  FileCheck2,
   Pause,
   Play,
   RotateCcw,
   ChevronDown,
-  Layers,
-  Terminal,
+  ClipboardCheck,
+  Award,
 } from 'lucide-react';
 
-const SAMPLE_REPORT_JSON = `{
-  "task": "Distributed Rate Limiter (Redis)",
-  "candidate": "Alex Rivera",
-  "commit": "7c82a19f03d3",
-  "rubricScores": {
-    "correctness": 96,
-    "codeQuality": 93,
-    "errorHandling": 92,
-    "testing": 95
-  },
-  "evidence": [
-    "src/limiter.ts: Atomic Redis EVAL script",
-    "tests/limiter.test.ts: 2,000 concurrent requests"
-  ],
-  "overallScore": 94,
-  "evaluationProvider": "azure",
-  "verified": true
-}`;
-
-const SAMPLE_LINES = SAMPLE_REPORT_JSON.split('\n');
+const SAMPLE_RECORD_LINES = [
+  { label: 'Challenge', value: 'Traffic-Limit API Service', tone: 'accent' },
+  { label: 'Candidate', value: 'Alex Rivera', tone: 'neutral' },
+  { label: 'Category Scores', value: '', tone: 'section' },
+  { label: '  Correctness', value: '96 / 100', tone: 'good' },
+  { label: '  Code Structure', value: '93 / 100', tone: 'good' },
+  { label: '  Error Handling', value: '92 / 100', tone: 'good' },
+  { label: '  Automated Tests', value: '95 / 100', tone: 'good' },
+  { label: 'Observed Proof', value: '', tone: 'section' },
+  { label: '  ✓', value: 'Prevents burst traffic overload safely', tone: 'verified' },
+  { label: '  ✓', value: 'Automated tests simulate 2,000 live requests', tone: 'verified' },
+  { label: 'Outcome', value: 'Verified · Distinction (Grade A)', tone: 'verified' },
+];
 
 const WORKFLOW_STAGES = [
   {
     id: 'specify',
-    title: 'Publish concrete engineering tasks',
-    summary: 'Evaluators define skills, difficulty, and pass criteria.',
-    detailTitle: 'Redis Token-Bucket Middleware',
-    detailMeta: 'Node.js · TypeScript · Redis',
+    title: 'Set clear project expectations',
+    summary: 'Reviewers define the task, required skills, and what good work looks like.',
+    detailTitle: 'Traffic-Limit API Service',
+    detailMeta: 'Backend · Automated Tests',
+    accentVar: 'var(--dim-1)',
     detailBody:
-      'Implement atomic refill/decrement using Redis Lua scripts, graceful network fallback, and concurrency tests.',
+      'Build a service that blocks excessive traffic bursts smoothly, recovers cleanly when connections drop, and includes automated checks proving reliability.',
   },
   {
     id: 'inspect',
-    title: 'Sandbox and inspect submitted code',
-    summary: 'Repositories and archives are isolated before inspection.',
-    detailTitle: 'Repository Snapshot #7c82a19',
-    detailMeta: '4 source modules · 16 commits · TypeScript',
+    title: 'Review code safely in a protected environment',
+    summary: 'Submissions open in a locked-down check so nothing unsafe can affect grading.',
+    detailTitle: 'Protected Submission Review',
+    detailMeta: '4 project files · Safety verified',
+    accentVar: 'var(--dim-2)',
     detailBody:
-      'Untrusted candidate files are delimited inside <UNTRUSTED_SUBMISSION_CODE> boundaries so source text cannot alter grading rules.',
+      'Every submitted file is reviewed inside a protected, read-only workspace so hidden text or malicious code cannot manipulate the score or access platform data.',
   },
   {
     id: 'verify',
-    title: 'Mint a verifiable credential',
-    summary: 'Audited scores and file citations generate a public proof URL.',
-    detailTitle: 'Audited Scorecard · 94 / 100',
-    detailMeta: 'Distinction (A) · Provider: azure',
+    title: 'Issue a shareable proof certificate',
+    summary: 'Structured scores and specific file examples back up every credential.',
+    detailTitle: 'Verified Scorecard · 94 / 100',
+    detailMeta: 'Distinction (Grade A) · Ready to share',
+    accentVar: 'var(--dim-4)',
     detailBody:
-      'Every verified result includes a Zod-validated rubric breakdown, cited files, printable PDF, and immutable /verify/:id proof.',
+      'Candidates receive a structured, consistent score breakdown, concrete examples from their own files, a printable PDF, and a public link anyone can open to confirm the result has not been altered.',
   },
 ];
 
 const FAQS = [
   {
-    q: 'How are scores kept consistent and evidence-based?',
-    a: 'Evaluations enforce a strict Zod-validated JSON schema and require concrete file or symbol citations from the submitted repository.',
+    q: 'How are scores kept fair and consistent?',
+    a: 'Every evaluation follows a structured seven-part checklist rather than loose AI opinions, backing each grade with concrete examples observed directly in the candidate’s files.',
   },
   {
-    q: 'What happens if the primary AI provider is rate-limited?',
-    a: 'Jobs fall through sequentially across Azure OpenAI, Gemini, and NVIDIA Nemotron with an automatic circuit-breaker cooldown.',
+    q: 'What happens if an AI grading service is temporarily busy?',
+    a: 'WorkMark automatically switches to a backup grading service so evaluations finish reliably without double-grading or lost submissions.',
   },
   {
-    q: 'How does WorkMark prevent prompt injection in candidate code?',
-    a: 'Candidate files and READMEs are sanitized and enclosed inside <UNTRUSTED_SUBMISSION_CODE> boundaries that forbid overriding rubric rules.',
+    q: 'How does WorkMark keep grading safe from tampering?',
+    a: 'Submitted project files and notes are checked inside a protected review space that ignores hidden instructions attempting to influence scores.',
   },
   {
-    q: 'How do hiring teams verify a candidate credential?',
-    a: 'Each completed evaluation receives a public /verify/:id credential page and printable PDF report displaying the task, score band, and evidence.',
+    q: 'How can hiring teams confirm a certificate is genuine?',
+    a: 'Every completed submission includes a permanent public verification link and printable PDF displaying the project, grade band, and supporting evidence.',
   },
 ];
+
+const LINE_TONES = {
+  accent: 'text-[#7CC0FF]',
+  neutral: 'text-[#E6EDF5]',
+  section: 'text-[#FBBF24] pt-2 font-semibold',
+  good: 'text-[#E6EDF5]',
+  verified: 'text-[#34D399]',
+};
 
 const Landing = () => {
   const { user } = useAuth();
   const prefersReducedMotion = useReducedMotion();
 
   const [visibleLines, setVisibleLines] = useState(() =>
-    prefersReducedMotion ? SAMPLE_LINES.length : 0
+    prefersReducedMotion ? SAMPLE_RECORD_LINES.length : 0
   );
   const [isPlaying, setIsPlaying] = useState(!prefersReducedMotion);
   const [activeStage, setActiveStage] = useState(0);
@@ -109,27 +113,27 @@ const Landing = () => {
 
   useEffect(() => {
     if (prefersReducedMotion) {
-      setVisibleLines(SAMPLE_LINES.length);
+      setVisibleLines(SAMPLE_RECORD_LINES.length);
       setIsPlaying(false);
       return;
     }
-    if (!isPlaying || visibleLines >= SAMPLE_LINES.length) return;
+    if (!isPlaying || visibleLines >= SAMPLE_RECORD_LINES.length) return;
 
     const timer = setInterval(() => {
       setVisibleLines((prev) => {
         const next = prev + 1;
-        if (next >= SAMPLE_LINES.length) {
+        if (next >= SAMPLE_RECORD_LINES.length) {
           setIsPlaying(false);
-          return SAMPLE_LINES.length;
+          return SAMPLE_RECORD_LINES.length;
         }
         return next;
       });
-    }, 115);
+    }, 130);
 
     return () => clearInterval(timer);
   }, [isPlaying, visibleLines, prefersReducedMotion]);
 
-  const isComplete = visibleLines >= SAMPLE_LINES.length;
+  const isComplete = visibleLines >= SAMPLE_RECORD_LINES.length;
 
   const dashboardRoute =
     user?.role === 'evaluator'
@@ -140,7 +144,7 @@ const Landing = () => {
 
   const handleReplay = () => {
     if (prefersReducedMotion) {
-      setVisibleLines(SAMPLE_LINES.length);
+      setVisibleLines(SAMPLE_RECORD_LINES.length);
       return;
     }
     setVisibleLines(0);
@@ -149,6 +153,7 @@ const Landing = () => {
 
   const sectionVariant = prefersReducedMotion ? reducedSectionReveal : sectionReveal;
   const itemVariant = prefersReducedMotion ? reducedStaggerItem : staggerItem;
+  const activeStageData = WORKFLOW_STAGES[activeStage];
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-24 sm:space-y-32 py-12 sm:py-20">
@@ -159,12 +164,12 @@ const Landing = () => {
             id="hero-heading"
             className="font-display font-bold text-4xl sm:text-5xl lg:text-[3.35rem] tracking-tight text-foreground leading-[1.08] text-balance"
           >
-            Verifiable proof of code, audited against strict engineering rubrics.
+            Verifiable proof of code, graded on real engineering criteria.
           </h1>
 
           <p className="text-base sm:text-lg text-muted-foreground max-w-xl leading-relaxed">
-            Submit GitHub repositories or source archives for seven-dimension code evaluation and
-            shareable verification certificates.
+            Candidates submit real coding projects or ZIP uploads. WorkMark checks the work across
+            seven practical categories and issues a shareable proof link employers can trust.
           </p>
 
           <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -191,21 +196,21 @@ const Landing = () => {
           </div>
         </div>
 
-        {/* Live Verification Dossier Panel */}
+        {/* Sample Verified Credential Preview */}
         <div className="lg:col-span-5">
-          <div className="rounded-xl bg-surface border border-border shadow-elevated overflow-hidden">
+          <div className="rounded-xl bg-surface border border-border border-t-4 border-t-accent shadow-elevated overflow-hidden">
             <div className="px-4 py-3 bg-surface-secondary border-b border-border flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
-                <Terminal className="w-4 h-4 text-accent-text shrink-0" aria-hidden="true" />
-                <span className="text-xs font-mono font-medium text-foreground truncate">
-                  Sample Verification Record
+                <Award className="w-4 h-4 text-accent-text shrink-0" aria-hidden="true" />
+                <span className="text-xs font-serif font-semibold text-foreground truncate">
+                  Sample Verified Credential
                 </span>
               </div>
               {!prefersReducedMotion && (
                 <button
                   type="button"
                   onClick={() => (isComplete ? handleReplay() : setIsPlaying((p) => !p))}
-                  aria-label={isComplete ? 'Replay sample verification' : isPlaying ? 'Pause animation' : 'Play animation'}
+                  aria-label={isComplete ? 'Replay sample credential preview' : isPlaying ? 'Pause animation' : 'Play animation'}
                   className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer transition-colors duration-150"
                 >
                   {isComplete ? (
@@ -219,31 +224,32 @@ const Landing = () => {
               )}
             </div>
 
-            <div className="p-4 sm:p-5 bg-[#11161D] text-[#E6EDF5] font-mono text-xs leading-relaxed overflow-x-auto min-h-[312px]">
-              <pre className="whitespace-pre-wrap break-words" aria-live="off">
-                {SAMPLE_LINES.slice(0, visibleLines).map((line, i) => (
-                  <motion.span
+            <div className="p-4 sm:p-5 bg-[#11161D] text-[#E6EDF5] font-mono text-xs leading-relaxed overflow-x-auto min-h-[280px]">
+              <ul className="space-y-1.5" aria-live="off">
+                {SAMPLE_RECORD_LINES.slice(0, visibleLines).map((line, i) => (
+                  <motion.li
                     key={i}
                     initial={prefersReducedMotion ? false : { opacity: 0, y: 4 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: prefersReducedMotion ? 0 : 0.16, ease: EASE_OUT_QUINT }}
-                    className="block"
+                    className={`flex items-baseline justify-between gap-3 ${LINE_TONES[line.tone] || 'text-[#E6EDF5]'}`}
                   >
-                    {line}
-                  </motion.span>
+                    <span className="shrink-0 opacity-85">{line.label}</span>
+                    {line.value && <span className="text-right font-medium">{line.value}</span>}
+                  </motion.li>
                 ))}
-              </pre>
+              </ul>
             </div>
 
-            <div className="px-4 py-3.5 bg-surface border-t border-border flex flex-wrap items-center justify-between gap-3">
+            <div className="px-4 py-3.5 bg-verified-bg/60 dark:bg-verified-bg/40 border-t border-border flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <span className="font-mono text-lg font-bold tabular-nums text-foreground">
-                  {isComplete ? '94 / 100' : 'Evaluating…'}
+                <span className="font-serif text-xl font-bold tabular-nums text-foreground">
+                  {isComplete ? '94 / 100' : 'Checking…'}
                 </span>
                 {isComplete && <Badge variant="success">Distinction (A)</Badge>}
               </div>
-              <span className="text-xs font-mono text-muted-foreground">
-                {isComplete ? 'Zod Schema Verified' : 'Inspecting AST'}
+              <span className="text-xs font-medium text-verified">
+                {isComplete ? 'Format & evidence verified' : 'Reviewing submission'}
               </span>
             </div>
           </div>
@@ -261,10 +267,10 @@ const Landing = () => {
       >
         <div className="max-w-xl space-y-2">
           <h2 id="workflow-heading" className="font-display font-bold text-2xl sm:text-3xl text-foreground">
-            From repository submission to audited credential
+            From finished work to trusted proof
           </h2>
           <p className="text-sm sm:text-base text-muted-foreground">
-            Three deterministic stages separate marketing claims from verified code.
+            Three clear steps turn a candidate’s project into a credential any hiring team can trust.
           </p>
         </div>
 
@@ -279,14 +285,20 @@ const Landing = () => {
                   role="tab"
                   aria-selected={selected}
                   onClick={() => setActiveStage(idx)}
+                  style={selected ? { borderLeftColor: stage.accentVar } : undefined}
                   className={`w-full text-left py-4 px-3 border-l-2 transition-colors duration-150 cursor-pointer ${
                     selected
-                      ? 'border-l-accent bg-surface-secondary/60 text-foreground'
-                      : 'border-l-transparent text-muted-foreground hover:text-foreground hover:bg-surface-secondary/30'
+                      ? 'bg-surface-secondary/75 text-foreground'
+                      : 'border-l-transparent text-muted-foreground hover:text-foreground hover:bg-surface-secondary/35'
                   }`}
                 >
-                  <div className="flex items-baseline gap-3">
-                    <span className="font-mono text-xs font-semibold tabular-nums text-accent-text shrink-0">
+                  <div className="flex items-start gap-3">
+                    <span
+                      style={selected ? { color: stage.accentVar, borderColor: stage.accentVar } : undefined}
+                      className={`font-mono text-xs font-bold px-2 py-0.5 rounded border shrink-0 mt-0.5 tabular-nums ${
+                        selected ? 'bg-surface' : 'bg-surface text-muted-foreground border-border'
+                      }`}
+                    >
                       0{idx + 1}
                     </span>
                     <div className="space-y-1 min-w-0">
@@ -305,11 +317,12 @@ const Landing = () => {
 
           <div
             role="tabpanel"
-            className="lg:col-span-7 rounded-xl bg-surface border border-border p-6 sm:p-8 shadow-subtle min-h-[210px]"
+            style={{ borderTopColor: activeStageData.accentVar }}
+            className="lg:col-span-7 rounded-xl bg-surface border border-border border-t-4 p-6 sm:p-8 shadow-subtle min-h-[210px]"
           >
             <AnimatePresence mode="wait">
               <motion.div
-                key={WORKFLOW_STAGES[activeStage].id}
+                key={activeStageData.id}
                 initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: -4 }}
@@ -318,18 +331,26 @@ const Landing = () => {
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-border">
                   <div className="flex items-center gap-2 text-sm font-semibold text-foreground min-w-0">
-                    {activeStage === 0 && <Layers className="w-4 h-4 text-accent-text shrink-0" aria-hidden="true" />}
-                    {activeStage === 1 && <Code2 className="w-4 h-4 text-accent-text shrink-0" aria-hidden="true" />}
-                    {activeStage === 2 && <FileCheck className="w-4 h-4 text-verified shrink-0" aria-hidden="true" />}
-                    <span className="truncate">{WORKFLOW_STAGES[activeStage].detailTitle}</span>
+                    {activeStage === 0 && (
+                      <ClipboardCheck className="w-4 h-4 shrink-0" style={{ color: activeStageData.accentVar }} aria-hidden="true" />
+                    )}
+                    {activeStage === 1 && (
+                      <ShieldCheck className="w-4 h-4 shrink-0" style={{ color: activeStageData.accentVar }} aria-hidden="true" />
+                    )}
+                    {activeStage === 2 && (
+                      <FileCheck2 className="w-4 h-4 shrink-0" style={{ color: activeStageData.accentVar }} aria-hidden="true" />
+                    )}
+                    <span className={activeStage === 2 ? 'font-serif text-base truncate' : 'truncate'}>
+                      {activeStageData.detailTitle}
+                    </span>
                   </div>
-                  <span className="text-xs font-mono text-muted-foreground">
-                    {WORKFLOW_STAGES[activeStage].detailMeta}
+                  <span className="text-xs font-mono font-medium" style={{ color: activeStageData.accentVar }}>
+                    {activeStageData.detailMeta}
                   </span>
                 </div>
 
                 <p className="text-sm sm:text-base text-foreground leading-relaxed">
-                  {WORKFLOW_STAGES[activeStage].detailBody}
+                  {activeStageData.detailBody}
                 </p>
               </motion.div>
             </AnimatePresence>
@@ -346,13 +367,31 @@ const Landing = () => {
         viewport={VIEWPORT_ONCE}
         className="pt-12 border-t border-border grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start"
       >
-        <div className="lg:col-span-5 space-y-3">
-          <h2 id="rubric-heading" className="font-display font-bold text-2xl sm:text-3xl text-foreground">
-            Seven weighted grading dimensions
-          </h2>
-          <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
-            Every submission is graded across seven evidence-backed criteria, penalizing missing tests or error handling.
-          </p>
+        <div className="lg:col-span-5 space-y-5">
+          <div className="space-y-3">
+            <h2 id="rubric-heading" className="font-display font-bold text-2xl sm:text-3xl text-foreground">
+              Seven weighted grading dimensions
+            </h2>
+            <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
+              Every submission is graded across seven clear categories—rewarding working solutions,
+              clean structure, and solid tests instead of guesswork.
+            </p>
+          </div>
+
+          <div className="space-y-2 pt-1">
+            <div className="h-2.5 w-full rounded-full overflow-hidden flex gap-0.5 bg-surface-secondary" aria-hidden="true">
+              {RUBRIC_DIMENSIONS.map((dim) => (
+                <div
+                  key={dim.key}
+                  style={{ width: dim.weight, backgroundColor: dim.colorVar }}
+                  className="h-full first:rounded-l-full last:rounded-r-full"
+                />
+              ))}
+            </div>
+            <p className="text-xs font-mono text-muted-foreground">
+              Combined weight: 100% across 7 graded categories
+            </p>
+          </div>
         </div>
 
         <motion.ul
@@ -366,21 +405,37 @@ const Landing = () => {
             const numericWeight = parseFloat(dim.weight) || 0;
             const barScale = Math.min(1, numericWeight / 25);
             return (
-              <motion.li key={dim.key} variants={itemVariant} className="py-3.5 first:pt-0 last:pb-0 space-y-2">
+              <motion.li
+                key={dim.key}
+                variants={itemVariant}
+                aria-label={`${dim.label}: ${dim.weight}`}
+                className="py-3.5 first:pt-0 last:pb-0 space-y-2"
+              >
                 <div className="flex items-center justify-between gap-4">
-                  <span className="text-sm font-medium text-foreground">{dim.label}</span>
-                  <span className="text-sm font-mono tabular-nums font-semibold text-accent-text shrink-0">
+                  <span className="text-sm font-medium text-foreground inline-flex items-center gap-2.5 min-w-0">
+                    <span
+                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: dim.colorVar }}
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">{dim.label}</span>
+                  </span>
+                  <span
+                    className="text-sm font-mono tabular-nums font-bold shrink-0"
+                    style={{ color: dim.colorVar }}
+                  >
                     {dim.weight}
                   </span>
                 </div>
-                <div className="h-1.5 w-full rounded-full bg-surface-secondary overflow-hidden" aria-hidden="true">
+                <div className="h-2 w-full rounded-full bg-surface-secondary overflow-hidden" aria-hidden="true">
                   <motion.div
-                    className="h-full rounded-full bg-accent origin-left"
-                    initial={prefersReducedMotion ? { scaleX: barScale } : { scaleX: 0 }}
-                    whileInView={{ scaleX: barScale }}
+                    className="h-full rounded-full origin-left"
+                    style={{ backgroundColor: dim.colorVar }}
+                    initial={prefersReducedMotion ? { scaleX: barScale, opacity: 1 } : { scaleX: 0, opacity: 0.35 }}
+                    whileInView={{ scaleX: barScale, opacity: 1 }}
                     viewport={VIEWPORT_ONCE}
                     transition={{
-                      duration: prefersReducedMotion ? 0 : 0.45,
+                      duration: prefersReducedMotion ? 0 : 0.48,
                       delay: prefersReducedMotion ? 0 : idx * 0.04,
                       ease: EASE_OUT_QUINT,
                     }}
@@ -406,7 +461,7 @@ const Landing = () => {
             Methodology &amp; trust
           </h2>
           <p className="text-sm text-muted-foreground">
-            Direct answers on rubric enforcement, provider resilience, and verification URLs.
+            Plain answers on grading fairness, safety checks, and employer verification.
           </p>
         </div>
 
@@ -419,12 +474,14 @@ const Landing = () => {
                   type="button"
                   aria-expanded={expanded}
                   onClick={() => setOpenFaq(expanded ? -1 : idx)}
-                  className="w-full min-h-[52px] py-4 flex items-center justify-between gap-4 text-left font-display font-semibold text-base text-foreground hover:text-accent-text transition-colors duration-150 cursor-pointer"
+                  className={`w-full min-h-[52px] py-4 flex items-center justify-between gap-4 text-left font-display font-semibold text-base transition-colors duration-150 cursor-pointer ${
+                    expanded ? 'text-accent-text' : 'text-foreground hover:text-accent-text'
+                  }`}
                 >
                   <span>{item.q}</span>
                   <ChevronDown
-                    className={`w-4 h-4 text-muted-foreground shrink-0 transition-transform duration-150 ${
-                      expanded ? 'rotate-180' : ''
+                    className={`w-4 h-4 shrink-0 transition-transform duration-150 ${
+                      expanded ? 'rotate-180 text-accent-text' : 'text-muted-foreground'
                     }`}
                     aria-hidden="true"
                   />

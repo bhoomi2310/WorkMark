@@ -12,11 +12,6 @@ import {
   X,
   LogOut,
   ChevronDown,
-  LayoutDashboard,
-  PlusCircle,
-  UserCheck,
-  Briefcase,
-  Users,
 } from 'lucide-react';
 
 const Navbar = () => {
@@ -58,35 +53,35 @@ const Navbar = () => {
     navigate('/');
   };
 
-  // Links shown in the Account Menu dropdown and mobile drawer (top bar stays clean with Cmd+K search)
-  const getAccountLinks = () => {
-    if (!user) return [{ to: '/tasks', label: 'Challenges', Icon: Briefcase }];
+  // Links shown in the mobile drawer (< md) where keyboard Cmd+K may not be convenient
+  const getMobileLinks = () => {
+    if (!user) return [{ to: '/tasks', label: 'Challenges' }];
     if (user.role === 'student') {
       return [
-        { to: '/dashboard', label: 'Dashboard', Icon: LayoutDashboard },
-        { to: '/tasks', label: 'Challenges', Icon: Briefcase },
-        { to: '/onboarding', label: 'Skills & Profile', Icon: UserCheck },
+        { to: '/dashboard', label: 'Dashboard' },
+        { to: '/tasks', label: 'Challenges' },
+        { to: '/onboarding', label: 'Skills & Profile' },
       ];
     }
     if (user.role === 'evaluator') {
       return [
-        { to: '/evaluator/dashboard', label: 'Evaluator Workspace', Icon: LayoutDashboard },
-        { to: '/evaluator/tasks/new', label: 'New Challenge', Icon: PlusCircle },
-        { to: '/tasks', label: 'Challenges', Icon: Briefcase },
-        { to: '/recruiter/search', label: 'Talent Search', Icon: Users },
+        { to: '/evaluator/dashboard', label: 'Evaluator Workspace' },
+        { to: '/evaluator/tasks/new', label: 'New Challenge' },
+        { to: '/tasks', label: 'Challenges' },
+        { to: '/recruiter/search', label: 'Talent Search' },
       ];
     }
     if (user.role === 'admin') {
       return [
-        { to: '/admin/dashboard', label: 'Admin Console', Icon: LayoutDashboard },
-        { to: '/tasks', label: 'Challenges', Icon: Briefcase },
-        { to: '/recruiter/search', label: 'Talent Search', Icon: Users },
+        { to: '/admin/dashboard', label: 'Admin Console' },
+        { to: '/tasks', label: 'Challenges' },
+        { to: '/recruiter/search', label: 'Talent Search' },
       ];
     }
     return [];
   };
 
-  const accountLinks = getAccountLinks();
+  const mobileLinks = getMobileLinks();
 
   return (
     <header className="fixed top-0 left-0 right-0 z-40 bg-surface/95 backdrop-blur-sm border-b border-border no-print">
@@ -162,21 +157,8 @@ const Navbar = () => {
                 <div
                   role="menu"
                   aria-label="Account menu"
-                  className="absolute right-0 mt-2 w-56 rounded-xl bg-surface border border-border shadow-elevated p-1.5 z-50"
+                  className="absolute right-0 mt-2 w-44 rounded-xl bg-surface border border-border shadow-elevated p-1.5 z-50"
                 >
-                  {accountLinks.map(({ to, label, Icon }) => (
-                    <Link
-                      key={to}
-                      to={to}
-                      role="menuitem"
-                      onClick={() => setAccountMenuOpen(false)}
-                      className="flex items-center gap-2.5 min-h-[44px] px-3 rounded-lg text-sm text-foreground hover:bg-surface-secondary transition-colors duration-150"
-                    >
-                      <Icon className="w-4 h-4 text-accent-text shrink-0" aria-hidden="true" />
-                      <span>{label}</span>
-                    </Link>
-                  ))}
-                  {accountLinks.length > 0 && <div className="my-1 border-t border-border" />}
                   <button
                     type="button"
                     role="menuitem"
@@ -225,7 +207,7 @@ const Navbar = () => {
           aria-label="Mobile navigation"
           className="md:hidden border-t border-border bg-surface px-4 py-4 space-y-1.5"
         >
-          {accountLinks.map((link) => {
+          {mobileLinks.map((link) => {
             const isActive = location.pathname === link.to;
             return (
               <Link

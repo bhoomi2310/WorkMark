@@ -132,7 +132,14 @@ const PublicVerify = () => {
                       key={dim.key}
                       className="flex items-center justify-between px-3.5 py-2.5 rounded-lg bg-surface-secondary border border-border text-xs"
                     >
-                      <span className="text-foreground font-medium">{dim.label}</span>
+                      <span className="text-foreground font-medium inline-flex items-center gap-2">
+                        <span
+                          className="w-2 h-2 rounded-full shrink-0"
+                          style={{ backgroundColor: dim.colorVar }}
+                          aria-hidden="true"
+                        />
+                        <span>{dim.label}</span>
+                      </span>
                       <span className={`font-mono font-bold tabular-nums ${dimBand.textClass}`}>
                         {score}/100 ({dimBand.label})
                       </span>

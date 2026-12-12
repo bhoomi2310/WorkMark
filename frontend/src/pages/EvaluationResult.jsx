@@ -237,8 +237,15 @@ const EvaluationResult = () => {
                     className="p-3.5 rounded-lg bg-surface-secondary border border-border space-y-2"
                   >
                     <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="font-medium text-foreground">
-                        {dim.label} <span className="text-muted-foreground font-mono">({dim.weight})</span>
+                      <span className="font-medium text-foreground inline-flex items-center gap-2">
+                        <span
+                          className="w-2 h-2 rounded-full shrink-0"
+                          style={{ backgroundColor: dim.colorVar }}
+                          aria-hidden="true"
+                        />
+                        <span>
+                          {dim.label} <span className="text-muted-foreground font-mono">({dim.weight})</span>
+                        </span>
                       </span>
                       <span className={`font-mono font-bold tabular-nums ${band.textClass}`}>
                         {rawScore}/100 · {band.label}

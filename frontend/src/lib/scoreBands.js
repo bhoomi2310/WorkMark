@@ -50,12 +50,12 @@ export function getScoreBand(score) {
 }
 
 export const RUBRIC_DIMENSIONS = [
-  { key: 'correctness', label: 'Correctness & Requirements', weight: '25%' },
-  { key: 'codeQuality', label: 'Code Quality & Architecture', weight: '20%' },
-  { key: 'errorHandling', label: 'Error Handling & Resilience', weight: '15%' },
-  { key: 'testing', label: 'Testing & Assertions', weight: '15%' },
-  { key: 'security', label: 'Security & Sanitization', weight: '10%' },
-  { key: 'relevance', label: 'Specification Relevance', weight: '10%' },
-  { key: 'documentation', label: 'Documentation & Clarity', weight: '5%' },
+  { key: 'correctness', label: 'Correctness & Requirements', weight: '25%', colorVar: 'var(--dim-1)' },
+  { key: 'codeQuality', label: 'Code Quality & Architecture', weight: '20%', colorVar: 'var(--dim-2)' },
+  { key: 'errorHandling', label: 'Error Handling & Resilience', weight: '15%', colorVar: 'var(--dim-3)' },
+  { key: 'testing', label: 'Testing & Assertions', weight: '15%', colorVar: 'var(--dim-4)' },
+  { key: 'security', label: 'Security & Sanitization', weight: '10%', colorVar: 'var(--dim-5)' },
+  { key: 'relevance', label: 'Specification Relevance', weight: '10%', colorVar: 'var(--dim-6)' },
+  { key: 'documentation', label: 'Documentation & Clarity', weight: '5%', colorVar: 'var(--dim-7)' },
 ];
 
