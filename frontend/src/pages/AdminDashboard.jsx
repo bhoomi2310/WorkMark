@@ -198,7 +198,7 @@ const AdminDashboard = () => {
       </div>
 
       {/* KPI Strip */}
-      <dl className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+      <dl className="rounded-xl border border-border bg-border grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-px overflow-hidden">
         {[
           { label: 'Total users', value: stats.totalUsers },
           { label: 'Students', value: stats.totalStudents },
@@ -208,13 +208,14 @@ const AdminDashboard = () => {
           { label: 'Submissions', value: stats.totalSubmissions },
           { label: 'In queue', value: stats.pendingEvaluations },
         ].map((item) => (
-          <Card key={item.label} className="p-4 space-y-1">
-            <dt className="text-xs text-muted-foreground">{item.label}</dt>
+          <div key={item.label} className="bg-surface p-4 space-y-1 min-w-0">
+            <dt className="text-xs text-muted-foreground truncate">{item.label}</dt>
             <dd className="text-2xl font-bold font-mono tabular-nums text-foreground">
               {item.value}
             </dd>
-          </Card>
+          </div>
         ))}
+        <div className="block lg:hidden bg-surface" aria-hidden="true" />
       </dl>
 
       {/* AI Evaluation Chain Status */}

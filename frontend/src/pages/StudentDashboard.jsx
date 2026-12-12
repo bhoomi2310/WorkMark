@@ -1,11 +1,13 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
+import { motion, useReducedMotion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
 import { submissionService, authService } from '../services/api';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { getScoreBand } from '../lib/scoreBands';
+import { EASE_OUT_QUINT } from '../lib/motion';
 import {
   Radar,
   RadarChart,
@@ -31,6 +33,7 @@ import { toast } from 'sonner';
 
 const StudentDashboard = () => {
   const { user } = useAuth();
+  const prefersReducedMotion = useReducedMotion();
   const [submissions, setSubmissions] = useState([]);
   const [userData, setUserData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -209,10 +212,10 @@ const StudentDashboard = () => {
       )}
 
       {/* Real Computed Summary Strip */}
-      <dl className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="p-5 space-y-1">
+      <dl className="rounded-xl border border-border bg-border grid grid-cols-2 lg:grid-cols-4 gap-px overflow-hidden">
+        <div className="bg-surface p-5 space-y-1 min-w-0">
           <dt className="text-xs font-medium text-muted-foreground">Average verified score</dt>
-          <dd className="flex items-baseline gap-2">
+          <dd className="flex flex-wrap items-baseline gap-2">
             <span className="text-3xl font-bold font-mono tabular-nums text-foreground">
               {avgScore !== null ? avgScore : '—'}
             </span>
@@ -222,11 +225,11 @@ const StudentDashboard = () => {
               </Badge>
             )}
           </dd>
-        </Card>
+        </div>
 
-        <Card className="p-5 space-y-1">
+        <div className="bg-surface p-5 space-y-1 min-w-0">
           <dt className="text-xs font-medium text-muted-foreground">Verified completions</dt>
-          <dd className="flex items-baseline gap-2">
+          <dd className="flex flex-wrap items-baseline gap-2">
             <span className="text-3xl font-bold font-mono tabular-nums text-foreground">
               {evaluatedSubmissions.length}
             </span>
@@ -234,11 +237,11 @@ const StudentDashboard = () => {
               of {submissions.length} submitted
             </span>
           </dd>
-        </Card>
+        </div>
 
-        <Card className="p-5 space-y-1">
+        <div className="bg-surface p-5 space-y-1 min-w-0">
           <dt className="text-xs font-medium text-muted-foreground">Verified skill pins</dt>
-          <dd className="flex items-baseline gap-2">
+          <dd className="flex flex-wrap items-baseline gap-2">
             <span className="text-3xl font-bold font-mono tabular-nums text-foreground">
               {userData?.verifiedSkills?.length || 0}
             </span>
@@ -246,11 +249,11 @@ const StudentDashboard = () => {
               across {radarData.length} skills
             </span>
           </dd>
-        </Card>
+        </div>
 
-        <Card className="p-5 space-y-1">
+        <div className="bg-surface p-5 space-y-1 min-w-0">
           <dt className="text-xs font-medium text-muted-foreground">Queue attention</dt>
-          <dd className="flex items-baseline gap-2">
+          <dd className="flex flex-wrap items-baseline gap-2">
             <span className="text-3xl font-bold font-mono tabular-nums text-foreground">
               {failedSubmissions.length}
             </span>
@@ -258,7 +261,7 @@ const StudentDashboard = () => {
               {failedSubmissions.length === 1 ? 'failed job' : 'failed jobs'}
             </span>
           </dd>
-        </Card>
+        </div>
       </dl>
 
       {/* Asymmetric Main Workspace: 8 cols Ledger + 4 cols Skill Profile */}
@@ -462,34 +465,40 @@ const StudentDashboard = () => {
                   </div>
                 )}
 
-                {/* Accessible Tabular Score Legend & Data Breakdown */}
-                <table className="w-full text-left text-xs border-collapse">
-                  <thead>
-                    <tr className="border-b border-border text-muted-foreground font-mono">
-                      <th className="py-2 font-medium">Skill</th>
-                      <th className="py-2 font-medium">Band</th>
-                      <th className="py-2 font-medium text-right">Avg</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border/70">
-                    {radarData.map((row) => {
-                      const band = getScoreBand(row.score);
-                      return (
-                        <tr key={row.skill}>
-                          <td className="py-2 font-medium text-foreground">{row.skill}</td>
-                          <td className="py-2">
+                {/* Accessible Horizontal Score Breakdown */}
+                <ul className="divide-y divide-border/70">
+                  {radarData.map((row, idx) => {
+                    const band = getScoreBand(row.score);
+                    const scale = Math.max(0, Math.min(1, row.score / 100));
+                    return (
+                      <li key={row.skill} className="py-2.5 first:pt-0 last:pb-0 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="font-medium text-foreground truncate">{row.skill}</span>
+                          <div className="flex items-center gap-2 shrink-0">
                             <span className={`font-mono text-[11px] font-semibold ${band.textClass}`}>
                               {band.label}
                             </span>
-                          </td>
-                          <td className="py-2 font-mono tabular-nums text-right font-bold text-foreground">
-                            {row.score}/100
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                            <span className="font-mono tabular-nums font-bold text-foreground">
+                              {row.score}/100
+                            </span>
+                          </div>
+                        </div>
+                        <div className="h-1.5 w-full rounded-full bg-surface-secondary overflow-hidden" aria-hidden="true">
+                          <motion.div
+                            className="h-full rounded-full bg-accent origin-left"
+                            initial={prefersReducedMotion ? { scaleX: scale } : { scaleX: 0 }}
+                            animate={{ scaleX: scale }}
+                            transition={{
+                              duration: prefersReducedMotion ? 0 : 0.4,
+                              delay: prefersReducedMotion ? 0 : idx * 0.04,
+                              ease: EASE_OUT_QUINT,
+                            }}
+                          />
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
               </>
             )}
           </Card>

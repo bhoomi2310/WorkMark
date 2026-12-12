@@ -52,3 +52,9 @@ Light-first archival ledger and verification certificate system with a coordinat
 - `prefers-reduced-motion: reduce` disables non-essential animations while preserving instant state feedback.
 - Charts and score bands never rely on color alone: every band pairs hue with numeric score, explicit text label, and icon.
 
+
+
+## Phase 6B Spacing & Motion Tokens
+- **Spacing Scale (`frontend/src/index.css`)**: `--space-xs: 4px`, `--space-sm: 8px`, `--space-md: 16px`, `--space-lg: 24px`, `--space-xl: 32px`, `--space-2xl: 48px`, `--space-3xl: 64px` (per `ui-ux-pro-max`).
+- **Motion System (`frontend/src/lib/motion.js`)**: Shared `EASE_OUT_QUINT = [0.16, 1, 0.3, 1]` curve, `VIEWPORT_ONCE = { once: true, amount: 0.18 }`, `sectionReveal`, `staggerContainer`, and `staggerItem`, paired with explicit `reducedSectionReveal` / `reducedStaggerItem` and `<MotionConfig reducedMotion="user">` in `App.jsx`.
+- **Density Rules**: KPI strips and rubric breakdowns use single hairline-divided containers (`gap-px bg-border` or `divide-y divide-border`) and proportional `scaleX` bars instead of nested cards or heavy bordered tables.

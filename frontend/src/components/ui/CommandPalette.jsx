@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Command } from 'cmdk';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -15,6 +15,7 @@ import {
   PlusCircle,
   CheckCircle2,
   X,
+  UserCheck,
 } from 'lucide-react';
 
 export const CommandPalette = () => {
@@ -22,6 +23,23 @@ export const CommandPalette = () => {
   const { user, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
+  const location = useLocation();
+
+  const getActiveRouteValue = (pathname) => {
+    if (pathname === '/') return 'Home';
+    if (pathname === '/tasks' || (pathname.startsWith('/tasks/') && !pathname.endsWith('/submit'))) {
+      return 'Challenge Directory';
+    }
+    if (pathname === '/dashboard') return 'Student Dashboard';
+    if (pathname === '/onboarding') return 'Skills & Profile';
+    if (pathname === '/evaluator/tasks/new') return 'Create New Challenge';
+    if (pathname.startsWith('/evaluator/')) return 'Evaluator Dashboard';
+    if (pathname.startsWith('/admin')) return 'Admin Console';
+    if (pathname.startsWith('/recruiter/')) return 'Talent Search';
+    return 'Home';
+  };
+
+  const activeRouteValue = getActiveRouteValue(location.pathname);
 
   useEffect(() => {
     const down = (e) => {
@@ -55,7 +73,7 @@ export const CommandPalette = () => {
         className="w-full max-w-xl rounded-xl bg-surface border border-border shadow-elevated overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <Command className="w-full">
+        <Command key={location.pathname} defaultValue={activeRouteValue} className="w-full">
           <div className="flex items-center px-4 border-b border-border gap-2 focus-within:ring-2 focus-within:ring-inset focus-within:ring-accent-text">
             <Search className="w-4 h-4 text-muted-foreground shrink-0" aria-hidden="true" />
             <Command.Input
@@ -84,53 +102,90 @@ export const CommandPalette = () => {
               className="text-xs font-medium text-muted-foreground px-2 py-1.5"
             >
               <Command.Item
+                value="Home"
                 onSelect={() => runCommand(() => navigate('/'))}
                 className="flex items-center gap-3 min-h-[44px] px-3 rounded-lg text-sm text-foreground aria-selected:bg-surface-secondary cursor-pointer"
               >
                 <Home className="w-4 h-4 text-accent-text shrink-0" aria-hidden="true" />
                 <span>Home</span>
+                {activeRouteValue === 'Home' && (
+                  <span className="ml-auto text-[11px] font-mono text-accent-text">Current</span>
+                )}
               </Command.Item>
 
               <Command.Item
+                value="Challenge Directory"
                 onSelect={() => runCommand(() => navigate('/tasks'))}
                 className="flex items-center gap-3 min-h-[44px] px-3 rounded-lg text-sm text-foreground aria-selected:bg-surface-secondary cursor-pointer"
               >
                 <Briefcase className="w-4 h-4 text-accent-text shrink-0" aria-hidden="true" />
                 <span>Challenge Directory</span>
+                {activeRouteValue === 'Challenge Directory' && (
+                  <span className="ml-auto text-[11px] font-mono text-accent-text">Current</span>
+                )}
               </Command.Item>
 
               {user?.role === 'student' && (
-                <Command.Item
-                  onSelect={() => runCommand(() => navigate('/dashboard'))}
-                  className="flex items-center gap-3 min-h-[44px] px-3 rounded-lg text-sm text-foreground aria-selected:bg-surface-secondary cursor-pointer"
-                >
-                  <LayoutDashboard className="w-4 h-4 text-accent-text shrink-0" aria-hidden="true" />
-                  <span>Student Dashboard</span>
-                </Command.Item>
+                <>
+                  <Command.Item
+                    value="Student Dashboard"
+                    onSelect={() => runCommand(() => navigate('/dashboard'))}
+                    className="flex items-center gap-3 min-h-[44px] px-3 rounded-lg text-sm text-foreground aria-selected:bg-surface-secondary cursor-pointer"
+                  >
+                    <LayoutDashboard className="w-4 h-4 text-accent-text shrink-0" aria-hidden="true" />
+                    <span>Student Dashboard</span>
+                    {activeRouteValue === 'Student Dashboard' && (
+                      <span className="ml-auto text-[11px] font-mono text-accent-text">Current</span>
+                    )}
+                  </Command.Item>
+                  <Command.Item
+                    value="Skills & Profile"
+                    onSelect={() => runCommand(() => navigate('/onboarding'))}
+                    className="flex items-center gap-3 min-h-[44px] px-3 rounded-lg text-sm text-foreground aria-selected:bg-surface-secondary cursor-pointer"
+                  >
+                    <UserCheck className="w-4 h-4 text-accent-text shrink-0" aria-hidden="true" />
+                    <span>Skills &amp; Profile</span>
+                    {activeRouteValue === 'Skills & Profile' && (
+                      <span className="ml-auto text-[11px] font-mono text-accent-text">Current</span>
+                    )}
+                  </Command.Item>
+                </>
               )}
 
               {user?.role === 'evaluator' && (
                 <>
                   <Command.Item
+                    value="Evaluator Dashboard"
                     onSelect={() => runCommand(() => navigate('/evaluator/dashboard'))}
                     className="flex items-center gap-3 min-h-[44px] px-3 rounded-lg text-sm text-foreground aria-selected:bg-surface-secondary cursor-pointer"
                   >
                     <LayoutDashboard className="w-4 h-4 text-accent-text shrink-0" aria-hidden="true" />
                     <span>Evaluator Dashboard</span>
+                    {activeRouteValue === 'Evaluator Dashboard' && (
+                      <span className="ml-auto text-[11px] font-mono text-accent-text">Current</span>
+                    )}
                   </Command.Item>
                   <Command.Item
+                    value="Create New Challenge"
                     onSelect={() => runCommand(() => navigate('/evaluator/tasks/new'))}
                     className="flex items-center gap-3 min-h-[44px] px-3 rounded-lg text-sm text-foreground aria-selected:bg-surface-secondary cursor-pointer"
                   >
                     <PlusCircle className="w-4 h-4 text-accent-text shrink-0" aria-hidden="true" />
                     <span>Create New Challenge</span>
+                    {activeRouteValue === 'Create New Challenge' && (
+                      <span className="ml-auto text-[11px] font-mono text-accent-text">Current</span>
+                    )}
                   </Command.Item>
                   <Command.Item
+                    value="Talent Search"
                     onSelect={() => runCommand(() => navigate('/recruiter/search'))}
                     className="flex items-center gap-3 min-h-[44px] px-3 rounded-lg text-sm text-foreground aria-selected:bg-surface-secondary cursor-pointer"
                   >
                     <Users className="w-4 h-4 text-accent-text shrink-0" aria-hidden="true" />
                     <span>Talent Search</span>
+                    {activeRouteValue === 'Talent Search' && (
+                      <span className="ml-auto text-[11px] font-mono text-accent-text">Current</span>
+                    )}
                   </Command.Item>
                 </>
               )}
@@ -138,18 +193,26 @@ export const CommandPalette = () => {
               {user?.role === 'admin' && (
                 <>
                   <Command.Item
+                    value="Admin Console"
                     onSelect={() => runCommand(() => navigate('/admin/dashboard'))}
                     className="flex items-center gap-3 min-h-[44px] px-3 rounded-lg text-sm text-foreground aria-selected:bg-surface-secondary cursor-pointer"
                   >
                     <LayoutDashboard className="w-4 h-4 text-accent-text shrink-0" aria-hidden="true" />
                     <span>Admin Console</span>
+                    {activeRouteValue === 'Admin Console' && (
+                      <span className="ml-auto text-[11px] font-mono text-accent-text">Current</span>
+                    )}
                   </Command.Item>
                   <Command.Item
+                    value="Talent Search"
                     onSelect={() => runCommand(() => navigate('/recruiter/search'))}
                     className="flex items-center gap-3 min-h-[44px] px-3 rounded-lg text-sm text-foreground aria-selected:bg-surface-secondary cursor-pointer"
                   >
                     <Users className="w-4 h-4 text-accent-text shrink-0" aria-hidden="true" />
                     <span>Talent Search</span>
+                    {activeRouteValue === 'Talent Search' && (
+                      <span className="ml-auto text-[11px] font-mono text-accent-text">Current</span>
+                    )}
                   </Command.Item>
                 </>
               )}

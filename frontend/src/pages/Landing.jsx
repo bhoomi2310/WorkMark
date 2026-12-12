@@ -1,21 +1,27 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { useReducedMotion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
-import Logo from '../components/Logo';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { RUBRIC_DIMENSIONS } from '../lib/scoreBands';
 import {
+  EASE_OUT_QUINT,
+  VIEWPORT_ONCE,
+  sectionReveal,
+  reducedSectionReveal,
+  staggerContainer,
+  staggerItem,
+  reducedStaggerItem,
+} from '../lib/motion';
+import {
   ArrowRight,
   Code2,
-  CheckCircle2,
   FileCheck,
   Pause,
   Play,
   RotateCcw,
   ChevronDown,
-  Lock,
   Layers,
   Terminal,
 } from 'lucide-react';
@@ -31,63 +37,62 @@ const SAMPLE_REPORT_JSON = `{
     "testing": 95
   },
   "evidence": [
-    "src/limiter.ts: Atomic Redis EVAL script prevents race conditions",
-    "tests/limiter.test.ts: Simulates 2,000 concurrent requests"
+    "src/limiter.ts: Atomic Redis EVAL script",
+    "tests/limiter.test.ts: 2,000 concurrent requests"
   ],
   "overallScore": 94,
   "evaluationProvider": "azure",
   "verified": true
 }`;
 
+const SAMPLE_LINES = SAMPLE_REPORT_JSON.split('\n');
+
 const WORKFLOW_STAGES = [
   {
     id: 'specify',
-    title: 'Define verifiable coding specifications',
-    summary:
-      'Evaluators publish real-world implementation tasks with required skills, difficulty level, and explicit grading criteria.',
+    title: 'Publish concrete engineering tasks',
+    summary: 'Evaluators define skills, difficulty, and pass criteria.',
     detailTitle: 'Redis Token-Bucket Middleware',
     detailMeta: 'Node.js · TypeScript · Redis',
     detailBody:
-      'Implement atomic refill/decrement using Redis Lua scripts, graceful degradation on network partition, and concurrency unit tests.',
+      'Implement atomic refill/decrement using Redis Lua scripts, graceful network fallback, and concurrency tests.',
   },
   {
     id: 'inspect',
-    title: 'Inspect submitted repositories and source archives',
-    summary:
-      'Candidates submit a GitHub repository URL or source archive. WorkMark retrieves file trees, commit history, and key source files under strict prompt-injection sandboxing.',
+    title: 'Sandbox and inspect submitted code',
+    summary: 'Repositories and archives are isolated before inspection.',
     detailTitle: 'Repository Snapshot #7c82a19',
     detailMeta: '4 source modules · 16 commits · TypeScript',
     detailBody:
-      'Untrusted candidate files are isolated inside delimited <UNTRUSTED_SUBMISSION_CODE> blocks before rubric evaluation.',
+      'Untrusted candidate files are delimited inside <UNTRUSTED_SUBMISSION_CODE> boundaries so source text cannot alter grading rules.',
   },
   {
     id: 'verify',
-    title: 'Grade deterministically and issue a public certificate',
-    summary:
-      'A multi-provider AI evaluation chain scores seven weighted engineering dimensions, cites file-level evidence, and mints a shareable verification URL.',
+    title: 'Mint a verifiable credential',
+    summary: 'Audited scores and file citations generate a public proof URL.',
     detailTitle: 'Audited Scorecard · 94 / 100',
-    detailMeta: 'Band: Distinction (A) · Provider: azure',
+    detailMeta: 'Distinction (A) · Provider: azure',
     detailBody:
-      'Produces a factual resume bullet, plagiarism risk assessment, downloadable PDF report, and public /verify/:id proof record.',
+      'Every verified result includes a Zod-validated rubric breakdown, cited files, printable PDF, and immutable /verify/:id proof.',
   },
 ];
 
 const FAQS = [
   {
     q: 'How are scores kept consistent and evidence-based?',
-    a: 'Every evaluation enforces a strict JSON Schema validated server-side with Zod. Scores must cite concrete files, functions, or patterns present in the inspected code across seven weighted rubric dimensions.',
+    a: 'Evaluations enforce a strict Zod-validated JSON schema and require concrete file or symbol citations from the submitted repository.',
   },
   {
-    q: 'What happens if the primary AI provider is unavailable or rate-limited?',
-    a: 'Evaluations run sequentially through a configured provider chain (Azure OpenAI → Gemini → NVIDIA Nemotron) with a circuit-breaker cooldown so jobs stay reliable without running duplicate evaluations in parallel.',
+    q: 'What happens if the primary AI provider is rate-limited?',
+    a: 'Jobs fall through sequentially across Azure OpenAI, Gemini, and NVIDIA Nemotron with an automatic circuit-breaker cooldown.',
   },
   {
-    q: 'How does WorkMark defend against prompt injection in candidate code?',
-    a: 'Candidate code and READMEs are sanitized and enclosed inside <UNTRUSTED_SUBMISSION_CODE> delimiters with explicit instructions forbidding submitted text from altering scoring rules.',
+    q: 'How does WorkMark prevent prompt injection in candidate code?',
+    a: 'Candidate files and READMEs are sanitized and enclosed inside <UNTRUSTED_SUBMISSION_CODE> boundaries that forbid overriding rubric rules.',
   },
   {
-    q: 'How can employers or evaluators verify a candidate credential?',
-    a: 'Every evaluated submission receives an immutable public URL (/verify/:id) displaying the task specification, overall band score, cited evidence, and audit metadata, alongside a printable PDF export.',
+    q: 'How do hiring teams verify a candidate credential?',
+    a: 'Each completed evaluation receives a public /verify/:id credential page and printable PDF report displaying the task, score band, and evidence.',
   },
 ];
 
@@ -95,8 +100,8 @@ const Landing = () => {
   const { user } = useAuth();
   const prefersReducedMotion = useReducedMotion();
 
-  const [typedChars, setTypedChars] = useState(() =>
-    prefersReducedMotion ? SAMPLE_REPORT_JSON.length : 0
+  const [visibleLines, setVisibleLines] = useState(() =>
+    prefersReducedMotion ? SAMPLE_LINES.length : 0
   );
   const [isPlaying, setIsPlaying] = useState(!prefersReducedMotion);
   const [activeStage, setActiveStage] = useState(0);
@@ -104,27 +109,27 @@ const Landing = () => {
 
   useEffect(() => {
     if (prefersReducedMotion) {
-      setTypedChars(SAMPLE_REPORT_JSON.length);
+      setVisibleLines(SAMPLE_LINES.length);
       setIsPlaying(false);
       return;
     }
-    if (!isPlaying || typedChars >= SAMPLE_REPORT_JSON.length) return;
+    if (!isPlaying || visibleLines >= SAMPLE_LINES.length) return;
 
     const timer = setInterval(() => {
-      setTypedChars((prev) => {
-        const next = prev + 6;
-        if (next >= SAMPLE_REPORT_JSON.length) {
+      setVisibleLines((prev) => {
+        const next = prev + 1;
+        if (next >= SAMPLE_LINES.length) {
           setIsPlaying(false);
-          return SAMPLE_REPORT_JSON.length;
+          return SAMPLE_LINES.length;
         }
         return next;
       });
-    }, 20);
+    }, 115);
 
     return () => clearInterval(timer);
-  }, [isPlaying, typedChars, prefersReducedMotion]);
+  }, [isPlaying, visibleLines, prefersReducedMotion]);
 
-  const isComplete = typedChars >= SAMPLE_REPORT_JSON.length;
+  const isComplete = visibleLines >= SAMPLE_LINES.length;
 
   const dashboardRoute =
     user?.role === 'evaluator'
@@ -135,31 +140,31 @@ const Landing = () => {
 
   const handleReplay = () => {
     if (prefersReducedMotion) {
-      setTypedChars(SAMPLE_REPORT_JSON.length);
+      setVisibleLines(SAMPLE_LINES.length);
       return;
     }
-    setTypedChars(0);
+    setVisibleLines(0);
     setIsPlaying(true);
   };
 
-  return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-20 py-8 sm:py-12">
-      {/* Hero: Asymmetric 7 / 5 split */}
-      <section aria-labelledby="hero-heading" className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
-        <div className="lg:col-span-7 space-y-6 pt-2">
-          <Logo className="w-11 h-11" showText={true} textClassName="text-2xl" />
+  const sectionVariant = prefersReducedMotion ? reducedSectionReveal : sectionReveal;
+  const itemVariant = prefersReducedMotion ? reducedStaggerItem : staggerItem;
 
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-24 sm:space-y-32 py-12 sm:py-20">
+      {/* Hero: Asymmetric 7 / 5 split */}
+      <section aria-labelledby="hero-heading" className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-center pt-2 pb-4 sm:pb-8">
+        <div className="lg:col-span-7 space-y-6">
           <h1
             id="hero-heading"
-            className="font-display font-bold text-4xl sm:text-5xl lg:text-6xl tracking-tight text-foreground leading-[1.08]"
+            className="font-display font-bold text-4xl sm:text-5xl lg:text-[3.35rem] tracking-tight text-foreground leading-[1.08] text-balance"
           >
             Verifiable proof of code, audited against strict engineering rubrics.
           </h1>
 
-          <p className="text-base sm:text-lg text-muted-foreground max-w-2xl leading-relaxed">
-            Candidates submit real solutions via GitHub or source archives. WorkMark inspects the
-            implementation, grades seven weighted criteria with concrete file citations, and issues
-            credentials hiring teams can verify directly.
+          <p className="text-base sm:text-lg text-muted-foreground max-w-xl leading-relaxed">
+            Submit GitHub repositories or source archives for seven-dimension code evaluation and
+            shareable verification certificates.
           </p>
 
           <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -184,28 +189,6 @@ const Landing = () => {
               </>
             )}
           </div>
-
-          {/* Grounded technical pillars (no invented stats) */}
-          <dl className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-6 border-t border-border">
-            <div>
-              <dt className="text-xs font-mono text-muted-foreground">GRADING MODEL</dt>
-              <dd className="text-sm font-semibold text-foreground mt-1">
-                7 weighted rubric criteria
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs font-mono text-muted-foreground">SECURITY</dt>
-              <dd className="text-sm font-semibold text-foreground mt-1">
-                Sandboxed prompt delimiters
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs font-mono text-muted-foreground">CREDENTIALS</dt>
-              <dd className="text-sm font-semibold text-foreground mt-1">
-                Public /verify proof &amp; PDF
-              </dd>
-            </div>
-          </dl>
         </div>
 
         {/* Live Verification Dossier Panel */}
@@ -218,29 +201,37 @@ const Landing = () => {
                   Sample Verification Record
                 </span>
               </div>
-              <div className="flex items-center gap-1">
-                {!prefersReducedMotion && (
-                  <button
-                    type="button"
-                    onClick={() => (isComplete ? handleReplay() : setIsPlaying((p) => !p))}
-                    aria-label={isComplete ? 'Replay sample verification' : isPlaying ? 'Pause animation' : 'Play animation'}
-                    className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer"
-                  >
-                    {isComplete ? (
-                      <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                    ) : isPlaying ? (
-                      <Pause className="w-3.5 h-3.5" aria-hidden="true" />
-                    ) : (
-                      <Play className="w-3.5 h-3.5" aria-hidden="true" />
-                    )}
-                  </button>
-                )}
-              </div>
+              {!prefersReducedMotion && (
+                <button
+                  type="button"
+                  onClick={() => (isComplete ? handleReplay() : setIsPlaying((p) => !p))}
+                  aria-label={isComplete ? 'Replay sample verification' : isPlaying ? 'Pause animation' : 'Play animation'}
+                  className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer transition-colors duration-150"
+                >
+                  {isComplete ? (
+                    <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                  ) : isPlaying ? (
+                    <Pause className="w-3.5 h-3.5" aria-hidden="true" />
+                  ) : (
+                    <Play className="w-3.5 h-3.5" aria-hidden="true" />
+                  )}
+                </button>
+              )}
             </div>
 
-            <div className="p-4 sm:p-5 bg-[#11161D] text-[#E6EDF5] font-mono text-xs leading-relaxed overflow-x-auto min-h-[290px]">
-              <pre className="whitespace-pre-wrap break-words">
-                {SAMPLE_REPORT_JSON.slice(0, typedChars)}
+            <div className="p-4 sm:p-5 bg-[#11161D] text-[#E6EDF5] font-mono text-xs leading-relaxed overflow-x-auto min-h-[312px]">
+              <pre className="whitespace-pre-wrap break-words" aria-live="off">
+                {SAMPLE_LINES.slice(0, visibleLines).map((line, i) => (
+                  <motion.span
+                    key={i}
+                    initial={prefersReducedMotion ? false : { opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: prefersReducedMotion ? 0 : 0.16, ease: EASE_OUT_QUINT }}
+                    className="block"
+                  >
+                    {line}
+                  </motion.span>
+                ))}
               </pre>
             </div>
 
@@ -260,18 +251,25 @@ const Landing = () => {
       </section>
 
       {/* Workflow Ledger: Interactive 3-step specification */}
-      <section aria-labelledby="workflow-heading" className="pt-8 border-t border-border space-y-8">
-        <div className="max-w-2xl space-y-2">
+      <motion.section
+        aria-labelledby="workflow-heading"
+        variants={sectionVariant}
+        initial="hidden"
+        whileInView="visible"
+        viewport={VIEWPORT_ONCE}
+        className="pt-12 border-t border-border space-y-10"
+      >
+        <div className="max-w-xl space-y-2">
           <h2 id="workflow-heading" className="font-display font-bold text-2xl sm:text-3xl text-foreground">
             From repository submission to audited credential
           </h2>
           <p className="text-sm sm:text-base text-muted-foreground">
-            Every evaluation follows a deterministic pipeline from task rubric definition to persistent proof.
+            Three deterministic stages separate marketing claims from verified code.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div className="lg:col-span-5 space-y-2" role="tablist" aria-label="Verification workflow stages">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          <div className="lg:col-span-5 divide-y divide-border border-t border-b border-border" role="tablist" aria-label="Verification workflow stages">
             {WORKFLOW_STAGES.map((stage, idx) => {
               const selected = activeStage === idx;
               return (
@@ -281,23 +279,17 @@ const Landing = () => {
                   role="tab"
                   aria-selected={selected}
                   onClick={() => setActiveStage(idx)}
-                  className={`w-full text-left p-4 rounded-xl border transition-colors duration-150 cursor-pointer ${
+                  className={`w-full text-left py-4 px-3 border-l-2 transition-colors duration-150 cursor-pointer ${
                     selected
-                      ? 'bg-surface border-accent text-foreground shadow-subtle'
-                      : 'bg-surface-secondary/50 border-border text-muted-foreground hover:text-foreground hover:bg-surface'
+                      ? 'border-l-accent bg-surface-secondary/60 text-foreground'
+                      : 'border-l-transparent text-muted-foreground hover:text-foreground hover:bg-surface-secondary/30'
                   }`}
                 >
-                  <div className="flex items-start gap-3">
-                    <span
-                      className={`font-mono text-xs font-bold px-2 py-0.5 rounded border shrink-0 mt-0.5 tabular-nums ${
-                        selected
-                          ? 'bg-accent text-accent-foreground border-accent'
-                          : 'bg-surface text-muted-foreground border-border'
-                      }`}
-                    >
-                      {idx + 1}
+                  <div className="flex items-baseline gap-3">
+                    <span className="font-mono text-xs font-semibold tabular-nums text-accent-text shrink-0">
+                      0{idx + 1}
                     </span>
-                    <div className="space-y-1">
+                    <div className="space-y-1 min-w-0">
                       <span className="font-display font-semibold text-base text-foreground block">
                         {stage.title}
                       </span>
@@ -313,103 +305,121 @@ const Landing = () => {
 
           <div
             role="tabpanel"
-            className="lg:col-span-7 rounded-xl bg-surface border border-border p-6 sm:p-8 shadow-subtle space-y-5"
+            className="lg:col-span-7 rounded-xl bg-surface border border-border p-6 sm:p-8 shadow-subtle min-h-[210px]"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-border">
-              <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                {activeStage === 0 && <Layers className="w-4 h-4 text-accent-text" aria-hidden="true" />}
-                {activeStage === 1 && <Code2 className="w-4 h-4 text-accent-text" aria-hidden="true" />}
-                {activeStage === 2 && <FileCheck className="w-4 h-4 text-verified" aria-hidden="true" />}
-                <span>{WORKFLOW_STAGES[activeStage].detailTitle}</span>
-              </div>
-              <span className="text-xs font-mono text-muted-foreground">
-                {WORKFLOW_STAGES[activeStage].detailMeta}
-              </span>
-            </div>
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={WORKFLOW_STAGES[activeStage].id}
+                initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: -4 }}
+                transition={{ duration: prefersReducedMotion ? 0 : 0.18, ease: EASE_OUT_QUINT }}
+                className="space-y-5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-border">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-foreground min-w-0">
+                    {activeStage === 0 && <Layers className="w-4 h-4 text-accent-text shrink-0" aria-hidden="true" />}
+                    {activeStage === 1 && <Code2 className="w-4 h-4 text-accent-text shrink-0" aria-hidden="true" />}
+                    {activeStage === 2 && <FileCheck className="w-4 h-4 text-verified shrink-0" aria-hidden="true" />}
+                    <span className="truncate">{WORKFLOW_STAGES[activeStage].detailTitle}</span>
+                  </div>
+                  <span className="text-xs font-mono text-muted-foreground">
+                    {WORKFLOW_STAGES[activeStage].detailMeta}
+                  </span>
+                </div>
 
-            <p className="text-sm text-foreground leading-relaxed">
-              {WORKFLOW_STAGES[activeStage].detailBody}
-            </p>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-              <div className="p-3.5 rounded-lg bg-surface-secondary border border-border space-y-1">
-                <span className="text-xs font-mono text-muted-foreground flex items-center gap-1.5">
-                  <Lock className="w-3.5 h-3.5 text-accent-text" aria-hidden="true" />
-                  Prompt-Injection Defense
-                </span>
-                <p className="text-xs text-foreground">
-                  Candidate READMEs and source files are sanitized and isolated before AI grading.
+                <p className="text-sm sm:text-base text-foreground leading-relaxed">
+                  {WORKFLOW_STAGES[activeStage].detailBody}
                 </p>
-              </div>
-              <div className="p-3.5 rounded-lg bg-surface-secondary border border-border space-y-1">
-                <span className="text-xs font-mono text-muted-foreground flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-verified" aria-hidden="true" />
-                  Audit Trail Persisted
-                </span>
-                <p className="text-xs text-foreground">
-                  Prompt, raw output, token usage, and active AI provider are stored per verification.
-                </p>
-              </div>
-            </div>
+              </motion.div>
+            </AnimatePresence>
           </div>
         </div>
-      </section>
+      </motion.section>
 
-      {/* Weighted Rubric Table */}
-      <section aria-labelledby="rubric-heading" className="pt-8 border-t border-border grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      {/* Weighted Rubric Bar List */}
+      <motion.section
+        aria-labelledby="rubric-heading"
+        variants={sectionVariant}
+        initial="hidden"
+        whileInView="visible"
+        viewport={VIEWPORT_ONCE}
+        className="pt-12 border-t border-border grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start"
+      >
         <div className="lg:col-span-5 space-y-3">
           <h2 id="rubric-heading" className="font-display font-bold text-2xl sm:text-3xl text-foreground">
             Seven weighted grading dimensions
           </h2>
           <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
-            Rather than returning an opaque pass/fail or generic praise, WorkMark requires
-            evidence across every dimension and penalizes missing tests or error handling.
+            Every submission is graded across seven evidence-backed criteria, penalizing missing tests or error handling.
           </p>
         </div>
 
-        <div className="lg:col-span-7 rounded-xl bg-surface border border-border overflow-hidden shadow-subtle">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="bg-surface-secondary border-b border-border text-xs font-mono text-muted-foreground">
-                <th className="py-3 px-4 font-medium">Dimension</th>
-                <th className="py-3 px-4 font-medium text-right">Weight</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border text-sm">
-              {RUBRIC_DIMENSIONS.map((dim) => (
-                <tr key={dim.key}>
-                  <td className="py-3 px-4 font-medium text-foreground">{dim.label}</td>
-                  <td className="py-3 px-4 font-mono tabular-nums text-right text-accent-text font-semibold">
+        <motion.ul
+          variants={staggerContainer}
+          initial="hidden"
+          whileInView="visible"
+          viewport={VIEWPORT_ONCE}
+          className="lg:col-span-7 divide-y divide-border"
+        >
+          {RUBRIC_DIMENSIONS.map((dim, idx) => {
+            const numericWeight = parseFloat(dim.weight) || 0;
+            const barScale = Math.min(1, numericWeight / 25);
+            return (
+              <motion.li key={dim.key} variants={itemVariant} className="py-3.5 first:pt-0 last:pb-0 space-y-2">
+                <div className="flex items-center justify-between gap-4">
+                  <span className="text-sm font-medium text-foreground">{dim.label}</span>
+                  <span className="text-sm font-mono tabular-nums font-semibold text-accent-text shrink-0">
                     {dim.weight}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+                  </span>
+                </div>
+                <div className="h-1.5 w-full rounded-full bg-surface-secondary overflow-hidden" aria-hidden="true">
+                  <motion.div
+                    className="h-full rounded-full bg-accent origin-left"
+                    initial={prefersReducedMotion ? { scaleX: barScale } : { scaleX: 0 }}
+                    whileInView={{ scaleX: barScale }}
+                    viewport={VIEWPORT_ONCE}
+                    transition={{
+                      duration: prefersReducedMotion ? 0 : 0.45,
+                      delay: prefersReducedMotion ? 0 : idx * 0.04,
+                      ease: EASE_OUT_QUINT,
+                    }}
+                  />
+                </div>
+              </motion.li>
+            );
+          })}
+        </motion.ul>
+      </motion.section>
 
       {/* FAQ */}
-      <section aria-labelledby="faq-heading" className="pt-8 border-t border-border grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <motion.section
+        aria-labelledby="faq-heading"
+        variants={sectionVariant}
+        initial="hidden"
+        whileInView="visible"
+        viewport={VIEWPORT_ONCE}
+        className="pt-12 border-t border-border grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start"
+      >
         <div className="lg:col-span-4 space-y-2">
           <h2 id="faq-heading" className="font-display font-bold text-2xl sm:text-3xl text-foreground">
-            Questions &amp; methodology
+            Methodology &amp; trust
           </h2>
           <p className="text-sm text-muted-foreground">
-            How code inspection, multi-provider resilience, and public certificates work.
+            Direct answers on rubric enforcement, provider resilience, and verification URLs.
           </p>
         </div>
 
-        <div className="lg:col-span-8 space-y-3">
+        <div className="lg:col-span-8 divide-y divide-border border-t border-b border-border">
           {FAQS.map((item, idx) => {
             const expanded = openFaq === idx;
             return (
-              <div key={item.q} className="rounded-xl bg-surface border border-border overflow-hidden">
+              <div key={item.q}>
                 <button
                   type="button"
                   aria-expanded={expanded}
                   onClick={() => setOpenFaq(expanded ? -1 : idx)}
-                  className="w-full min-h-[52px] px-5 py-3.5 flex items-center justify-between gap-4 text-left font-display font-semibold text-base text-foreground hover:bg-surface-secondary/50 transition-colors duration-150 cursor-pointer"
+                  className="w-full min-h-[52px] py-4 flex items-center justify-between gap-4 text-left font-display font-semibold text-base text-foreground hover:text-accent-text transition-colors duration-150 cursor-pointer"
                 >
                   <span>{item.q}</span>
                   <ChevronDown
@@ -420,15 +430,15 @@ const Landing = () => {
                   />
                 </button>
                 {expanded && (
-                  <div className="px-5 pb-4 pt-1 text-sm text-muted-foreground leading-relaxed border-t border-border/60">
+                  <p className="pb-4 text-sm text-muted-foreground leading-relaxed">
                     {item.a}
-                  </div>
+                  </p>
                 )}
               </div>
             );
           })}
         </div>
-      </section>
+      </motion.section>
     </div>
   );
 };

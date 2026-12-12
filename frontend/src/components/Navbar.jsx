@@ -1,10 +1,23 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import Logo from './Logo';
 import { Button } from './ui/Button';
-import { Sun, Moon, Search, Menu, X, LogOut } from 'lucide-react';
+import {
+  Sun,
+  Moon,
+  Search,
+  Menu,
+  X,
+  LogOut,
+  ChevronDown,
+  LayoutDashboard,
+  PlusCircle,
+  UserCheck,
+  Briefcase,
+  Users,
+} from 'lucide-react';
 
 const Navbar = () => {
   const { user, logout } = useAuth();
@@ -12,41 +25,68 @@ const Navbar = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const accountMenuRef = useRef(null);
+
+  useEffect(() => {
+    setAccountMenuOpen(false);
+    setMobileMenuOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!accountMenuOpen) return undefined;
+    const handleClickOutside = (e) => {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(e.target)) {
+        setAccountMenuOpen(false);
+      }
+    };
+    const handleEscape = (e) => {
+      if (e.key === 'Escape') setAccountMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [accountMenuOpen]);
 
   const handleLogout = () => {
     logout();
-    navigate('/');
+    setAccountMenuOpen(false);
     setMobileMenuOpen(false);
+    navigate('/');
   };
 
-  const getNavLinks = () => {
-    if (!user) {
-      return [{ to: '/tasks', label: 'Challenge Directory' }];
-    }
+  // Links shown in the Account Menu dropdown and mobile drawer (top bar stays clean with Cmd+K search)
+  const getAccountLinks = () => {
+    if (!user) return [{ to: '/tasks', label: 'Challenges', Icon: Briefcase }];
     if (user.role === 'student') {
       return [
-        { to: '/dashboard', label: 'Dashboard' },
-        { to: '/tasks', label: 'Challenges' },
+        { to: '/dashboard', label: 'Dashboard', Icon: LayoutDashboard },
+        { to: '/tasks', label: 'Challenges', Icon: Briefcase },
+        { to: '/onboarding', label: 'Skills & Profile', Icon: UserCheck },
       ];
     }
     if (user.role === 'evaluator') {
       return [
-        { to: '/evaluator/dashboard', label: 'My Challenges' },
-        { to: '/evaluator/tasks/new', label: 'New Challenge' },
-        { to: '/recruiter/search', label: 'Talent Search' },
+        { to: '/evaluator/dashboard', label: 'Evaluator Workspace', Icon: LayoutDashboard },
+        { to: '/evaluator/tasks/new', label: 'New Challenge', Icon: PlusCircle },
+        { to: '/tasks', label: 'Challenges', Icon: Briefcase },
+        { to: '/recruiter/search', label: 'Talent Search', Icon: Users },
       ];
     }
     if (user.role === 'admin') {
       return [
-        { to: '/admin/dashboard', label: 'Admin Console' },
-        { to: '/recruiter/search', label: 'Talent Search' },
-        { to: '/tasks', label: 'Directory' },
+        { to: '/admin/dashboard', label: 'Admin Console', Icon: LayoutDashboard },
+        { to: '/tasks', label: 'Challenges', Icon: Briefcase },
+        { to: '/recruiter/search', label: 'Talent Search', Icon: Users },
       ];
     }
     return [];
   };
 
-  const navLinks = getNavLinks();
+  const accountLinks = getAccountLinks();
 
   return (
     <header className="fixed top-0 left-0 right-0 z-40 bg-surface/95 backdrop-blur-sm border-b border-border no-print">
@@ -65,26 +105,6 @@ const Navbar = () => {
         >
           <Logo className="w-8 h-8" showText={true} />
         </Link>
-
-        <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-1">
-          {navLinks.map((link) => {
-            const isActive = location.pathname === link.to;
-            return (
-              <Link
-                key={link.to}
-                to={link.to}
-                aria-current={isActive ? 'page' : undefined}
-                className={`relative min-h-[44px] inline-flex items-center px-3.5 rounded-lg text-sm font-medium transition-colors duration-150 ${
-                  isActive
-                    ? 'text-accent-text bg-accent-muted font-semibold'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-surface-secondary'
-                }`}
-              >
-                {link.label}
-              </Link>
-            );
-          })}
-        </nav>
 
         <div className="flex items-center gap-2">
           <button
@@ -114,23 +134,60 @@ const Navbar = () => {
           </button>
 
           {user ? (
-            <div className="hidden sm:flex items-center gap-3 pl-1">
-              <div className="flex flex-col text-right">
-                <span className="text-xs font-semibold text-foreground leading-tight max-w-[140px] truncate">
-                  {user.name}
-                </span>
-                <span className="text-[11px] font-mono text-accent-text capitalize">
-                  {user.role}
-                </span>
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleLogout}
-                icon={<LogOut className="w-3.5 h-3.5" />}
+            <div className="hidden sm:block relative" ref={accountMenuRef}>
+              <button
+                type="button"
+                aria-haspopup="menu"
+                aria-expanded={accountMenuOpen}
+                onClick={() => setAccountMenuOpen((prev) => !prev)}
+                className="min-h-[44px] inline-flex items-center gap-2.5 pl-3 pr-2.5 rounded-lg bg-surface-secondary border border-border hover:border-foreground/30 transition-colors duration-150 cursor-pointer"
               >
-                Sign out
-              </Button>
+                <span className="flex flex-col text-right">
+                  <span className="text-xs font-semibold text-foreground leading-tight max-w-[130px] truncate">
+                    {user.name}
+                  </span>
+                  <span className="text-[11px] font-mono text-accent-text capitalize">
+                    {user.role}
+                  </span>
+                </span>
+                <ChevronDown
+                  className={`w-4 h-4 text-muted-foreground transition-transform duration-150 ${
+                    accountMenuOpen ? 'rotate-180' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+              </button>
+
+              {accountMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label="Account menu"
+                  className="absolute right-0 mt-2 w-56 rounded-xl bg-surface border border-border shadow-elevated p-1.5 z-50"
+                >
+                  {accountLinks.map(({ to, label, Icon }) => (
+                    <Link
+                      key={to}
+                      to={to}
+                      role="menuitem"
+                      onClick={() => setAccountMenuOpen(false)}
+                      className="flex items-center gap-2.5 min-h-[44px] px-3 rounded-lg text-sm text-foreground hover:bg-surface-secondary transition-colors duration-150"
+                    >
+                      <Icon className="w-4 h-4 text-accent-text shrink-0" aria-hidden="true" />
+                      <span>{label}</span>
+                    </Link>
+                  ))}
+                  {accountLinks.length > 0 && <div className="my-1 border-t border-border" />}
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={handleLogout}
+                    className="w-full flex items-center gap-2.5 min-h-[44px] px-3 rounded-lg text-sm text-[#B42318] dark:text-[#F87171] hover:bg-[#B42318]/10 transition-colors duration-150 cursor-pointer"
+                  >
+                    <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>Sign out</span>
+                  </button>
+                </div>
+              )}
             </div>
           ) : (
             <div className="hidden sm:flex items-center gap-2">
@@ -166,9 +223,9 @@ const Navbar = () => {
       {mobileMenuOpen && (
         <nav
           aria-label="Mobile navigation"
-          className="md:hidden border-t border-border bg-surface px-4 py-4 space-y-2"
+          className="md:hidden border-t border-border bg-surface px-4 py-4 space-y-1.5"
         >
-          {navLinks.map((link) => {
+          {accountLinks.map((link) => {
             const isActive = location.pathname === link.to;
             return (
               <Link
