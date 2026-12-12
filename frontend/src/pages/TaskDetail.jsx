@@ -4,16 +4,12 @@ import { taskService } from '../services/api';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
-import { 
-  ArrowLeft, 
-  ArrowRight, 
-  Calendar, 
-  CheckCircle2, 
-  Briefcase, 
-  FileText, 
-  ShieldCheck, 
-  Sparkles,
-  Users
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  FileText,
+  ShieldCheck,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -23,173 +19,165 @@ const TaskDetail = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    const fetchTask = async () => {
+      try {
+        setLoading(true);
+        const data = await taskService.getTask(id);
+        setTask(data);
+      } catch {
+        toast.error('Failed to load challenge specification');
+      } finally {
+        setLoading(false);
+      }
+    };
     fetchTask();
   }, [id]);
 
-  const fetchTask = async () => {
-    try {
-      setLoading(true);
-      const data = await taskService.getTask(id);
-      setTask(data);
-    } catch (error) {
-      toast.error('Failed to load task details');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[70vh] gap-4">
-        <div className="w-10 h-10 border-2 border-accent border-t-transparent rounded-full animate-spin" />
-        <p className="font-mono text-xs text-muted-foreground">Loading task specification...</p>
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6" aria-busy="true">
+        <div className="h-8 w-40 bg-muted rounded animate-pulse" />
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+          <div className="lg:col-span-8 h-96 bg-surface border border-border rounded-xl animate-pulse" />
+          <div className="lg:col-span-4 h-72 bg-surface border border-border rounded-xl animate-pulse" />
+        </div>
       </div>
     );
   }
 
   if (!task) {
     return (
-      <div className="max-w-2xl mx-auto py-20 text-center space-y-4">
-        <h2 className="text-2xl font-bold font-display text-foreground">Task not found</h2>
-        <Link to="/tasks">
-          <Button variant="outline">Browse Marketplace</Button>
+      <div className="max-w-xl mx-auto py-20 px-4 text-center space-y-4">
+        <h1 className="text-2xl font-bold font-display text-foreground">Challenge not found</h1>
+        <p className="text-sm text-muted-foreground">
+          This challenge may have been removed or is no longer available.
+        </p>
+        <Link to="/tasks" className="inline-block">
+          <Button variant="outline">Return to directory</Button>
         </Link>
       </div>
     );
   }
 
-  const providerName = task.providerId?.profile?.company || task.providerId?.name || 'SkillGuard Partner';
+  const providerName =
+    task.providerId?.profile?.company || task.providerId?.name || 'SkillGuard Partner';
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
-      
-      {/* Back button */}
-      <Link to="/tasks" className="inline-flex items-center gap-2 text-xs font-mono text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="w-4 h-4" />
-        <span>Back to Tasks</span>
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
+      <Link
+        to="/tasks"
+        className="inline-flex items-center gap-2 min-h-[44px] text-xs font-mono text-muted-foreground hover:text-foreground"
+      >
+        <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+        <span>Back to Challenge Directory</span>
       </Link>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        
-        {/* Main Content Column */}
-        <div className="lg:col-span-8 space-y-8">
-          
-          {/* Header */}
-          <div className="space-y-4">
+        {/* Main Spec Sheet */}
+        <div className="lg:col-span-8 space-y-6">
+          <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2.5">
               <Badge difficulty={task.difficulty}>{task.difficulty}</Badge>
               <span className="text-xs font-mono text-muted-foreground">
-                Posted by {providerName}
+                Authored by {providerName}
               </span>
             </div>
-            <h1 className="text-3xl sm:text-5xl font-bold font-display tracking-tight text-foreground">
+            <h1 className="text-3xl sm:text-4xl font-bold font-display text-foreground">
               {task.title}
             </h1>
-            <p className="text-base text-muted-foreground leading-relaxed">
+            <p className="text-base text-muted-foreground leading-relaxed max-w-[72ch]">
               {task.description}
             </p>
           </div>
 
-          {/* Project Instructions & Scope */}
           <Card className="p-6 sm:p-8 space-y-4">
             <div className="flex items-center gap-2 text-foreground font-display font-bold text-lg pb-3 border-b border-border">
-              <FileText className="w-5 h-5 text-accent" />
-              <span>Project Instructions & Specifications</span>
+              <FileText className="w-5 h-5 text-accent-text" aria-hidden="true" />
+              <h2>Technical instructions</h2>
             </div>
-            <div className="text-sm text-foreground/90 whitespace-pre-line leading-relaxed font-sans">
+            <div className="text-sm text-foreground whitespace-pre-line leading-relaxed max-w-[72ch]">
               {task.instructions}
             </div>
           </Card>
 
-          {/* Evaluation Criteria Rubric */}
           <Card className="p-6 sm:p-8 space-y-4">
             <div className="flex items-center gap-2 text-foreground font-display font-bold text-lg pb-3 border-b border-border">
-              <ShieldCheck className="w-5 h-5 text-accent" />
-              <span>Evaluation Criteria & Scoring Rubric</span>
+              <ShieldCheck className="w-5 h-5 text-verified" aria-hidden="true" />
+              <h2>Grading rubric &amp; criteria</h2>
             </div>
-            <p className="text-xs text-muted-foreground font-mono">
-              The Azure OpenAI pipeline evaluates submitted code directly against these requirements:
+            <p className="text-xs text-muted-foreground">
+              Submissions are inspected directly against these criteria with evidence citations required per score:
             </p>
-            <div className="space-y-2.5 pt-2">
-              {task.evaluationCriteria.split('\n').filter(Boolean).map((crit, idx) => (
-                <div key={idx} className="flex items-start gap-2.5 p-3 rounded-xl bg-surface-secondary border border-border text-xs text-foreground">
-                  <CheckCircle2 className="w-4 h-4 text-accent shrink-0 mt-0.5" />
-                  <span>{crit.trim()}</span>
-                </div>
-              ))}
+            <div className="space-y-2.5 pt-1">
+              {task.evaluationCriteria
+                .split('\n')
+                .filter(Boolean)
+                .map((crit, idx) => (
+                  <div
+                    key={idx}
+                    className="flex items-start gap-2.5 p-3.5 rounded-lg bg-surface-secondary border border-border text-sm text-foreground"
+                  >
+                    <CheckCircle2 className="w-4 h-4 text-verified shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>{crit.trim()}</span>
+                  </div>
+                ))}
             </div>
           </Card>
-
         </div>
 
-        {/* Sidebar Info & Submit Action */}
-        <div className="lg:col-span-4 space-y-6 lg:sticky lg:top-24">
-          
-          <Card className="p-6 space-y-6 border-accent/40 shadow-glow-sm">
+        {/* Sticky Submission Summary */}
+        <aside className="lg:col-span-4 space-y-5 lg:sticky lg:top-24">
+          <Card className="p-6 space-y-5">
             <div className="space-y-1">
-              <span className="text-xs font-mono text-accent uppercase font-bold tracking-wider">
-                READY TO SOLVE?
-              </span>
-              <h3 className="text-xl font-bold font-display text-foreground">
-                Submit Your Solution
-              </h3>
+              <h2 className="text-xl font-bold font-display text-foreground">
+                Submit your solution
+              </h2>
               <p className="text-xs text-muted-foreground">
-                Submit a GitHub repo or code files for instant AI verification.
+                Connect a public GitHub repository or upload a code file for automated grading.
               </p>
             </div>
 
             <Link to={`/tasks/${task._id}/submit`} className="block">
-              <Button size="lg" variant="primary" className="w-full shadow-glow-accent group">
-                <span>Start Submission</span>
-                <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+              <Button size="lg" variant="primary" className="w-full" icon={<ArrowRight className="w-4 h-4" />}>
+                Start submission
               </Button>
             </Link>
 
-            <div className="pt-4 border-t border-border space-y-3 text-xs font-mono text-muted-foreground">
+            <dl className="pt-4 border-t border-border space-y-2.5 text-xs">
               <div className="flex justify-between">
-                <span>Deadline:</span>
-                <span className="text-foreground">{new Date(task.deadline).toLocaleDateString()}</span>
+                <dt className="text-muted-foreground">Deadline</dt>
+                <dd className="font-mono text-foreground">
+                  {new Date(task.deadline).toLocaleDateString()}
+                </dd>
               </div>
               <div className="flex justify-between">
-                <span>Difficulty:</span>
-                <span className="text-accent uppercase">{task.difficulty}</span>
+                <dt className="text-muted-foreground">Difficulty</dt>
+                <dd className="font-mono text-foreground capitalize">{task.difficulty}</dd>
               </div>
               <div className="flex justify-between">
-                <span>Max Submissions:</span>
-                <span className="text-foreground">{task.maxSubmissions || 'Unlimited'}</span>
+                <dt className="text-muted-foreground">Submission cap</dt>
+                <dd className="font-mono tabular-nums text-foreground">
+                  {task.currentSubmissions || 0} / {task.maxSubmissions || '∞'}
+                </dd>
               </div>
-              <div className="flex justify-between">
-                <span>Submissions so far:</span>
-                <span className="text-foreground">{task.currentSubmissions || 0}</span>
-              </div>
-            </div>
+            </dl>
 
-            <div className="pt-3 border-t border-border">
-              <span className="text-xs font-mono text-muted-foreground uppercase block mb-2">Required Skills</span>
+            <div className="pt-3 border-t border-border space-y-2">
+              <span className="text-xs font-semibold text-foreground block">Required skills</span>
               <div className="flex flex-wrap gap-1.5">
-                {task.requiredSkills?.map((s, idx) => (
-                  <span key={idx} className="px-2.5 py-1 rounded-md bg-surface-secondary border border-border text-xs font-mono text-foreground">
+                {(task.requiredSkills || []).map((s, idx) => (
+                  <span
+                    key={idx}
+                    className="px-2.5 py-1 rounded bg-surface-secondary border border-border text-xs font-mono text-foreground"
+                  >
                     {s}
                   </span>
                 ))}
               </div>
             </div>
           </Card>
-
-          <div className="p-4 rounded-xl bg-surface-secondary border border-border text-xs text-muted-foreground space-y-2">
-            <p className="font-semibold text-foreground flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-accent" />
-              Deterministic Verification
-            </p>
-            <p>
-              Your submission will be evaluated by Azure OpenAI against strict evidence requirements with zero guesswork.
-            </p>
-          </div>
-
-        </div>
-
+        </aside>
       </div>
-
     </div>
   );
 };

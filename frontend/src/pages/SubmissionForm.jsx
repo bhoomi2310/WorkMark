@@ -1,19 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { taskService, submissionService } from '../services/api';
 import { Card } from '../components/ui/Card';
-import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
-import { 
-  ArrowLeft, 
-  ArrowRight, 
-  Upload, 
-  FileCode, 
-  CheckCircle2, 
-  AlertCircle, 
-  Sparkles, 
-  Layers,
-  FileCheck
+import {
+  ArrowLeft,
+  ArrowRight,
+  Upload,
+  CheckCircle2,
+  AlertCircle,
+  FileCheck,
 } from 'lucide-react';
 import { Github } from '../components/ui/GithubIcon';
 import { toast } from 'sonner';
@@ -21,15 +17,13 @@ import { toast } from 'sonner';
 const SubmissionForm = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const fileInputRef = useRef(null);
 
   const [task, setTask] = useState(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
-  // Form Steps: 1: Source, 2: Details & Preview, 3: Review
   const [step, setStep] = useState(1);
-
-  // Submission data
   const [submissionType, setSubmissionType] = useState('github');
   const [githubUrl, setGithubUrl] = useState('');
   const [repoPreview, setRepoPreview] = useState(null);
@@ -43,8 +37,8 @@ const SubmissionForm = () => {
         setLoading(true);
         const data = await taskService.getTask(id);
         setTask(data);
-      } catch (err) {
-        toast.error('Failed to load task');
+      } catch {
+        toast.error('Failed to load challenge details');
       } finally {
         setLoading(false);
       }
@@ -52,7 +46,30 @@ const SubmissionForm = () => {
     fetchTask();
   }, [id]);
 
-  // Instant GitHub URL Parser and Validator
+  const validateGitHubUrl = (raw) => {
+    const cleanUrl = raw.trim();
+    if (!cleanUrl) {
+      setRepoPreview(null);
+      return;
+    }
+    const regex = /github\.com\/([^/]+)\/([^/]+)(?:\/tree\/([^/]+))?/;
+    const match = cleanUrl.match(regex);
+    if (match) {
+      setRepoPreview({
+        valid: true,
+        owner: match[1],
+        repo: match[2].replace('.git', ''),
+        branch: match[3] || 'main',
+        rawUrl: cleanUrl,
+      });
+    } else {
+      setRepoPreview({
+        valid: false,
+        error: 'Enter a valid GitHub repository URL (e.g. https://github.com/owner/repository)',
+      });
+    }
+  };
+
   useEffect(() => {
     if (submissionType !== 'github') return;
     const cleanUrl = githubUrl.trim();
@@ -60,37 +77,26 @@ const SubmissionForm = () => {
       setRepoPreview(null);
       return;
     }
-
-    const regex = /github\.com\/([^\/]+)\/([^\/]+)(?:\/tree\/([^\/]+))?/;
+    const regex = /github\.com\/([^/]+)\/([^/]+)(?:\/tree\/([^/]+))?/;
     const match = cleanUrl.match(regex);
     if (match) {
-      const owner = match[1];
-      const repo = match[2].replace('.git', '');
-      const branch = match[3] || 'main';
       setRepoPreview({
         valid: true,
-        owner,
-        repo,
-        branch,
+        owner: match[1],
+        repo: match[2].replace('.git', ''),
+        branch: match[3] || 'main',
         rawUrl: cleanUrl,
       });
-    } else if (cleanUrl.length > 15) {
-      setRepoPreview({
-        valid: false,
-        error: 'Invalid GitHub URL format (e.g. https://github.com/owner/repository)',
-      });
+    } else {
+      setRepoPreview((prev) => (prev && !prev.valid ? prev : null));
     }
   }, [githubUrl, submissionType]);
 
-  // Drag and drop handlers
   const handleDrag = (e) => {
     e.preventDefault();
     e.stopPropagation();
-    if (e.type === 'dragenter' || e.type === 'dragover') {
-      setDragActive(true);
-    } else if (e.type === 'dragleave') {
-      setDragActive(false);
-    }
+    if (e.type === 'dragenter' || e.type === 'dragover') setDragActive(true);
+    else if (e.type === 'dragleave') setDragActive(false);
   };
 
   const handleDrop = (e) => {
@@ -105,11 +111,11 @@ const SubmissionForm = () => {
   const handleSubmit = async () => {
     try {
       setSubmitting(true);
-      toast.info('Submitting solution to Azure evaluation queue...');
-
       let payload;
+
       if (submissionType === 'github') {
         if (!repoPreview || !repoPreview.valid) {
+          validateGitHubUrl(githubUrl);
           toast.error('Please enter a valid GitHub repository URL');
           setSubmitting(false);
           return;
@@ -117,35 +123,28 @@ const SubmissionForm = () => {
         payload = {
           taskId: id,
           submissionType: 'github',
-          githubRepo: {
-            url: githubUrl.trim(),
-          },
+          githubRepo: { url: githubUrl.trim() },
           notes: codeNotes,
         };
       } else {
         if (!file) {
-          toast.error('Please upload your code archive or script');
+          toast.error('Please select a source file or archive');
           setSubmitting(false);
           return;
         }
-        payload = {
-          taskId: id,
-          submissionType: 'file',
-          fileUpload: {
-            filename: file.name,
-            originalName: file.name,
-            mimeType: file.type || 'application/octet-stream',
-            size: file.size,
-          },
-          notes: codeNotes,
-        };
+        const formData = new FormData();
+        formData.append('taskId', id);
+        formData.append('submissionType', 'file');
+        formData.append('notes', codeNotes);
+        formData.append('file', file);
+        payload = formData;
       }
 
       await submissionService.createSubmission(payload);
-      toast.success('Submitted successfully! AI evaluation pipeline started.');
+      toast.success('Submission queued for AI evaluation');
       navigate('/dashboard');
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Submission failed. Please check inputs.');
+      toast.error(err.response?.data?.message || 'Submission failed. Verify inputs and try again.');
     } finally {
       setSubmitting(false);
     }
@@ -153,172 +152,191 @@ const SubmissionForm = () => {
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[70vh] gap-4">
-        <div className="w-10 h-10 border-2 border-accent border-t-transparent rounded-full animate-spin" />
-        <p className="font-mono text-xs text-muted-foreground">Preparing submission portal...</p>
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6" aria-busy="true">
+        <div className="h-10 w-64 bg-muted rounded animate-pulse" />
+        <div className="h-80 bg-surface border border-border rounded-xl animate-pulse" />
       </div>
     );
   }
 
-  if (!task) return null;
+  if (!task) {
+    return (
+      <div className="max-w-xl mx-auto py-20 px-4 text-center space-y-4">
+        <h1 className="text-2xl font-bold font-display text-foreground">Challenge not found</h1>
+        <Link to="/tasks" className="inline-block">
+          <Button variant="outline">Back to directory</Button>
+        </Link>
+      </div>
+    );
+  }
 
   return (
-    <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
-      
-      {/* Back button */}
-      <Link to={`/tasks/${id}`} className="inline-flex items-center gap-2 text-xs font-mono text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="w-4 h-4" />
-        <span>Back to Task Details</span>
+    <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
+      <Link
+        to={`/tasks/${id}`}
+        className="inline-flex items-center gap-2 min-h-[44px] text-xs font-mono text-muted-foreground hover:text-foreground"
+      >
+        <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+        <span>Back to Challenge Specification</span>
       </Link>
 
-      {/* Stepper Progress Header */}
       <div className="space-y-3">
-        <span className="text-xs font-mono text-accent uppercase font-bold tracking-wider">
-          SUBMISSION FLOW
-        </span>
-        <h1 className="text-3xl font-bold font-display text-foreground">
-          Submit Work for: {task.title}
+        <h1 className="text-2xl sm:text-3xl font-bold font-display text-foreground">
+          Submit work: {task.title}
         </h1>
-        
-        {/* Progress pills */}
-        <div className="grid grid-cols-3 gap-2 pt-2">
+
+        <div className="grid grid-cols-3 gap-2" aria-label="Submission steps">
           {[
-            { num: 1, label: 'Select Method' },
-            { num: 2, label: 'Code & Inspection' },
-            { num: 3, label: 'Review & Verify' },
+            { num: 1, label: 'Method' },
+            { num: 2, label: 'Source' },
+            { num: 3, label: 'Confirm' },
           ].map((s) => (
             <div
               key={s.num}
-              className={`p-2.5 rounded-xl border text-xs font-mono transition-all ${
+              className={`p-3 rounded-lg border text-xs font-medium ${
                 step === s.num
-                  ? 'bg-accent/15 border-accent text-accent font-bold'
+                  ? 'bg-accent-muted border-accent text-accent-text font-semibold'
                   : step > s.num
-                  ? 'bg-surface-secondary border-border text-foreground'
-                  : 'bg-surface/50 border-border text-muted-foreground opacity-60'
+                  ? 'bg-verified-bg border-verified/30 text-verified'
+                  : 'bg-surface border-border text-muted-foreground'
               }`}
             >
-              <span>{s.num}. {s.label}</span>
+              <span className="font-mono mr-1.5">{s.num}.</span>
+              <span>{s.label}</span>
             </div>
           ))}
         </div>
       </div>
 
-      {/* STEP 1: METHOD SELECTION */}
       {step === 1 && (
-        <Card className="p-8 space-y-6">
+        <Card className="p-6 sm:p-8 space-y-6">
           <div className="space-y-1">
-            <h3 className="text-xl font-bold font-display text-foreground">Choose Submission Method</h3>
+            <h2 className="text-xl font-bold font-display text-foreground">Choose submission method</h2>
             <p className="text-xs text-muted-foreground">
-              Select whether you are connecting a public GitHub repository or uploading a source file.
+              Connect a public GitHub repository for full tree and commit inspection, or upload a code archive.
             </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {/* GitHub Option */}
-            <div
+            <button
+              type="button"
+              aria-pressed={submissionType === 'github'}
               onClick={() => setSubmissionType('github')}
-              className={`p-6 rounded-2xl border cursor-pointer transition-all ${
+              className={`p-6 rounded-xl border text-left transition-colors duration-150 cursor-pointer ${
                 submissionType === 'github'
-                  ? 'bg-accent/10 border-accent shadow-glow-sm'
-                  : 'bg-surface-secondary border-border hover:border-border/80'
+                  ? 'bg-accent-muted border-accent'
+                  : 'bg-surface-secondary border-border hover:border-foreground/30'
               }`}
             >
-              <div className="flex items-center justify-between mb-4">
-                <Github className="w-8 h-8 text-foreground" />
-                {submissionType === 'github' && <CheckCircle2 className="w-5 h-5 text-accent" />}
+              <div className="flex items-center justify-between mb-3">
+                <Github className="w-7 h-7 text-foreground" aria-hidden="true" />
+                {submissionType === 'github' && (
+                  <CheckCircle2 className="w-5 h-5 text-accent-text" aria-hidden="true" />
+                )}
               </div>
-              <h4 className="font-bold font-display text-foreground text-base">GitHub Repository</h4>
-              <p className="text-xs text-muted-foreground mt-1">
-                Recommended. Connects directly to your public repo to parse commits, README, and AST.
-              </p>
-            </div>
+              <span className="font-bold font-display text-foreground text-base block">
+                GitHub repository
+              </span>
+              <span className="text-xs text-muted-foreground mt-1 block">
+                Inspects file tree, README, languages, commits, and key source files.
+              </span>
+            </button>
 
-            {/* File Upload Option */}
-            <div
+            <button
+              type="button"
+              aria-pressed={submissionType === 'file'}
               onClick={() => setSubmissionType('file')}
-              className={`p-6 rounded-2xl border cursor-pointer transition-all ${
+              className={`p-6 rounded-xl border text-left transition-colors duration-150 cursor-pointer ${
                 submissionType === 'file'
-                  ? 'bg-accent/10 border-accent shadow-glow-sm'
-                  : 'bg-surface-secondary border-border hover:border-border/80'
+                  ? 'bg-accent-muted border-accent'
+                  : 'bg-surface-secondary border-border hover:border-foreground/30'
               }`}
             >
-              <div className="flex items-center justify-between mb-4">
-                <Upload className="w-8 h-8 text-foreground" />
-                {submissionType === 'file' && <CheckCircle2 className="w-5 h-5 text-accent" />}
+              <div className="flex items-center justify-between mb-3">
+                <Upload className="w-7 h-7 text-foreground" aria-hidden="true" />
+                {submissionType === 'file' && (
+                  <CheckCircle2 className="w-5 h-5 text-accent-text" aria-hidden="true" />
+                )}
               </div>
-              <h4 className="font-bold font-display text-foreground text-base">File Archive / Script</h4>
-              <p className="text-xs text-muted-foreground mt-1">
-                Upload a .zip, .js, .ts, .py, or .go file directly for code analysis.
-              </p>
-            </div>
+              <span className="font-bold font-display text-foreground text-base block">
+                File upload
+              </span>
+              <span className="text-xs text-muted-foreground mt-1 block">
+                Upload a .js, .ts, .py, .go, .rs, or archive file up to 10&nbsp;MB.
+              </span>
+            </button>
           </div>
 
-          <div className="flex justify-end pt-4">
-            <Button
-              variant="primary"
-              onClick={() => setStep(2)}
-              icon={<ArrowRight className="w-4 h-4" />}
-            >
-              Continue to Details
+          <div className="flex justify-end pt-2">
+            <Button variant="primary" onClick={() => setStep(2)} icon={<ArrowRight className="w-4 h-4" />}>
+              Continue
             </Button>
           </div>
         </Card>
       )}
 
-      {/* STEP 2: CODE DETAILS & LIVE PREVIEW */}
       {step === 2 && (
-        <Card className="p-8 space-y-6">
+        <Card className="p-6 sm:p-8 space-y-6">
           <div className="space-y-1">
-            <h3 className="text-xl font-bold font-display text-foreground">
-              {submissionType === 'github' ? 'Connect GitHub Repository' : 'Upload Solution Files'}
-            </h3>
+            <h2 className="text-xl font-bold font-display text-foreground">
+              {submissionType === 'github' ? 'Connect GitHub repository' : 'Upload solution file'}
+            </h2>
             <p className="text-xs text-muted-foreground">
               {submissionType === 'github'
-                ? 'Provide the URL to your repository. SkillGuard will preview and validate access.'
-                : 'Drag and drop your code bundle below.'}
+                ? 'Paste a public GitHub URL. Branch paths (/tree/branch) are supported.'
+                : 'Select or drop your implementation file below.'}
             </p>
           </div>
 
           {submissionType === 'github' ? (
             <div className="space-y-4">
-              <div>
-                <label className="block text-xs font-mono text-muted-foreground mb-2">
-                  GITHUB REPOSITORY URL
+              <div className="space-y-1.5">
+                <label htmlFor="github-url-input" className="block text-xs font-semibold text-foreground">
+                  GitHub repository URL
                 </label>
                 <div className="relative">
-                  <Github className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <Github
+                    className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2"
+                    aria-hidden="true"
+                  />
                   <input
+                    id="github-url-input"
                     type="url"
-                    placeholder="https://github.com/username/project"
+                    spellCheck={false}
+                    placeholder="https://github.com/username/project…"
                     value={githubUrl}
                     onChange={(e) => setGithubUrl(e.target.value)}
-                    className="w-full pl-10 pr-4 py-3 rounded-xl bg-surface-secondary border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-accent font-mono"
+                    onBlur={(e) => validateGitHubUrl(e.target.value)}
+                    className="w-full min-h-[44px] pl-10 pr-4 py-2.5 rounded-lg bg-surface-secondary border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-text font-mono"
                   />
                 </div>
               </div>
 
-              {/* Instant Live Repo Preview Card */}
               {repoPreview && (
-                <div className={`p-4 rounded-xl border text-xs font-mono transition-all ${
-                  repoPreview.valid
-                    ? 'bg-accent/10 border-accent/40 text-foreground'
-                    : 'bg-destructive/10 border-destructive/40 text-destructive'
-                }`}>
+                <div
+                  role="status"
+                  className={`p-4 rounded-lg border text-xs font-mono ${
+                    repoPreview.valid
+                      ? 'bg-verified-bg border-verified/30 text-foreground'
+                      : 'bg-[#B42318]/10 border-[#B42318]/30 text-[#B42318] dark:text-[#F87171]'
+                  }`}
+                >
                   {repoPreview.valid ? (
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between text-accent font-bold">
-                        <span className="flex items-center gap-1.5">
-                          <CheckCircle2 className="w-4 h-4" /> REPOSITORY READY FOR AST INSPECTION
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-verified font-semibold">
+                        <span className="inline-flex items-center gap-1.5">
+                          <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                          Repository detected
                         </span>
                         <span>Branch: {repoPreview.branch}</span>
                       </div>
-                      <div className="text-muted-foreground">
-                        Target: <span className="text-foreground">{repoPreview.owner} / {repoPreview.repo}</span>
-                      </div>
+                      <p className="text-muted-foreground">
+                        Target: <span className="text-foreground">{repoPreview.owner}/{repoPreview.repo}</span>
+                      </p>
                     </div>
                   ) : (
                     <div className="flex items-center gap-2">
-                      <AlertCircle className="w-4 h-4 shrink-0" />
+                      <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
                       <span>{repoPreview.error}</span>
                     </div>
                   )}
@@ -331,104 +349,96 @@ const SubmissionForm = () => {
               onDragLeave={handleDrag}
               onDragOver={handleDrag}
               onDrop={handleDrop}
-              className={`p-8 rounded-2xl border-2 border-dashed text-center transition-all ${
+              className={`p-8 rounded-xl border-2 border-dashed text-center transition-colors duration-150 ${
                 dragActive
-                  ? 'border-accent bg-accent/10'
-                  : 'border-border bg-surface-secondary hover:border-accent/40'
+                  ? 'border-accent bg-accent-muted'
+                  : 'border-border bg-surface-secondary'
               }`}
             >
-              <Upload className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
+              <Upload className="w-9 h-9 text-muted-foreground mx-auto mb-3" aria-hidden="true" />
               <p className="text-sm font-medium text-foreground">
-                {file ? file.name : 'Drag & drop code file here, or click to browse'}
+                {file ? `${file.name} (${Math.max(1, Math.round(file.size / 1024))} KB)` : 'Drop your code file here'}
               </p>
               <p className="text-xs text-muted-foreground font-mono mt-1">
-                Supports .zip, .tar.gz, .js, .ts, .py, .go (Max 10MB)
+                .zip, .tar.gz, .js, .ts, .py, .go, .rs, .java (max 10&nbsp;MB)
               </p>
               <input
+                ref={fileInputRef}
                 type="file"
                 id="file-upload"
-                className="hidden"
+                className="sr-only"
                 onChange={(e) => e.target.files?.[0] && setFile(e.target.files[0])}
               />
-              <label htmlFor="file-upload" className="inline-block mt-4">
-                <Button variant="outline" size="sm" type="button">
-                  Choose File
+              <div className="mt-4">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  {file ? 'Replace file' : 'Select file'}
                 </Button>
-              </label>
+              </div>
             </div>
           )}
 
-          <div>
-            <label className="block text-xs font-mono text-muted-foreground mb-2">
-              OPTIONAL NOTES FOR EVALUATOR
+          <div className="space-y-1.5">
+            <label htmlFor="submission-notes" className="block text-xs font-semibold text-foreground">
+              Implementation notes <span className="text-muted-foreground font-normal">(optional)</span>
             </label>
             <textarea
+              id="submission-notes"
               rows={3}
-              placeholder="Mention special instructions, architecture decisions, or test command (e.g. npm test)..."
+              placeholder="Highlight architecture decisions, trade-offs, or test commands…"
               value={codeNotes}
               onChange={(e) => setCodeNotes(e.target.value)}
-              className="w-full p-3 rounded-xl bg-surface-secondary border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-accent"
+              className="w-full p-3 rounded-lg bg-surface-secondary border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-text"
             />
           </div>
 
-          <div className="flex justify-between pt-4">
+          <div className="flex justify-between pt-2">
             <Button variant="ghost" onClick={() => setStep(1)}>
               Back
             </Button>
             <Button
               variant="primary"
-              disabled={submissionType === 'github' ? (!repoPreview || !repoPreview.valid) : !file}
+              disabled={submissionType === 'github' ? !repoPreview?.valid : !file}
               onClick={() => setStep(3)}
               icon={<ArrowRight className="w-4 h-4" />}
             >
-              Review & Submit
+              Review submission
             </Button>
           </div>
         </Card>
       )}
 
-      {/* STEP 3: REVIEW & CONFIRM */}
       {step === 3 && (
-        <Card className="p-8 space-y-6">
+        <Card className="p-6 sm:p-8 space-y-6">
           <div className="space-y-1">
-            <h3 className="text-xl font-bold font-display text-foreground">Final Review</h3>
+            <h2 className="text-xl font-bold font-display text-foreground">Confirm &amp; submit</h2>
             <p className="text-xs text-muted-foreground">
-              Confirm your submission details before triggering the Azure OpenAI evaluation engine.
+              Verify your submission target before queueing automated rubric evaluation.
             </p>
           </div>
 
-          <div className="p-5 rounded-2xl bg-surface-secondary border border-border space-y-3 font-mono text-xs">
-            <div className="flex justify-between py-1 border-b border-border">
-              <span className="text-muted-foreground">Target Task:</span>
-              <span className="text-foreground font-bold">{task.title}</span>
+          <dl className="p-4 rounded-xl bg-surface-secondary border border-border space-y-2.5 text-xs">
+            <div className="flex justify-between gap-4 py-1 border-b border-border">
+              <dt className="text-muted-foreground">Challenge</dt>
+              <dd className="text-foreground font-semibold text-right">{task.title}</dd>
             </div>
-            <div className="flex justify-between py-1 border-b border-border">
-              <span className="text-muted-foreground">Submission Type:</span>
-              <span className="text-accent uppercase">{submissionType}</span>
+            <div className="flex justify-between gap-4 py-1 border-b border-border">
+              <dt className="text-muted-foreground">Method</dt>
+              <dd className="font-mono text-accent-text uppercase">{submissionType}</dd>
             </div>
-            <div className="flex justify-between py-1 border-b border-border">
-              <span className="text-muted-foreground">Source:</span>
-              <span className="text-foreground">{submissionType === 'github' ? githubUrl : file?.name}</span>
+            <div className="flex justify-between gap-4 py-1">
+              <dt className="text-muted-foreground">Source</dt>
+              <dd className="font-mono text-foreground truncate max-w-xs">
+                {submissionType === 'github' ? githubUrl : file?.name}
+              </dd>
             </div>
-            {codeNotes && (
-              <div className="py-1">
-                <span className="text-muted-foreground block mb-1">Notes:</span>
-                <span className="text-foreground font-sans">{codeNotes}</span>
-              </div>
-            )}
-          </div>
+          </dl>
 
-          <div className="p-4 rounded-xl bg-accent/10 border border-accent/30 text-xs text-foreground space-y-1">
-            <p className="font-bold flex items-center gap-1.5 text-accent font-mono">
-              <Sparkles className="w-4 h-4" />
-              Evaluation SLA: ~30-45 seconds
-            </p>
-            <p className="text-muted-foreground">
-              Your solution will be assessed across 7 dimensions (Correctness, Security, Error Handling, Concurrency, etc.) and generate an immutable verified proof token.
-            </p>
-          </div>
-
-          <div className="flex justify-between pt-4">
+          <div className="flex justify-between pt-2">
             <Button variant="ghost" onClick={() => setStep(2)}>
               Back
             </Button>
@@ -436,15 +446,13 @@ const SubmissionForm = () => {
               variant="primary"
               loading={submitting}
               onClick={handleSubmit}
-              className="shadow-glow-accent"
               icon={<FileCheck className="w-4 h-4" />}
             >
-              {submitting ? 'Queuing Azure Evaluation...' : 'Submit Code for Verification'}
+              {submitting ? 'Submitting…' : 'Submit for evaluation'}
             </Button>
           </div>
         </Card>
       )}
-
     </div>
   );
 };

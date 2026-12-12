@@ -5,17 +5,13 @@ import { useAuth } from '../context/AuthContext';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
+import { getScoreBand } from '../lib/scoreBands';
 import {
   Users,
-  Briefcase,
   FileCode,
-  Shield,
-  Activity,
-  Database,
   Trash2,
   Eye,
   RotateCw,
-  GraduationCap,
   Search,
   X,
   ExternalLink,
@@ -41,7 +37,6 @@ const AdminDashboard = () => {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('overview');
 
-  // Filters & pagination
   const [userRoleFilter, setUserRoleFilter] = useState('all');
   const [userSearch, setUserSearch] = useState('');
   const [userPage, setUserPage] = useState(1);
@@ -51,7 +46,6 @@ const AdminDashboard = () => {
   const [subPage, setSubPage] = useState(1);
   const [subPagination, setSubPagination] = useState({ page: 1, totalPages: 1, total: 0 });
 
-  // Detail modals
   const [selectedUser, setSelectedUser] = useState(null);
   const [selectedSubmission, setSelectedSubmission] = useState(null);
   const [deletingUserId, setDeletingUserId] = useState(null);
@@ -105,8 +99,7 @@ const AdminDashboard = () => {
         pendingEvaluations: (statusCounts.pending ?? 0) + (statusCounts.evaluating ?? 0),
       });
     } catch (error) {
-      console.error('Failed to load admin dashboard:', error);
-      toast.error(error.response?.data?.message || 'Failed to load dashboard data');
+      toast.error(error.response?.data?.message || 'Failed to load admin console');
     } finally {
       setLoading(false);
     }
@@ -115,6 +108,20 @@ const AdminDashboard = () => {
   useEffect(() => {
     fetchDashboardData();
   }, [fetchDashboardData]);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setSelectedUser(null);
+        setSelectedSubmission(null);
+      }
+    };
+    if (selectedUser || selectedSubmission) {
+      window.addEventListener('keydown', onKeyDown);
+      return () => window.removeEventListener('keydown', onKeyDown);
+    }
+    return undefined;
+  }, [selectedUser, selectedSubmission]);
 
   const handleDeleteUser = async (targetUser) => {
     if (targetUser._id === currentUser?._id) {
@@ -128,9 +135,7 @@ const AdminDashboard = () => {
       setDeletingUserId(targetUser._id);
       await adminService.deleteUser(targetUser._id);
       toast.success(`User "${targetUser.name}" deleted`);
-      if (selectedUser?._id === targetUser._id) {
-        setSelectedUser(null);
-      }
+      if (selectedUser?._id === targetUser._id) setSelectedUser(null);
       await fetchDashboardData();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to delete user');
@@ -140,13 +145,13 @@ const AdminDashboard = () => {
   };
 
   const handleDeleteTask = async (taskId) => {
-    if (!window.confirm('Are you sure you want to delete this task?')) return;
+    if (!window.confirm('Delete this challenge? This action cannot be undone.')) return;
     try {
       await taskService.deleteTask(taskId);
-      toast.success('Task removed');
+      toast.success('Challenge deleted');
       await fetchDashboardData();
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to delete task');
+      toast.error(err.response?.data?.message || 'Failed to delete challenge');
     }
   };
 
@@ -163,125 +168,79 @@ const AdminDashboard = () => {
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[70vh] gap-4">
-        <div className="w-10 h-10 border-2 border-accent border-t-transparent rounded-full animate-spin" />
-        <p className="font-mono text-xs text-muted-foreground">Loading admin dashboard...</p>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6" aria-busy="true">
+        <div className="h-12 w-72 bg-muted rounded animate-pulse" />
+        <div className="grid grid-cols-2 lg:grid-cols-7 gap-3">
+          {[1, 2, 3, 4, 5, 6, 7].map((i) => (
+            <div key={i} className="h-24 bg-surface border border-border rounded-xl animate-pulse" />
+          ))}
+        </div>
+        <div className="h-80 bg-surface border border-border rounded-xl animate-pulse" />
       </div>
     );
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-border">
-        <div>
-          <span className="text-xs font-mono text-accent uppercase font-bold tracking-wider">ADMIN PORTAL</span>
-          <h1 className="text-3xl font-bold font-display text-foreground mt-1">Platform Administration</h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            System overview, user management, task moderation, and platform health monitoring.
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-border">
+        <div className="space-y-1">
+          <h1 className="text-3xl sm:text-4xl font-bold font-display text-foreground">
+            Platform Administration
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            User governance, challenge moderation, submission oversight, and AI evaluation chain health.
           </p>
         </div>
-        <Button variant="outline" icon={<RotateCw className="w-3.5 h-3.5" />} onClick={fetchDashboardData}>
-          Refresh Data
+        <Button variant="outline" size="sm" icon={<RotateCw className="w-3.5 h-3.5" />} onClick={fetchDashboardData}>
+          Refresh data
         </Button>
       </div>
 
-      {/* Stats Grid */}
-      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4">
-        <Card className="p-5 flex items-center justify-between">
-          <div>
-            <p className="text-xs font-mono text-muted-foreground">TOTAL USERS</p>
-            <div className="flex items-baseline gap-1 mt-1">
-              <span className="text-3xl font-bold font-mono text-foreground">{stats.totalUsers}</span>
-            </div>
-          </div>
-          <Users className="w-8 h-8 text-accent opacity-50" />
-        </Card>
+      {/* KPI Strip */}
+      <dl className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+        {[
+          { label: 'Total users', value: stats.totalUsers },
+          { label: 'Students', value: stats.totalStudents },
+          { label: 'Evaluators', value: stats.totalEvaluators },
+          { label: 'Admins', value: stats.totalAdmins },
+          { label: 'Challenges', value: stats.totalTasks },
+          { label: 'Submissions', value: stats.totalSubmissions },
+          { label: 'In queue', value: stats.pendingEvaluations },
+        ].map((item) => (
+          <Card key={item.label} className="p-4 space-y-1">
+            <dt className="text-xs text-muted-foreground">{item.label}</dt>
+            <dd className="text-2xl font-bold font-mono tabular-nums text-foreground">
+              {item.value}
+            </dd>
+          </Card>
+        ))}
+      </dl>
 
-        <Card className="p-5 flex items-center justify-between">
-          <div>
-            <p className="text-xs font-mono text-muted-foreground">STUDENTS</p>
-            <div className="flex items-baseline gap-1 mt-1">
-              <span className="text-3xl font-bold font-mono text-foreground">{stats.totalStudents}</span>
-            </div>
-          </div>
-          <GraduationCap className="w-8 h-8 text-blue-400 opacity-50" />
-        </Card>
-
-        <Card className="p-5 flex items-center justify-between">
-          <div>
-            <p className="text-xs font-mono text-muted-foreground">EVALUATORS</p>
-            <div className="flex items-baseline gap-1 mt-1">
-              <span className="text-3xl font-bold font-mono text-foreground">{stats.totalEvaluators}</span>
-            </div>
-          </div>
-          <Briefcase className="w-8 h-8 text-green-400 opacity-50" />
-        </Card>
-
-        <Card className="p-5 flex items-center justify-between">
-          <div>
-            <p className="text-xs font-mono text-muted-foreground">ADMINS</p>
-            <div className="flex items-baseline gap-1 mt-1">
-              <span className="text-3xl font-bold font-mono text-foreground">{stats.totalAdmins}</span>
-            </div>
-          </div>
-          <Shield className="w-8 h-8 text-purple-400 opacity-50" />
-        </Card>
-
-        <Card className="p-5 flex items-center justify-between">
-          <div>
-            <p className="text-xs font-mono text-muted-foreground">TASKS</p>
-            <div className="flex items-baseline gap-1 mt-1">
-              <span className="text-3xl font-bold font-mono text-foreground">{stats.totalTasks}</span>
-            </div>
-          </div>
-          <FileCode className="w-8 h-8 text-amber-400 opacity-50" />
-        </Card>
-
-        <Card className="p-5 flex items-center justify-between">
-          <div>
-            <p className="text-xs font-mono text-muted-foreground">SUBMISSIONS</p>
-            <div className="flex items-baseline gap-1 mt-1">
-              <span className="text-3xl font-bold font-mono text-foreground">{stats.totalSubmissions}</span>
-            </div>
-          </div>
-          <Database className="w-8 h-8 text-cyan-400 opacity-50" />
-        </Card>
-
-        <Card className="p-5 flex items-center justify-between">
-          <div>
-            <p className="text-xs font-mono text-muted-foreground">PENDING EVAL</p>
-            <div className="flex items-baseline gap-1 mt-1">
-              <span className="text-3xl font-bold font-mono text-foreground">{stats.pendingEvaluations}</span>
-            </div>
-          </div>
-          <Activity className="w-8 h-8 text-orange-400 opacity-50" />
-        </Card>
-      </div>
-
-      {/* AI Provider Chain Status */}
+      {/* AI Evaluation Chain Status */}
       {aiStatus && (
         <Card className="p-5 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-border">
             <div>
-              <span className="text-xs font-mono text-accent uppercase font-bold tracking-wider">
-                AI EVALUATION CHAIN
-              </span>
               <h2 className="text-base font-bold font-display text-foreground">
-                Active Provider Order: {aiStatus.providerOrder?.join(' → ')}
+                AI Evaluation Provider Chain
               </h2>
+              <p className="text-xs font-mono text-muted-foreground">
+                Order: {aiStatus.providerOrder?.join(' → ')}
+              </p>
             </div>
             <span className="text-xs font-mono text-muted-foreground">
-              Cooldown window: {Math.round((aiStatus.cooldownMs || 300000) / 1000)}s
+              Circuit cooldown: {Math.round((aiStatus.cooldownMs || 300000) / 1000)}s
             </span>
           </div>
+
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             {(aiStatus.providers || []).map((p, idx) => (
               <div
                 key={p.name}
-                className="p-4 rounded-xl bg-surface-secondary border border-border space-y-2"
+                className="p-4 rounded-lg bg-surface-secondary border border-border space-y-2"
               >
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-mono font-bold text-foreground uppercase">
                     #{idx + 1} {p.name}
                   </span>
@@ -296,13 +255,13 @@ const AdminDashboard = () => {
                 <p className="text-xs font-mono text-muted-foreground truncate" title={p.model}>
                   Model: {p.model}
                 </p>
-                <div className="flex items-center justify-between text-[11px] font-mono text-muted-foreground pt-1 border-t border-border/60">
+                <div className="flex items-center justify-between text-[11px] font-mono text-muted-foreground pt-1 border-t border-border">
                   <span>Verifications: {p.totalVerifications || 0}</span>
                   <span>Failures: {p.failureCount || 0}</span>
                 </div>
                 {p.lastError && (
-                  <p className="text-[11px] font-mono text-destructive line-clamp-2" title={p.lastError}>
-                    Last error: {p.lastError}
+                  <p className="text-[11px] font-mono text-[#B42318] dark:text-[#F87171] line-clamp-2" title={p.lastError}>
+                    {p.lastError}
                   </p>
                 )}
               </div>
@@ -312,19 +271,21 @@ const AdminDashboard = () => {
       )}
 
       {/* Tabs */}
-      <div className="flex flex-wrap gap-1 p-1 rounded-xl bg-surface border border-border">
+      <div className="flex flex-wrap gap-1 p-1 rounded-xl bg-surface border border-border" role="tablist" aria-label="Admin sections">
         {['overview', 'users', 'tasks', 'submissions'].map((tab) => (
           <button
             key={tab}
             type="button"
+            role="tab"
+            aria-selected={activeTab === tab}
             onClick={() => setActiveTab(tab)}
-            className={`px-4 py-2 rounded-lg text-sm font-mono transition-all ${
+            className={`min-h-[44px] px-4 py-2 rounded-lg text-sm font-medium capitalize transition-colors duration-150 cursor-pointer ${
               activeTab === tab
-                ? 'bg-accent text-accent-foreground font-bold'
+                ? 'bg-accent text-accent-foreground font-semibold'
                 : 'text-muted-foreground hover:text-foreground'
             }`}
           >
-            {tab.charAt(0).toUpperCase() + tab.slice(1)}
+            {tab === 'tasks' ? 'Challenges' : tab}
           </button>
         ))}
       </div>
@@ -333,23 +294,19 @@ const AdminDashboard = () => {
       {activeTab === 'overview' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <Card className="p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="font-bold font-display text-lg text-foreground">Recent Users</h3>
-            </div>
+            <h2 className="font-bold font-display text-lg text-foreground">Recent users</h2>
             <div className="space-y-2">
               {users.length === 0 ? (
-                <p className="text-sm text-muted-foreground text-center py-4">No users found</p>
+                <p className="text-sm text-muted-foreground py-4 text-center">No users found.</p>
               ) : (
                 users.slice(0, 5).map((u) => (
-                  <div key={u._id} className="flex items-center justify-between p-3 rounded-xl bg-surface-secondary border border-border">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-8 h-8 rounded-xl bg-accent/15 flex items-center justify-center shrink-0">
-                        <Users className="w-4 h-4 text-accent" />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="font-medium text-foreground truncate">{u.name}</p>
-                        <p className="text-xs text-muted-foreground font-mono truncate">{u.email}</p>
-                      </div>
+                  <div
+                    key={u._id}
+                    className="flex items-center justify-between gap-3 p-3 rounded-lg bg-surface-secondary border border-border"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-medium text-sm text-foreground truncate">{u.name}</p>
+                      <p className="text-xs text-muted-foreground font-mono truncate">{u.email}</p>
                     </div>
                     <Badge variant={u.role === 'student' ? 'default' : u.role === 'evaluator' ? 'success' : 'danger'}>
                       {u.role}
@@ -361,29 +318,25 @@ const AdminDashboard = () => {
           </Card>
 
           <Card className="p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="font-bold font-display text-lg text-foreground">Recent Tasks</h3>
-            </div>
+            <h2 className="font-bold font-display text-lg text-foreground">Recent challenges</h2>
             <div className="space-y-2">
               {tasks.length === 0 ? (
-                <p className="text-sm text-muted-foreground text-center py-4">No tasks found</p>
+                <p className="text-sm text-muted-foreground py-4 text-center">No challenges found.</p>
               ) : (
                 tasks.slice(0, 5).map((task) => (
-                  <div key={task._id} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-surface-secondary border border-border">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-8 h-8 rounded-xl bg-blue-400/15 flex items-center justify-center shrink-0">
-                        <FileCode className="w-4 h-4 text-blue-400" />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="font-medium text-foreground line-clamp-1">{task.title}</p>
-                        <p className="text-xs text-muted-foreground font-mono truncate">
-                          {task.requiredSkills?.slice(0, 3).join(', ')}
-                        </p>
-                      </div>
+                  <div
+                    key={task._id}
+                    className="flex items-center justify-between gap-3 p-3 rounded-lg bg-surface-secondary border border-border"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-medium text-sm text-foreground line-clamp-1">{task.title}</p>
+                      <p className="text-xs text-muted-foreground font-mono truncate">
+                        {task.requiredSkills?.slice(0, 3).join(', ')}
+                      </p>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <Badge difficulty={task.difficulty}>{task.difficulty}</Badge>
-                      <span className="text-xs font-mono text-muted-foreground">
+                      <span className="text-xs font-mono tabular-nums text-muted-foreground">
                         {task.currentSubmissions || 0} subs
                       </span>
                     </div>
@@ -394,38 +347,39 @@ const AdminDashboard = () => {
           </Card>
 
           <Card className="lg:col-span-2 p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="font-bold font-display text-lg text-foreground">Recent Submissions</h3>
-            </div>
+            <h2 className="font-bold font-display text-lg text-foreground">Recent submissions</h2>
             <div className="space-y-2">
               {submissions.length === 0 ? (
-                <p className="text-sm text-muted-foreground text-center py-4">No submissions found</p>
+                <p className="text-sm text-muted-foreground py-4 text-center">No submissions found.</p>
               ) : (
-                submissions.slice(0, 5).map((sub) => (
-                  <div key={sub._id} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-surface-secondary border border-border">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-8 h-8 rounded-xl bg-emerald-400/15 flex items-center justify-center shrink-0">
-                        <FileCode className="w-4 h-4 text-emerald-400" />
-                      </div>
+                submissions.slice(0, 5).map((sub) => {
+                  const band = getScoreBand(sub.evaluationResult?.overallScore);
+                  return (
+                    <div
+                      key={sub._id}
+                      className="flex items-center justify-between gap-3 p-3 rounded-lg bg-surface-secondary border border-border"
+                    >
                       <div className="min-w-0">
-                        <p className="font-medium text-foreground truncate">{sub.taskId?.title || 'Unknown Task'}</p>
+                        <p className="font-medium text-sm text-foreground truncate">
+                          {sub.taskId?.title || 'Challenge'}
+                        </p>
                         <p className="text-xs text-muted-foreground font-mono truncate">
-                          {sub.studentId?.name || 'Unknown'} • {new Date(sub.submittedAt).toLocaleDateString()}
+                          {sub.studentId?.name || 'Candidate'} · {new Date(sub.submittedAt).toLocaleDateString()}
                         </p>
                       </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <Badge variant={sub.status === 'evaluated' ? 'success' : sub.status === 'failed' ? 'danger' : 'warning'}>
+                          {sub.status}
+                        </Badge>
+                        {sub.evaluationResult && (
+                          <span className={`text-xs font-mono tabular-nums font-bold ${band.textClass}`}>
+                            {sub.evaluationResult.overallScore}/100
+                          </span>
+                        )}
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <Badge variant={sub.status === 'evaluated' ? 'success' : sub.status === 'failed' ? 'danger' : 'default'}>
-                        {sub.status}
-                      </Badge>
-                      {sub.evaluationResult && (
-                        <span className="text-xs font-mono text-accent font-bold">
-                          {sub.evaluationResult.overallScore}/100
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
           </Card>
@@ -436,35 +390,36 @@ const AdminDashboard = () => {
       {activeTab === 'users' && (
         <Card className="p-6 space-y-4">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <h3 className="font-bold font-display text-lg text-foreground">
-              User Management ({userPagination.total})
-            </h3>
+            <h2 className="font-bold font-display text-lg text-foreground">
+              User management ({userPagination.total})
+            </h2>
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative">
-                <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
                 <input
-                  type="text"
+                  type="search"
                   value={userSearch}
                   onChange={(e) => {
                     setUserPage(1);
                     setUserSearch(e.target.value);
                   }}
-                  placeholder="Search name, email..."
+                  placeholder="Search name or email…"
                   aria-label="Search users"
-                  className="pl-8 pr-3 py-1.5 rounded-lg bg-surface-secondary border border-border text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-accent"
+                  className="min-h-[44px] pl-8 pr-3 rounded-lg bg-surface-secondary border border-border text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-text"
                 />
               </div>
               {['all', 'student', 'evaluator', 'admin'].map((roleOpt) => (
                 <button
                   key={roleOpt}
                   type="button"
+                  aria-pressed={userRoleFilter === roleOpt}
                   onClick={() => {
                     setUserPage(1);
                     setUserRoleFilter(roleOpt);
                   }}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-mono capitalize border transition-all ${
+                  className={`min-h-[44px] px-3 rounded-lg text-xs font-mono capitalize border transition-colors duration-150 cursor-pointer ${
                     userRoleFilter === roleOpt
-                      ? 'bg-accent/15 border-accent text-accent font-bold'
+                      ? 'bg-accent-muted border-accent text-accent-text font-semibold'
                       : 'bg-surface-secondary border-border text-muted-foreground hover:text-foreground'
                   }`}
                 >
@@ -475,15 +430,15 @@ const AdminDashboard = () => {
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-sm text-left">
               <thead>
-                <tr className="text-left text-xs font-mono text-muted-foreground border-b border-border">
-                  <th className="pb-2">Name</th>
-                  <th className="pb-2">Email</th>
-                  <th className="pb-2">Role</th>
-                  <th className="pb-2">Verified Skills</th>
-                  <th className="pb-2">Joined</th>
-                  <th className="pb-2 text-right">Actions</th>
+                <tr className="text-xs font-mono text-muted-foreground border-b border-border">
+                  <th className="pb-2.5 font-medium">Name</th>
+                  <th className="pb-2.5 font-medium">Email</th>
+                  <th className="pb-2.5 font-medium">Role</th>
+                  <th className="pb-2.5 font-medium">Skills</th>
+                  <th className="pb-2.5 font-medium">Joined</th>
+                  <th className="pb-2.5 font-medium text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -503,14 +458,14 @@ const AdminDashboard = () => {
                           {u.role}
                         </Badge>
                       </td>
-                      <td className="py-3">{u.verifiedSkills?.length || 0}</td>
+                      <td className="py-3 font-mono tabular-nums text-xs">{u.verifiedSkills?.length || 0}</td>
                       <td className="py-3 text-muted-foreground font-mono text-xs">
                         {new Date(u.createdAt).toLocaleDateString()}
                       </td>
                       <td className="py-3">
                         <div className="flex items-center justify-end gap-2">
                           <Button
-                            variant="ghost"
+                            variant="outline"
                             size="sm"
                             icon={<Eye className="w-3.5 h-3.5" />}
                             onClick={() => setSelectedUser(u)}
@@ -542,20 +497,10 @@ const AdminDashboard = () => {
                 Page {userPagination.page} of {userPagination.totalPages}
               </span>
               <div className="flex gap-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={userPage <= 1}
-                  onClick={() => setUserPage((p) => Math.max(1, p - 1))}
-                >
+                <Button size="sm" variant="outline" disabled={userPage <= 1} onClick={() => setUserPage((p) => Math.max(1, p - 1))}>
                   Previous
                 </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={userPage >= userPagination.totalPages}
-                  onClick={() => setUserPage((p) => p + 1)}
-                >
+                <Button size="sm" variant="outline" disabled={userPage >= userPagination.totalPages} onClick={() => setUserPage((p) => p + 1)}>
                   Next
                 </Button>
               </div>
@@ -564,28 +509,33 @@ const AdminDashboard = () => {
         </Card>
       )}
 
-      {/* Tasks Tab */}
+      {/* Challenges Tab */}
       {activeTab === 'tasks' && (
         <Card className="p-6 space-y-4">
-          <h3 className="font-bold font-display text-lg text-foreground">Task Moderation ({tasks.length})</h3>
+          <h2 className="font-bold font-display text-lg text-foreground">
+            Challenge moderation ({tasks.length})
+          </h2>
           <div className="space-y-2">
             {tasks.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-6">No tasks found.</p>
+              <p className="text-sm text-muted-foreground text-center py-6">No challenges found.</p>
             ) : (
               tasks.map((task) => (
-                <div key={task._id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl bg-surface-secondary border border-border">
-                  <div className="space-y-2">
-                    <div className="flex flex-wrap items-center gap-3">
-                      <h4 className="font-bold font-display text-foreground">{task.title}</h4>
+                <div
+                  key={task._id}
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-lg bg-surface-secondary border border-border"
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <h3 className="font-bold font-display text-foreground">{task.title}</h3>
                       <Badge difficulty={task.difficulty}>{task.difficulty}</Badge>
                       <Badge variant="default">{task.status}</Badge>
                     </div>
                     <p className="text-xs text-muted-foreground font-mono">
-                      By: {task.providerId?.name || 'Unknown'} • {task.requiredSkills?.join(', ')}
+                      Author: {task.providerId?.name || 'Unknown'} · {task.requiredSkills?.join(', ')}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-mono text-muted-foreground">
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <span className="text-xs font-mono tabular-nums text-muted-foreground">
                       {task.currentSubmissions || 0} submissions
                     </span>
                     <Link to={`/evaluator/tasks/${task._id}/submissions`}>
@@ -593,7 +543,12 @@ const AdminDashboard = () => {
                         Submissions
                       </Button>
                     </Link>
-                    <Button variant="danger" size="sm" onClick={() => handleDeleteTask(task._id)} icon={<Trash2 className="w-3.5 h-3.5" />}>
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      onClick={() => handleDeleteTask(task._id)}
+                      icon={<Trash2 className="w-3.5 h-3.5" />}
+                    >
                       Delete
                     </Button>
                   </div>
@@ -608,21 +563,22 @@ const AdminDashboard = () => {
       {activeTab === 'submissions' && (
         <Card className="p-6 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <h3 className="font-bold font-display text-lg text-foreground">
-              Submission Oversight ({subPagination.total})
-            </h3>
+            <h2 className="font-bold font-display text-lg text-foreground">
+              Submission oversight ({subPagination.total})
+            </h2>
             <div className="flex flex-wrap gap-2">
               {['all', 'pending', 'evaluating', 'evaluated', 'failed'].map((statusOpt) => (
                 <button
                   key={statusOpt}
                   type="button"
+                  aria-pressed={subStatusFilter === statusOpt}
                   onClick={() => {
                     setSubPage(1);
                     setSubStatusFilter(statusOpt);
                   }}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-mono capitalize border transition-all ${
+                  className={`min-h-[44px] px-3 rounded-lg text-xs font-mono capitalize border transition-colors duration-150 cursor-pointer ${
                     subStatusFilter === statusOpt
-                      ? 'bg-accent/15 border-accent text-accent font-bold'
+                      ? 'bg-accent-muted border-accent text-accent-text font-semibold'
                       : 'bg-surface-secondary border-border text-muted-foreground hover:text-foreground'
                   }`}
                 >
@@ -636,36 +592,39 @@ const AdminDashboard = () => {
             {submissions.length === 0 ? (
               <p className="text-sm text-muted-foreground text-center py-6">No matching submissions found.</p>
             ) : (
-              submissions.map((sub) => (
-                <div key={sub._id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl bg-surface-secondary border border-border">
-                  <div className="space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-3">
-                      <h4 className="font-bold font-display text-foreground">{sub.taskId?.title || 'Unknown Task'}</h4>
-                      <Badge variant={sub.status === 'evaluated' ? 'success' : sub.status === 'failed' ? 'danger' : 'default'}>
-                        {sub.status}
-                      </Badge>
+              submissions.map((sub) => {
+                const band = getScoreBand(sub.evaluationResult?.overallScore);
+                return (
+                  <div
+                    key={sub._id}
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-lg bg-surface-secondary border border-border"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <h3 className="font-bold font-display text-foreground">
+                          {sub.taskId?.title || 'Unknown Challenge'}
+                        </h3>
+                        <Badge variant={sub.status === 'evaluated' ? 'success' : sub.status === 'failed' ? 'danger' : 'warning'}>
+                          {sub.status}
+                        </Badge>
+                      </div>
+                      <p className="text-xs text-muted-foreground font-mono">
+                        Candidate: {sub.studentId?.name || 'Unknown'} ({sub.studentId?.email || 'N/A'}) · {new Date(sub.submittedAt).toLocaleDateString()}
+                      </p>
                     </div>
-                    <p className="text-xs text-muted-foreground font-mono">
-                      Student: {sub.studentId?.name || 'Unknown'} ({sub.studentId?.email || 'N/A'}) • {new Date(sub.submittedAt).toLocaleDateString()}
-                    </p>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {sub.evaluationResult && (
+                        <span className={`text-xs font-mono tabular-nums font-bold px-2.5 py-1 rounded bg-surface border border-border ${band.textClass}`}>
+                          {sub.evaluationResult.overallScore}/100 ({band.code})
+                        </span>
+                      )}
+                      <Button variant="outline" size="sm" icon={<Eye className="w-3.5 h-3.5" />} onClick={() => setSelectedSubmission(sub)}>
+                        View
+                      </Button>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    {sub.evaluationResult && (
-                      <span className="text-xs font-mono text-accent font-bold px-2 py-1 rounded bg-accent/10">
-                        Score: {sub.evaluationResult.overallScore}/100
-                      </span>
-                    )}
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      icon={<Eye className="w-3.5 h-3.5" />}
-                      onClick={() => setSelectedSubmission(sub)}
-                    >
-                      View
-                    </Button>
-                  </div>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
 
@@ -675,20 +634,10 @@ const AdminDashboard = () => {
                 Page {subPagination.page} of {subPagination.totalPages}
               </span>
               <div className="flex gap-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={subPage <= 1}
-                  onClick={() => setSubPage((p) => Math.max(1, p - 1))}
-                >
+                <Button size="sm" variant="outline" disabled={subPage <= 1} onClick={() => setSubPage((p) => Math.max(1, p - 1))}>
                   Previous
                 </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={subPage >= subPagination.totalPages}
-                  onClick={() => setSubPage((p) => p + 1)}
-                >
+                <Button size="sm" variant="outline" disabled={subPage >= subPagination.totalPages} onClick={() => setSubPage((p) => p + 1)}>
                   Next
                 </Button>
               </div>
@@ -700,11 +649,14 @@ const AdminDashboard = () => {
       {/* User Detail Modal */}
       {selectedUser && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label="User details"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
           onClick={() => setSelectedUser(null)}
         >
           <Card
-            className="w-full max-w-lg p-6 space-y-5 bg-surface border border-border shadow-2xl max-h-[85vh] overflow-y-auto"
+            className="w-full max-w-lg p-6 space-y-5 bg-surface border border-border shadow-elevated max-h-[85vh] overflow-y-auto overscroll-contain"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-4 pb-4 border-b border-border">
@@ -721,44 +673,44 @@ const AdminDashboard = () => {
                 type="button"
                 aria-label="Close user details"
                 onClick={() => setSelectedUser(null)}
-                className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-surface-secondary"
+                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-surface-secondary cursor-pointer"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
 
             <div className="space-y-3 text-sm">
               {selectedUser.profile?.bio && (
                 <div>
-                  <span className="text-xs font-mono text-muted-foreground uppercase block">Bio</span>
+                  <span className="text-xs font-mono text-muted-foreground block">Bio</span>
                   <p className="text-foreground mt-0.5">{selectedUser.profile.bio}</p>
                 </div>
               )}
-              <div className="grid grid-cols-2 gap-3 text-xs font-mono">
-                <div className="p-3 rounded-xl bg-surface-secondary border border-border">
-                  <span className="text-muted-foreground block">AFFILIATION</span>
-                  <span className="text-foreground font-semibold">
+              <dl className="grid grid-cols-2 gap-3 text-xs font-mono">
+                <div className="p-3 rounded-lg bg-surface-secondary border border-border">
+                  <dt className="text-muted-foreground">Affiliation</dt>
+                  <dd className="text-foreground font-semibold mt-0.5">
                     {selectedUser.profile?.institution || selectedUser.profile?.company || 'Not specified'}
-                  </span>
+                  </dd>
                 </div>
-                <div className="p-3 rounded-xl bg-surface-secondary border border-border">
-                  <span className="text-muted-foreground block">JOINED</span>
-                  <span className="text-foreground font-semibold">
+                <div className="p-3 rounded-lg bg-surface-secondary border border-border">
+                  <dt className="text-muted-foreground">Joined</dt>
+                  <dd className="text-foreground font-semibold mt-0.5">
                     {new Date(selectedUser.createdAt).toLocaleDateString()}
-                  </span>
+                  </dd>
                 </div>
-              </div>
+              </dl>
 
               {selectedUser.verifiedSkills?.length > 0 && (
                 <div>
-                  <span className="text-xs font-mono text-muted-foreground uppercase block mb-2">
-                    Verified Skills ({selectedUser.verifiedSkills.length})
+                  <span className="text-xs font-mono text-muted-foreground block mb-2">
+                    Verified skills ({selectedUser.verifiedSkills.length})
                   </span>
                   <div className="flex flex-wrap gap-2">
                     {selectedUser.verifiedSkills.map((vs, idx) => (
-                      <span key={idx} className="px-2.5 py-1 rounded-lg bg-accent/10 border border-accent/30 text-xs font-mono text-accent">
+                      <Badge key={idx} variant={getScoreBand(vs.score).badgeVariant}>
                         {vs.skill}: {vs.score}/100
-                      </span>
+                      </Badge>
                     ))}
                   </div>
                 </div>
@@ -769,7 +721,7 @@ const AdminDashboard = () => {
               {selectedUser.role === 'student' ? (
                 <Link to={`/recruiter/student/${selectedUser._id}`}>
                   <Button variant="outline" size="sm" icon={<ExternalLink className="w-3.5 h-3.5" />}>
-                    Full Talent Profile
+                    Full talent dossier
                   </Button>
                 </Link>
               ) : (
@@ -782,7 +734,7 @@ const AdminDashboard = () => {
                 onClick={() => handleDeleteUser(selectedUser)}
                 icon={<Trash2 className="w-3.5 h-3.5" />}
               >
-                Delete User
+                Delete user
               </Button>
             </div>
           </Card>
@@ -792,59 +744,62 @@ const AdminDashboard = () => {
       {/* Submission Detail Modal */}
       {selectedSubmission && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Submission details"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
           onClick={() => setSelectedSubmission(null)}
         >
           <Card
-            className="w-full max-w-xl p-6 space-y-5 bg-surface border border-border shadow-2xl max-h-[85vh] overflow-y-auto"
+            className="w-full max-w-xl p-6 space-y-5 bg-surface border border-border shadow-elevated max-h-[85vh] overflow-y-auto overscroll-contain"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-4 pb-4 border-b border-border">
               <div>
                 <div className="flex items-center gap-2">
-                  <Badge variant={selectedSubmission.status === 'evaluated' ? 'success' : selectedSubmission.status === 'failed' ? 'danger' : 'default'}>
+                  <Badge variant={selectedSubmission.status === 'evaluated' ? 'success' : selectedSubmission.status === 'failed' ? 'danger' : 'warning'}>
                     {selectedSubmission.status}
                   </Badge>
-                  <span className="text-xs font-mono text-muted-foreground">
-                    {selectedSubmission.submissionType?.toUpperCase()}
+                  <span className="text-xs font-mono text-muted-foreground uppercase">
+                    {selectedSubmission.submissionType}
                   </span>
                 </div>
                 <h3 className="text-xl font-bold font-display text-foreground mt-1">
-                  {selectedSubmission.taskId?.title || 'Unknown Task'}
+                  {selectedSubmission.taskId?.title || 'Unknown Challenge'}
                 </h3>
                 <p className="text-xs font-mono text-muted-foreground mt-1">
-                  Student: {selectedSubmission.studentId?.name || 'Unknown'} ({selectedSubmission.studentId?.email || 'N/A'})
+                  Candidate: {selectedSubmission.studentId?.name || 'Unknown'} ({selectedSubmission.studentId?.email || 'N/A'})
                 </p>
               </div>
               <button
                 type="button"
                 aria-label="Close submission details"
                 onClick={() => setSelectedSubmission(null)}
-                className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-surface-secondary"
+                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground hover:bg-surface-secondary cursor-pointer"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
 
             <div className="space-y-3 text-sm">
-              <div className="p-3 rounded-xl bg-surface-secondary border border-border text-xs font-mono break-all">
-                <span className="text-muted-foreground block mb-1">SOURCE</span>
+              <div className="p-3 rounded-lg bg-surface-secondary border border-border text-xs font-mono break-all">
+                <span className="text-muted-foreground block mb-1">Source</span>
                 {selectedSubmission.submissionType === 'github'
                   ? selectedSubmission.githubRepo?.url || 'N/A'
                   : selectedSubmission.fileUpload?.originalName || 'Uploaded file'}
               </div>
 
               {selectedSubmission.lastError && (
-                <div className="p-3 rounded-xl bg-destructive/10 border border-destructive/30 text-xs font-mono text-destructive">
-                  Error: {selectedSubmission.lastError}
+                <div className="p-3 rounded-lg bg-[#B42318]/10 border border-[#B42318]/30 text-xs font-mono text-[#B42318] dark:text-[#F87171]">
+                  {selectedSubmission.lastError}
                 </div>
               )}
 
               {selectedSubmission.evaluationResult && (
-                <div className="space-y-3 p-4 rounded-xl bg-surface-secondary border border-border">
+                <div className="space-y-3 p-4 rounded-lg bg-surface-secondary border border-border">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-mono text-muted-foreground">OVERALL SCORE</span>
-                    <span className="text-2xl font-bold font-mono text-accent">
+                    <span className="text-xs font-mono text-muted-foreground">Composite score</span>
+                    <span className="text-2xl font-bold font-mono tabular-nums text-foreground">
                       {selectedSubmission.evaluationResult.overallScore}/100
                     </span>
                   </div>
@@ -855,7 +810,7 @@ const AdminDashboard = () => {
                   )}
                   {selectedSubmission.evaluationResult.resumeBullet && (
                     <p className="text-xs italic text-foreground border-l-2 border-accent pl-3">
-                      "{selectedSubmission.evaluationResult.resumeBullet}"
+                      “{selectedSubmission.evaluationResult.resumeBullet}”
                     </p>
                   )}
                 </div>
@@ -870,14 +825,14 @@ const AdminDashboard = () => {
                   icon={<RefreshCw className="w-3.5 h-3.5" />}
                   onClick={() => handleRetryEvaluation(selectedSubmission._id)}
                 >
-                  Retry Evaluation
+                  Retry evaluation
                 </Button>
               ) : (
                 <span />
               )}
               <Link to={`/evaluation/${selectedSubmission._id}`}>
                 <Button variant="primary" size="sm" icon={<ExternalLink className="w-3.5 h-3.5" />}>
-                  Open Evaluation Page
+                  Open full scorecard
                 </Button>
               </Link>
             </div>

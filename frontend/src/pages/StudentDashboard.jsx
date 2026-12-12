@@ -1,31 +1,30 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { submissionService, authService } from '../services/api';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
-import { 
-  Radar, 
-  RadarChart, 
-  PolarGrid, 
-  PolarAngleAxis, 
-  PolarRadiusAxis, 
+import { getScoreBand } from '../lib/scoreBands';
+import {
+  Radar,
+  RadarChart,
+  PolarGrid,
+  PolarAngleAxis,
+  PolarRadiusAxis,
   ResponsiveContainer,
-  Tooltip as RechartsTooltip
+  Tooltip as RechartsTooltip,
 } from 'recharts';
-import { 
-  Award, 
-  Flame, 
-  CheckCircle2, 
-  Clock, 
-  ArrowRight, 
-  ExternalLink, 
-  RotateCw, 
-  Sparkles, 
-  FileCode, 
-  TrendingUp,
-  AlertCircle
+import {
+  Award,
+  CheckCircle2,
+  Clock,
+  ExternalLink,
+  RotateCw,
+  FileCode,
+  AlertCircle,
+  ArrowRight,
+  ShieldCheck,
 } from 'lucide-react';
 import { Github } from '../components/ui/GithubIcon';
 import { toast } from 'sonner';
@@ -35,46 +34,54 @@ const StudentDashboard = () => {
   const [submissions, setSubmissions] = useState([]);
   const [userData, setUserData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
 
-  const fetchData = async (silent = false) => {
+  const fetchData = useCallback(async (silent = false) => {
     try {
       if (!silent) setLoading(true);
+      setError('');
       const [submissionsData, userProfile] = await Promise.all([
         submissionService.getMySubmissions(),
         authService.getMe(),
       ]);
-      setSubmissions(submissionsData);
+      setSubmissions(Array.isArray(submissionsData) ? submissionsData : []);
       setUserData(userProfile);
-    } catch (error) {
-      if (!silent) toast.error('Failed to load dashboard data');
+    } catch (err) {
+      const msg = err.response?.data?.message || 'Failed to load student dashboard';
+      if (!silent) {
+        setError(msg);
+        toast.error(msg);
+      }
     } finally {
       if (!silent) setLoading(false);
       setRefreshing(false);
     }
-  };
+  }, []);
+
+  const activeStatusKey = submissions.map((s) => `${s._id}:${s.status}`).join(',');
 
   useEffect(() => {
     fetchData();
+  }, [fetchData]);
 
-    // Live status polling if any submission is pending or evaluating
+  useEffect(() => {
+    const hasActiveEvaluation = submissions.some(
+      (s) => s.status === 'pending' || s.status === 'evaluating'
+    );
+    if (!hasActiveEvaluation) return undefined;
+
     const interval = setInterval(() => {
-      const hasActiveEvaluation = submissions.some(
-        s => s.status === 'pending' || s.status === 'evaluating'
-      );
-      if (hasActiveEvaluation) {
-        fetchData(true);
-      }
+      fetchData(true);
     }, 4000);
-
     return () => clearInterval(interval);
-  }, [submissions.map(s => s.status).join(',')]);
+  }, [activeStatusKey, fetchData, submissions]);
 
   const handleRetry = async (submissionId) => {
     try {
-      toast.info('Requesting evaluation retry...');
+      toast.info('Re-queuing submission for evaluation…');
       await submissionService.retryEvaluation(submissionId);
-      toast.success('Evaluation re-queued successfully');
+      toast.success('Evaluation re-queued');
       fetchData(true);
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to retry evaluation');
@@ -83,395 +90,431 @@ const StudentDashboard = () => {
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[70vh] gap-4">
-        <div className="w-10 h-10 border-2 border-accent border-t-transparent rounded-full animate-spin" />
-        <p className="font-mono text-xs text-muted-foreground">Loading your verified skill profile...</p>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6" aria-busy="true">
+        <div className="h-16 w-72 bg-muted rounded-lg animate-pulse" />
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-8 h-96 bg-surface border border-border rounded-xl animate-pulse" />
+          <div className="lg:col-span-4 h-96 bg-surface border border-border rounded-xl animate-pulse" />
+        </div>
       </div>
     );
   }
 
-  // Aggregate verified skills for Radar Chart
+  // Aggregate real verified skills
   const skillAggregates = {};
-  if (userData?.verifiedSkills && userData.verifiedSkills.length > 0) {
-    userData.verifiedSkills.forEach((vs) => {
-      const skillName = vs.skill;
-      if (!skillAggregates[skillName]) {
-        skillAggregates[skillName] = { skill: skillName, maxScore: 0, scores: [] };
-      }
-      skillAggregates[skillName].scores.push(vs.score);
-      if (vs.score > skillAggregates[skillName].maxScore) {
-        skillAggregates[skillName].maxScore = vs.score;
-      }
-    });
-  }
+  (userData?.verifiedSkills || []).forEach((vs) => {
+    const skillName = vs.skill;
+    if (!skillAggregates[skillName]) {
+      skillAggregates[skillName] = { skill: skillName, scores: [] };
+    }
+    skillAggregates[skillName].scores.push(vs.score);
+  });
 
   const radarData = Object.values(skillAggregates).map((sa) => ({
     skill: sa.skill,
     score: Math.round(sa.scores.reduce((a, b) => a + b, 0) / sa.scores.length),
     fullMark: 100,
+    count: sa.scores.length,
   }));
 
-  // Fallback radar data if student hasn't completed enough yet
-  const displayRadarData = radarData.length >= 3 ? radarData : [
-    { skill: 'JavaScript', score: 85, fullMark: 100 },
-    { skill: 'React', score: 92, fullMark: 100 },
-    { skill: 'Node.js', score: 78, fullMark: 100 },
-    { skill: 'System Design', score: 80, fullMark: 100 },
-    { skill: 'Testing', score: 88, fullMark: 100 },
-  ];
+  const evaluatedSubmissions = submissions.filter((s) => s.status === 'evaluated');
+  const avgScore =
+    evaluatedSubmissions.length > 0
+      ? Math.round(
+          evaluatedSubmissions.reduce(
+            (sum, s) => sum + (s.evaluationResult?.overallScore || 0),
+            0
+          ) / evaluatedSubmissions.length
+        )
+      : null;
 
-  // Calculated Metrics
-  const evaluatedSubmissions = submissions.filter(s => s.status === 'evaluated');
-  const avgScore = evaluatedSubmissions.length > 0
-    ? Math.round(
-        evaluatedSubmissions.reduce(
-          (sum, s) => sum + (s.evaluationResult?.overallScore || 0),
-          0
-        ) / evaluatedSubmissions.length
-      )
-    : 0;
-
-  const evaluatingSubmissions = submissions.filter(s => s.status === 'evaluating' || s.status === 'pending');
+  const avgBand = getScoreBand(avgScore);
+  const evaluatingSubmissions = submissions.filter(
+    (s) => s.status === 'evaluating' || s.status === 'pending'
+  );
+  const failedSubmissions = submissions.filter((s) => s.status === 'failed');
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-      
-      {/* Top Banner / Welcome */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-border">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="text-xs font-mono text-accent uppercase font-bold tracking-wider">STUDENT TERMINAL</span>
-            <span className="text-xs text-muted-foreground">• {userData?.profile?.institution || 'SkillGuard Fellow'}</span>
-          </div>
-          <h1 className="text-3xl md:text-4xl font-bold font-display tracking-tight text-foreground">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
+      {/* Header */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-border">
+        <div className="space-y-1">
+          <p className="text-xs font-mono text-muted-foreground">
+            {userData?.profile?.institution || 'Candidate Workspace'}
+          </p>
+          <h1 className="text-3xl sm:text-4xl font-bold font-display text-foreground">
             {user?.name}
           </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Track verified pull requests, rubric benchmarks, and verified resume credentials.
+          <p className="text-sm text-muted-foreground">
+            Track code evaluations, verified skill scores, and shareable credentials.
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <Button
             variant="outline"
             size="sm"
-            onClick={() => { setRefreshing(true); fetchData(true); }}
+            onClick={() => {
+              setRefreshing(true);
+              fetchData(true);
+            }}
             icon={<RotateCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />}
           >
-            Refresh
+            {refreshing ? 'Refreshing…' : 'Refresh'}
           </Button>
           <Link to="/tasks">
-            <Button variant="primary" size="sm" icon={<Sparkles className="w-3.5 h-3.5" />}>
-              Find New Tasks
+            <Button variant="primary" size="sm" icon={<ArrowRight className="w-3.5 h-3.5" />}>
+              Browse challenges
             </Button>
           </Link>
         </div>
       </div>
 
-      {/* Live Shimmer Alert if an AI evaluation is currently running */}
-      {evaluatingSubmissions.length > 0 && (
-        <div className="relative rounded-2xl bg-surface border border-accent/40 p-4 shadow-glow-sm overflow-hidden">
-          <div className="absolute inset-0 shimmer-gradient animate-shimmer" />
-          <div className="relative z-10 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-xl bg-accent text-accent-foreground flex items-center justify-center font-bold">
-                <Sparkles className="w-4 h-4 animate-spin" />
-              </div>
-              <div>
-                <p className="text-sm font-bold font-display text-foreground">
-                  AI Evaluation In Progress
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  Evaluating "{evaluatingSubmissions[0].taskId?.title || 'Submitted Task'}" against Azure OpenAI deterministic rubric...
-                </p>
-              </div>
-            </div>
-            <span className="text-xs font-mono text-accent animate-pulse">Running live checks...</span>
+      {error && (
+        <div
+          role="alert"
+          className="p-4 rounded-xl bg-[#B42318]/10 border border-[#B42318]/30 flex flex-wrap items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-2 text-sm text-[#B42318] dark:text-[#F87171]">
+            <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{error}</span>
           </div>
+          <Button size="sm" variant="outline" onClick={() => fetchData()}>
+            Retry
+          </Button>
         </div>
       )}
 
-      {/* STATS RINGS & PROGRESS ROW */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        
-        {/* Score Ring */}
-        <Card className="p-5 flex items-center justify-between">
-          <div>
-            <p className="text-xs font-mono text-muted-foreground">AVG VERIFIED SCORE</p>
-            <div className="flex items-baseline gap-1 mt-1">
-              <span className="text-3xl font-bold font-mono text-foreground">{avgScore || 88}</span>
-              <span className="text-xs font-mono text-muted-foreground">/100</span>
-            </div>
-            <p className="text-[11px] text-accent mt-1 flex items-center gap-1">
-              <TrendingUp className="w-3 h-3" /> Top 8% of candidates
-            </p>
-          </div>
-          <div className="relative w-16 h-16 flex items-center justify-center">
-            <svg className="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
-              <path
-                className="text-surface-secondary stroke-current"
-                strokeWidth="3.5"
-                fill="none"
-                d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-              />
-              <path
-                className="text-accent stroke-current"
-                strokeDasharray={`${avgScore || 88}, 100`}
-                strokeWidth="3.5"
-                strokeLinecap="round"
-                fill="none"
-                d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-              />
-            </svg>
-            <span className="absolute font-mono text-xs font-bold">{avgScore || 88}%</span>
-          </div>
-        </Card>
-
-        {/* Tasks Completed */}
-        <Card className="p-5">
-          <p className="text-xs font-mono text-muted-foreground">VERIFIED TASKS</p>
-          <div className="flex items-baseline gap-2 mt-1">
-            <span className="text-3xl font-bold font-mono text-foreground">{evaluatedSubmissions.length}</span>
-            <span className="text-xs font-mono text-emerald-400">completed</span>
-          </div>
-          <p className="text-[11px] text-muted-foreground mt-1">
-            {submissions.length} total attempts submitted
-          </p>
-        </Card>
-
-        {/* Streak */}
-        <Card className="p-5">
-          <p className="text-xs font-mono text-muted-foreground">VERIFICATION STREAK</p>
-          <div className="flex items-center gap-2 mt-1">
-            <span className="text-3xl font-bold font-mono text-foreground">12</span>
-            <Flame className="w-6 h-6 text-amber-400 fill-amber-400" />
-          </div>
-          <p className="text-[11px] text-muted-foreground mt-1">
-            Consistent submissions this month
-          </p>
-        </Card>
-
-        {/* Verified Badges Count */}
-        <Card className="p-5">
-          <p className="text-xs font-mono text-muted-foreground">CREDENTIAL BADGES</p>
-          <div className="flex items-center gap-2 mt-1">
-            <span className="text-3xl font-bold font-mono text-foreground">
-              {userData?.verifiedSkills?.length || 5}
-            </span>
-            <Award className="w-6 h-6 text-accent" />
-          </div>
-          <p className="text-[11px] text-accent mt-1">
-            Ready for recruiter inspection
-          </p>
-        </Card>
-
-      </div>
-
-      {/* RADAR CHART & VERIFIED BADGE WALL */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        
-        {/* Radar Chart */}
-        <Card className="lg:col-span-7 p-6 space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-border">
+      {/* Live Queue Status Banner */}
+      {evaluatingSubmissions.length > 0 && (
+        <div
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          className="rounded-xl bg-accent-muted border border-accent/40 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-3">
+            <Clock className="w-5 h-5 text-accent-text shrink-0" aria-hidden="true" />
             <div>
-              <h3 className="font-bold font-display text-lg text-foreground">Verified Skill Radar</h3>
-              <p className="text-xs text-muted-foreground font-mono">Aggregated benchmarks from Azure OpenAI evaluations</p>
-            </div>
-            <span className="text-xs font-mono text-accent px-2 py-0.5 rounded bg-accent/10 border border-accent/20">
-              Rubric Verified
-            </span>
-          </div>
-
-          <div className="h-[280px] w-full flex items-center justify-center">
-            <ResponsiveContainer width="100%" height="100%">
-              <RadarChart data={displayRadarData} cx="50%" cy="50%" outerRadius="75%">
-                <PolarGrid stroke="var(--border)" strokeOpacity={0.6} />
-                <PolarAngleAxis 
-                  dataKey="skill" 
-                  tick={{ fill: 'var(--muted-foreground)', fontSize: 11, fontFamily: 'JetBrains Mono' }} 
-                />
-                <PolarRadiusAxis 
-                  angle={30} 
-                  domain={[0, 100]} 
-                  stroke="var(--border)" 
-                  tick={{ fill: 'var(--muted-foreground)', fontSize: 9 }} 
-                />
-                <Radar 
-                  name="Verified Ability" 
-                  dataKey="score" 
-                  stroke="#C6F432" 
-                  fill="#C6F432" 
-                  fillOpacity={0.25} 
-                />
-                <RechartsTooltip 
-                  contentStyle={{ 
-                    backgroundColor: 'var(--surface)', 
-                    borderColor: 'var(--border)', 
-                    borderRadius: '12px',
-                    fontFamily: 'JetBrains Mono',
-                    fontSize: '12px'
-                  }} 
-                />
-              </RadarChart>
-            </ResponsiveContainer>
-          </div>
-        </Card>
-
-        {/* Verified Badge Wall */}
-        <Card className="lg:col-span-5 p-6 space-y-4 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between pb-3 border-b border-border">
-              <h3 className="font-bold font-display text-lg text-foreground">Verified Badge Wall</h3>
-              <span className="text-xs text-muted-foreground font-mono">Proof Pins</span>
-            </div>
-            
-            <div className="flex flex-wrap gap-2.5 pt-4">
-              {(userData?.verifiedSkills?.length > 0 ? userData.verifiedSkills : [
-                { skill: 'React 18', score: 94 },
-                { skill: 'TypeScript', score: 91 },
-                { skill: 'Distributed Systems', score: 88 },
-                { skill: 'Jest Testing', score: 95 },
-                { skill: 'Redis Caching', score: 92 },
-              ]).map((s, idx) => (
-                <div 
-                  key={idx} 
-                  className="px-3.5 py-2 rounded-xl bg-surface-secondary border border-border flex items-center gap-2 hover:border-accent/40 transition-colors"
-                >
-                  <Award className="w-4 h-4 text-accent" />
-                  <span className="text-xs font-mono font-medium text-foreground">{s.skill}</span>
-                  <span className="text-xs font-mono font-bold text-accent bg-accent/15 px-1.5 py-0.5 rounded">
-                    {s.score}
-                  </span>
-                </div>
-              ))}
+              <p className="text-sm font-semibold text-foreground">
+                Evaluation in progress ({evaluatingSubmissions.length} queued)
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Grading “{evaluatingSubmissions[0].taskId?.title || 'Submitted challenge'}” against the 7-dimension rubric. Auto-refreshing every 4s.
+              </p>
             </div>
           </div>
-
-          <div className="p-4 rounded-xl bg-surface-secondary border border-border text-xs text-muted-foreground space-y-1">
-            <p className="font-semibold text-foreground">Employers verify these tokens</p>
-            <p>Every badge links directly to the full audit trail with concrete code lines cited by Azure OpenAI.</p>
-          </div>
-        </Card>
-
-      </div>
-
-      {/* LIVE SUBMISSION TIMELINE */}
-      <Card className="p-6 space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-border">
-          <div>
-            <h3 className="font-bold font-display text-xl text-foreground">Submission Log & Status Timeline</h3>
-            <p className="text-xs text-muted-foreground font-mono">Real-time status tracking with automated evaluation</p>
-          </div>
-          <Link to="/tasks">
-            <Button size="sm" variant="outline">Browse Marketplace</Button>
-          </Link>
+          <Badge variant="accent">Live polling</Badge>
         </div>
+      )}
 
-        {submissions.length === 0 ? (
-          <div className="py-12 text-center space-y-3">
-            <FileCode className="w-10 h-10 text-muted-foreground mx-auto" />
-            <p className="text-sm text-foreground font-medium">No submissions yet.</p>
-            <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-              Select a task from the marketplace, submit your solution, and receive an instant AI verification report.
-            </p>
-            <Link to="/tasks" className="inline-block pt-2">
-              <Button size="sm" variant="primary">Start Your First Task</Button>
+      {/* Real Computed Summary Strip */}
+      <dl className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card className="p-5 space-y-1">
+          <dt className="text-xs font-medium text-muted-foreground">Average verified score</dt>
+          <dd className="flex items-baseline gap-2">
+            <span className="text-3xl font-bold font-mono tabular-nums text-foreground">
+              {avgScore !== null ? avgScore : '—'}
+            </span>
+            {avgScore !== null && (
+              <Badge variant={avgBand.badgeVariant}>
+                {avgBand.label} ({avgBand.code})
+              </Badge>
+            )}
+          </dd>
+        </Card>
+
+        <Card className="p-5 space-y-1">
+          <dt className="text-xs font-medium text-muted-foreground">Verified completions</dt>
+          <dd className="flex items-baseline gap-2">
+            <span className="text-3xl font-bold font-mono tabular-nums text-foreground">
+              {evaluatedSubmissions.length}
+            </span>
+            <span className="text-xs text-muted-foreground">
+              of {submissions.length} submitted
+            </span>
+          </dd>
+        </Card>
+
+        <Card className="p-5 space-y-1">
+          <dt className="text-xs font-medium text-muted-foreground">Verified skill pins</dt>
+          <dd className="flex items-baseline gap-2">
+            <span className="text-3xl font-bold font-mono tabular-nums text-foreground">
+              {userData?.verifiedSkills?.length || 0}
+            </span>
+            <span className="text-xs text-muted-foreground">
+              across {radarData.length} skills
+            </span>
+          </dd>
+        </Card>
+
+        <Card className="p-5 space-y-1">
+          <dt className="text-xs font-medium text-muted-foreground">Queue attention</dt>
+          <dd className="flex items-baseline gap-2">
+            <span className="text-3xl font-bold font-mono tabular-nums text-foreground">
+              {failedSubmissions.length}
+            </span>
+            <span className="text-xs text-muted-foreground">
+              {failedSubmissions.length === 1 ? 'failed job' : 'failed jobs'}
+            </span>
+          </dd>
+        </Card>
+      </dl>
+
+      {/* Asymmetric Main Workspace: 8 cols Ledger + 4 cols Skill Profile */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Submission Ledger */}
+        <Card className="lg:col-span-8 p-6 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-border">
+            <div>
+              <h2 className="font-bold font-display text-xl text-foreground">
+                Submission ledger
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                Each evaluated submission generates a scorecard, resume bullet, and public proof link.
+              </p>
+            </div>
+            <Link to="/tasks">
+              <Button size="sm" variant="outline">
+                New submission
+              </Button>
             </Link>
           </div>
-        ) : (
-          <div className="divide-y divide-border">
-            {submissions.map((sub) => {
-              const isEvaluated = sub.status === 'evaluated';
-              const isEvaluating = sub.status === 'evaluating' || sub.status === 'pending';
-              const isFailed = sub.status === 'failed';
 
-              return (
-                <div key={sub._id} className="py-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                  
-                  <div className="space-y-1.5">
-                    <div className="flex items-center gap-2">
-                      <h4 className="font-bold font-display text-foreground text-base">
-                        {sub.taskId?.title || 'Task Challenge'}
-                      </h4>
+          {submissions.length === 0 ? (
+            <div className="py-12 text-center space-y-3">
+              <FileCode className="w-10 h-10 text-muted-foreground mx-auto" aria-hidden="true" />
+              <h3 className="text-base font-bold font-display text-foreground">
+                No submissions yet
+              </h3>
+              <p className="text-sm text-muted-foreground max-w-md mx-auto">
+                Pick a coding challenge from the directory, submit a GitHub repository or source archive, and track its live evaluation here.
+              </p>
+              <div className="pt-2">
+                <Link to="/tasks">
+                  <Button size="sm" variant="primary">
+                    Explore challenges
+                  </Button>
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <div className="divide-y divide-border">
+              {submissions.map((sub) => {
+                const isEvaluated = sub.status === 'evaluated';
+                const isEvaluating = sub.status === 'evaluating' || sub.status === 'pending';
+                const isFailed = sub.status === 'failed';
+                const score = sub.evaluationResult?.overallScore;
+                const band = getScoreBand(score);
+
+                return (
+                  <div
+                    key={sub._id}
+                    className="py-4 first:pt-0 last:pb-0 flex flex-col md:flex-row md:items-center justify-between gap-4"
+                  >
+                    <div className="space-y-1.5 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="font-bold font-display text-foreground text-base">
+                          {sub.taskId?.title || 'Challenge Task'}
+                        </h3>
+                        {isEvaluated && (
+                          <Badge variant={band.badgeVariant}>
+                            <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
+                            <span>
+                              {band.label} ({score}/100)
+                            </span>
+                          </Badge>
+                        )}
+                        {isEvaluating && (
+                          <Badge variant="warning">
+                            <Clock className="w-3 h-3" aria-hidden="true" />
+                            <span>{sub.status === 'pending' ? 'Queued' : 'Evaluating'}</span>
+                          </Badge>
+                        )}
+                        {isFailed && (
+                          <Badge variant="danger">
+                            <AlertCircle className="w-3 h-3" aria-hidden="true" />
+                            <span>Evaluation failed</span>
+                          </Badge>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground font-mono">
+                        <span>{new Date(sub.submittedAt).toLocaleDateString()}</span>
+                        <span aria-hidden="true">·</span>
+                        <span className="inline-flex items-center gap-1 min-w-0 truncate max-w-xs sm:max-w-md">
+                          {sub.submissionType === 'github' ? (
+                            <Github className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          ) : (
+                            <FileCode className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          )}
+                          <span className="truncate">
+                            {sub.submissionType === 'github'
+                              ? sub.githubRepo?.url
+                              : sub.fileUpload?.originalName}
+                          </span>
+                        </span>
+                      </div>
+
+                      {sub.evaluationResult?.resumeBullet && (
+                        <p className="text-xs text-muted-foreground italic pl-3 border-l-2 border-accent mt-2 max-w-2xl">
+                          “{sub.evaluationResult.resumeBullet}”
+                        </p>
+                      )}
+
+                      {isFailed && sub.lastError && (
+                        <p className="text-xs text-[#B42318] dark:text-[#F87171] font-mono">
+                          {sub.lastError}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
                       {isEvaluated && (
-                        <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-500/15 text-emerald-400 font-bold border border-emerald-500/30">
-                          VERIFIED
-                        </span>
+                        <Link to={`/evaluation/${sub._id}`}>
+                          <Button size="sm" variant="outline" icon={<ExternalLink className="w-3.5 h-3.5" />}>
+                            View scorecard
+                          </Button>
+                        </Link>
                       )}
-                      {isEvaluating && (
-                        <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-amber-500/15 text-amber-400 font-bold border border-amber-500/30 animate-pulse">
-                          EVALUATING...
-                        </span>
-                      )}
+
                       {isFailed && (
-                        <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-rose-500/15 text-rose-400 font-bold border border-rose-500/30">
-                          EVALUATION FAILED
-                        </span>
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          onClick={() => handleRetry(sub._id)}
+                          icon={<RotateCw className="w-3.5 h-3.5" />}
+                        >
+                          Retry evaluation
+                        </Button>
                       )}
                     </div>
-
-                    <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground font-mono">
-                      <span>Submitted: {new Date(sub.submittedAt).toLocaleDateString()}</span>
-                      <span>•</span>
-                      <span className="flex items-center gap-1">
-                        {sub.submissionType === 'github' ? <Github className="w-3.5 h-3.5" /> : <FileCode className="w-3.5 h-3.5" />}
-                        {sub.submissionType === 'github' ? sub.githubRepo?.url : sub.fileUpload?.originalName}
-                      </span>
-                    </div>
-
-                    {/* Resume bullet preview if evaluated */}
-                    {sub.evaluationResult?.resumeBullet && (
-                      <p className="text-xs text-muted-foreground italic pl-3 border-l-2 border-accent mt-2 max-w-2xl">
-                        "{sub.evaluationResult.resumeBullet}"
-                      </p>
-                    )}
                   </div>
+                );
+              })}
+            </div>
+          )}
+        </Card>
 
-                  {/* Actions / Score */}
-                  <div className="flex items-center gap-3 self-end md:self-center">
-                    {isEvaluated && (
-                      <div className="text-right">
-                        <span className="text-2xl font-bold font-mono text-accent">
-                          {sub.evaluationResult?.overallScore || 'N/A'}
-                        </span>
-                        <span className="text-xs font-mono text-muted-foreground">/100</span>
-                      </div>
-                    )}
+        {/* Right Rail: Skill Radar + Accessible Table Fallback + Credential Pins */}
+        <div className="lg:col-span-4 space-y-6">
+          <Card className="p-6 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-border">
+              <div>
+                <h2 className="font-bold font-display text-lg text-foreground">
+                  Verified skill profile
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Aggregated across completed evaluations
+                </p>
+              </div>
+              <ShieldCheck className="w-5 h-5 text-verified shrink-0" aria-hidden="true" />
+            </div>
 
-                    {isEvaluated && (
-                      <Link to={`/evaluation/${sub._id}`}>
-                        <Button size="sm" variant="outline" icon={<ExternalLink className="w-3.5 h-3.5" />}>
-                          View Report
-                        </Button>
-                      </Link>
-                    )}
-
-                    {isFailed && (
-                      <Button
-                        size="sm"
-                        variant="danger"
-                        onClick={() => handleRetry(sub._id)}
-                        icon={<RotateCw className="w-3.5 h-3.5" />}
-                      >
-                        Retry Evaluation
-                      </Button>
-                    )}
-
-                    {isEvaluating && (
-                      <div className="flex items-center gap-2 text-xs font-mono text-amber-400">
-                        <div className="w-3 h-3 rounded-full border-2 border-amber-400 border-t-transparent animate-spin" />
-                        <span>AI Reviewing...</span>
-                      </div>
-                    )}
+            {radarData.length === 0 ? (
+              <div className="py-8 text-center space-y-2">
+                <Award className="w-8 h-8 text-muted-foreground mx-auto" aria-hidden="true" />
+                <p className="text-sm font-medium text-foreground">No verified skills yet</p>
+                <p className="text-xs text-muted-foreground">
+                  Complete your first challenge to populate your skill radar and credential pins.
+                </p>
+              </div>
+            ) : (
+              <>
+                {radarData.length >= 3 && (
+                  <div className="h-[240px] w-full" aria-label="Verified skill radar chart">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <RadarChart data={radarData} cx="50%" cy="50%" outerRadius="72%">
+                        <PolarGrid stroke="var(--border)" />
+                        <PolarAngleAxis
+                          dataKey="skill"
+                          tick={{
+                            fill: 'var(--muted-foreground)',
+                            fontSize: 11,
+                            fontFamily: 'JetBrains Mono',
+                          }}
+                        />
+                        <PolarRadiusAxis
+                          angle={30}
+                          domain={[0, 100]}
+                          stroke="var(--border)"
+                          tick={{ fill: 'var(--muted-foreground)', fontSize: 9 }}
+                        />
+                        <Radar
+                          name="Average Score"
+                          dataKey="score"
+                          stroke="var(--accent-text)"
+                          fill="var(--accent)"
+                          fillOpacity={0.22}
+                        />
+                        <RechartsTooltip
+                          contentStyle={{
+                            backgroundColor: 'var(--surface)',
+                            borderColor: 'var(--border)',
+                            color: 'var(--foreground)',
+                            borderRadius: '8px',
+                            fontFamily: 'JetBrains Mono',
+                            fontSize: '12px',
+                          }}
+                        />
+                      </RadarChart>
+                    </ResponsiveContainer>
                   </div>
+                )}
 
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </Card>
+                {/* Accessible Tabular Score Legend & Data Breakdown */}
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="border-b border-border text-muted-foreground font-mono">
+                      <th className="py-2 font-medium">Skill</th>
+                      <th className="py-2 font-medium">Band</th>
+                      <th className="py-2 font-medium text-right">Avg</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border/70">
+                    {radarData.map((row) => {
+                      const band = getScoreBand(row.score);
+                      return (
+                        <tr key={row.skill}>
+                          <td className="py-2 font-medium text-foreground">{row.skill}</td>
+                          <td className="py-2">
+                            <span className={`font-mono text-[11px] font-semibold ${band.textClass}`}>
+                              {band.label}
+                            </span>
+                          </td>
+                          <td className="py-2 font-mono tabular-nums text-right font-bold text-foreground">
+                            {row.score}/100
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </>
+            )}
+          </Card>
 
+          {(userData?.verifiedSkills?.length || 0) > 0 && (
+            <Card className="p-5 space-y-3">
+              <h3 className="text-sm font-bold font-display text-foreground">
+                Verified credential pins ({userData.verifiedSkills.length})
+              </h3>
+              <div className="flex flex-wrap gap-2">
+                {userData.verifiedSkills.map((vs, idx) => {
+                  const band = getScoreBand(vs.score);
+                  return (
+                    <Badge key={idx} variant={band.badgeVariant}>
+                      <Award className="w-3 h-3" aria-hidden="true" />
+                      <span>{vs.skill}</span>
+                      <span className="font-mono tabular-nums font-bold">{vs.score}</span>
+                    </Badge>
+                  );
+                })}
+              </div>
+            </Card>
+          )}
+        </div>
+      </div>
     </div>
   );
 };

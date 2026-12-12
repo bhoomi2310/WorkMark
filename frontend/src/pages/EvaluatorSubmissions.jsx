@@ -4,15 +4,8 @@ import { submissionService, taskService } from '../services/api';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
-import { 
-  ArrowLeft, 
-  Users, 
-  ExternalLink, 
-  FileCode, 
-  RotateCw, 
-  CheckCircle2, 
-  Clock 
-} from 'lucide-react';
+import { getScoreBand } from '../lib/scoreBands';
+import { ArrowLeft, Users, ExternalLink, FileCode } from 'lucide-react';
 import { Github } from '../components/ui/GithubIcon';
 import { toast } from 'sonner';
 
@@ -31,9 +24,9 @@ const EvaluatorSubmissions = () => {
           submissionService.getTaskSubmissions(id),
         ]);
         setTask(taskData);
-        setSubmissions(subsData);
-      } catch (err) {
-        toast.error('Failed to load submissions');
+        setSubmissions(Array.isArray(subsData) ? subsData : []);
+      } catch {
+        toast.error('Failed to load challenge submissions');
       } finally {
         setLoading(false);
       }
@@ -43,102 +36,114 @@ const EvaluatorSubmissions = () => {
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[70vh] gap-4">
-        <div className="w-10 h-10 border-2 border-accent border-t-transparent rounded-full animate-spin" />
-        <p className="font-mono text-xs text-muted-foreground">Loading submissions...</p>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6" aria-busy="true">
+        <div className="h-10 w-64 bg-muted rounded animate-pulse" />
+        <div className="h-72 bg-surface border border-border rounded-xl animate-pulse" />
       </div>
     );
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
-      
-      {/* Back button */}
-      <Link to="/evaluator/dashboard" className="inline-flex items-center gap-2 text-xs font-mono text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="w-4 h-4" />
-        <span>Back to My Tasks</span>
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
+      <Link
+        to="/evaluator/dashboard"
+        className="inline-flex items-center gap-2 min-h-[44px] text-xs font-mono text-muted-foreground hover:text-foreground"
+      >
+        <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+        <span>Back to Evaluator Workspace</span>
       </Link>
 
-      <div className="space-y-2">
-        <div className="flex items-center gap-2">
-          <Badge difficulty={task?.difficulty}>{task?.difficulty}</Badge>
-          <span className="text-xs font-mono text-muted-foreground">Task Review Table</span>
+      <div className="space-y-2 pb-6 border-b border-border">
+        <div className="flex items-center gap-2.5">
+          {task?.difficulty && <Badge difficulty={task.difficulty}>{task.difficulty}</Badge>}
+          <span className="text-xs font-mono text-muted-foreground">
+            {submissions.length} {submissions.length === 1 ? 'submission' : 'submissions'}
+          </span>
         </div>
-        <h1 className="text-3xl font-bold font-display text-foreground">
-          Submissions for: {task?.title}
+        <h1 className="text-2xl sm:text-3xl font-bold font-display text-foreground">
+          Submissions: {task?.title}
         </h1>
         <p className="text-sm text-muted-foreground">
-          Review candidates who solved this task and inspect their Azure OpenAI verified scorecards.
+          Review candidate solutions and inspect full rubric scorecards.
         </p>
       </div>
 
       <Card className="p-6 overflow-hidden">
         {submissions.length === 0 ? (
-          <div className="py-16 text-center space-y-3">
-            <Users className="w-10 h-10 text-muted-foreground mx-auto" />
-            <h3 className="text-base font-bold font-display text-foreground">No submissions received yet</h3>
-            <p className="text-xs text-muted-foreground">Students are currently working on this task.</p>
+          <div className="py-14 text-center space-y-3">
+            <Users className="w-10 h-10 text-muted-foreground mx-auto" aria-hidden="true" />
+            <h2 className="text-base font-bold font-display text-foreground">
+              No submissions received yet
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Candidate submissions will appear here once submitted.
+            </p>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left font-mono text-xs">
+            <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-border text-muted-foreground uppercase text-[11px]">
-                  <th className="pb-3 px-3">CANDIDATE</th>
-                  <th className="pb-3 px-3">SOURCE</th>
-                  <th className="pb-3 px-3">DATE</th>
-                  <th className="pb-3 px-3">STATUS</th>
-                  <th className="pb-3 px-3">AI SCORE</th>
-                  <th className="pb-3 px-3 text-right">ACTION</th>
+                <tr className="border-b border-border text-muted-foreground font-mono">
+                  <th className="pb-3 px-3 font-medium">Candidate</th>
+                  <th className="pb-3 px-3 font-medium">Source</th>
+                  <th className="pb-3 px-3 font-medium">Submitted</th>
+                  <th className="pb-3 px-3 font-medium">Status</th>
+                  <th className="pb-3 px-3 font-medium">Score</th>
+                  <th className="pb-3 px-3 font-medium text-right">Report</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {submissions.map((sub) => {
                   const evalResult = sub.evaluationResult;
                   const isEvaluated = sub.status === 'evaluated';
+                  const band = getScoreBand(evalResult?.overallScore);
 
                   return (
-                    <tr key={sub._id} className="hover:bg-surface-secondary/40 transition-colors">
-                      <td className="py-4 px-3 font-sans font-medium text-foreground">
-                        {sub.studentId?.name || 'Student Candidate'}
+                    <tr key={sub._id} className="hover:bg-surface-secondary/50 transition-colors duration-150">
+                      <td className="py-4 px-3 font-medium text-foreground">
+                        {sub.studentId?.name || 'Candidate'}
                         <span className="block text-[11px] font-mono text-muted-foreground">
                           {sub.studentId?.email}
                         </span>
                       </td>
 
-                      <td className="py-4 px-3">
-                        <span className="flex items-center gap-1.5 text-muted-foreground">
-                          {sub.submissionType === 'github' ? <Github className="w-3.5 h-3.5" /> : <FileCode className="w-3.5 h-3.5" />}
-                          <span className="truncate max-w-[200px]">
-                            {sub.submissionType === 'github' ? sub.githubRepo?.url : sub.fileUpload?.originalName}
+                      <td className="py-4 px-3 font-mono text-muted-foreground">
+                        <span className="inline-flex items-center gap-1.5 max-w-[220px] truncate">
+                          {sub.submissionType === 'github' ? (
+                            <Github className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          ) : (
+                            <FileCode className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          )}
+                          <span className="truncate">
+                            {sub.submissionType === 'github'
+                              ? sub.githubRepo?.url
+                              : sub.fileUpload?.originalName}
                           </span>
                         </span>
                       </td>
 
-                      <td className="py-4 px-3 text-muted-foreground">
+                      <td className="py-4 px-3 font-mono text-muted-foreground">
                         {new Date(sub.submittedAt).toLocaleDateString()}
                       </td>
 
                       <td className="py-4 px-3">
-                        {isEvaluated ? (
-                          <span className="px-2 py-0.5 rounded text-[10px] bg-emerald-500/15 text-emerald-400 font-bold border border-emerald-500/30">
-                            EVALUATED
-                          </span>
-                        ) : sub.status === 'evaluating' ? (
-                          <span className="px-2 py-0.5 rounded text-[10px] bg-amber-500/15 text-amber-400 font-bold border border-amber-500/30 animate-pulse">
-                            PROCESSING
-                          </span>
-                        ) : (
-                          <span className="px-2 py-0.5 rounded text-[10px] bg-muted text-muted-foreground">
-                            {sub.status}
-                          </span>
-                        )}
+                        <Badge
+                          variant={
+                            isEvaluated
+                              ? 'success'
+                              : sub.status === 'failed'
+                              ? 'danger'
+                              : 'warning'
+                          }
+                        >
+                          {sub.status}
+                        </Badge>
                       </td>
 
-                      <td className="py-4 px-3">
+                      <td className="py-4 px-3 font-mono tabular-nums">
                         {isEvaluated ? (
-                          <span className="text-accent font-bold text-sm">
-                            {evalResult?.overallScore || 'N/A'}/100
+                          <span className={`font-bold text-sm ${band.textClass}`}>
+                            {evalResult?.overallScore ?? '—'}/100 ({band.code})
                           </span>
                         ) : (
                           <span className="text-muted-foreground">—</span>
@@ -149,11 +154,11 @@ const EvaluatorSubmissions = () => {
                         {isEvaluated ? (
                           <Link to={`/evaluation/${sub._id}`}>
                             <Button size="sm" variant="outline" icon={<ExternalLink className="w-3.5 h-3.5" />}>
-                              View Report
+                              View scorecard
                             </Button>
                           </Link>
                         ) : (
-                          <span className="text-muted-foreground text-[11px]">Evaluating...</span>
+                          <span className="text-muted-foreground font-mono">In queue</span>
                         )}
                       </td>
                     </tr>
@@ -164,7 +169,6 @@ const EvaluatorSubmissions = () => {
           </div>
         )}
       </Card>
-
     </div>
   );
 };

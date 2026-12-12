@@ -4,19 +4,16 @@ import { submissionService } from '../services/api';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
-import { 
-  Award, 
-  CheckCircle2, 
-  XCircle, 
-  Copy, 
-  Share2, 
-  Download, 
-  ArrowLeft, 
-  ShieldCheck, 
-  Sparkles, 
-  ExternalLink,
-  Code2,
-  FileText
+import { getScoreBand, RUBRIC_DIMENSIONS } from '../lib/scoreBands';
+import {
+  CheckCircle2,
+  XCircle,
+  Copy,
+  Share2,
+  Download,
+  ArrowLeft,
+  ShieldCheck,
+  AlertCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import confetti from 'canvas-confetti';
@@ -32,52 +29,52 @@ const EvaluationResult = () => {
   const reportRef = useRef(null);
 
   useEffect(() => {
+    const fetchResult = async () => {
+      try {
+        setLoading(true);
+        const data = await submissionService.getSubmission(id);
+        setSubmission(data);
+        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (!reduced && data.status === 'evaluated' && data.evaluationResult?.overallScore >= 85) {
+          confetti({
+            particleCount: 65,
+            spread: 65,
+            origin: { y: 0.6 },
+          });
+        }
+      } catch {
+        toast.error('Failed to load evaluation report');
+      } finally {
+        setLoading(false);
+      }
+    };
     fetchResult();
   }, [id]);
-
-  const fetchResult = async () => {
-    try {
-      setLoading(true);
-      const data = await submissionService.getSubmission(id);
-      setSubmission(data);
-      if (data.status === 'evaluated' && data.evaluationResult?.overallScore >= 80) {
-        confetti({
-          particleCount: 80,
-          spread: 70,
-          origin: { y: 0.6 }
-        });
-      }
-    } catch (error) {
-      toast.error('Failed to load evaluation result');
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const copyResumeBullet = () => {
     if (!submission?.evaluationResult?.resumeBullet) return;
     navigator.clipboard.writeText(submission.evaluationResult.resumeBullet);
     setCopied(true);
-    toast.success('Resume bullet copied to clipboard!');
+    toast.success('Resume bullet copied');
     setTimeout(() => setCopied(false), 2000);
   };
 
   const shareVerificationLink = () => {
     const url = `${window.location.origin}/verify/${submission?._id}`;
     navigator.clipboard.writeText(url);
-    toast.success('Public verification link copied!');
+    toast.success('Public verification URL copied');
   };
 
   const downloadPdfReport = async () => {
     if (!reportRef.current) return;
     try {
       setGeneratingPdf(true);
-      toast.info('Generating official PDF report...');
-      
+      toast.info('Generating PDF scorecard…');
+      const isDark = document.documentElement.classList.contains('dark');
       const canvas = await html2canvas(reportRef.current, {
         scale: 2,
         useCORS: true,
-        backgroundColor: '#0B0B0F',
+        backgroundColor: isDark ? '#151C24' : '#FFFFFF',
       });
       const imgData = canvas.toDataURL('image/png');
       const pdf = new jsPDF('p', 'mm', 'a4');
@@ -97,9 +94,9 @@ const EvaluationResult = () => {
         heightLeft -= pageHeight;
       }
 
-      pdf.save(`SkillGuard-Verification-${submission._id.slice(-6)}.pdf`);
-      toast.success('PDF report downloaded successfully');
-    } catch (err) {
+      pdf.save(`SkillGuard-Scorecard-${submission._id.slice(-6)}.pdf`);
+      toast.success('PDF scorecard downloaded');
+    } catch {
       toast.error('Failed to generate PDF');
     } finally {
       setGeneratingPdf(false);
@@ -108,22 +105,23 @@ const EvaluationResult = () => {
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[70vh] gap-4">
-        <div className="w-10 h-10 border-2 border-accent border-t-transparent rounded-full animate-spin" />
-        <p className="font-mono text-xs text-muted-foreground">Loading evaluation report...</p>
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6" aria-busy="true">
+        <div className="h-10 w-48 bg-muted rounded animate-pulse" />
+        <div className="h-96 bg-surface border border-border rounded-xl animate-pulse" />
       </div>
     );
   }
 
   if (!submission || !submission.evaluationResult) {
     return (
-      <div className="max-w-2xl mx-auto px-4 py-20 text-center space-y-4">
-        <h2 className="text-2xl font-bold font-display text-foreground">Evaluation not available</h2>
+      <div className="max-w-xl mx-auto px-4 py-20 text-center space-y-4">
+        <AlertCircle className="w-10 h-10 text-muted-foreground mx-auto" aria-hidden="true" />
+        <h1 className="text-2xl font-bold font-display text-foreground">Evaluation not available</h1>
         <p className="text-sm text-muted-foreground">
-          This submission might still be evaluating or failed.
+          This submission is still queued, actively evaluating, or encountered an error.
         </p>
-        <Link to="/dashboard">
-          <Button variant="outline">Back to Dashboard</Button>
+        <Link to="/dashboard" className="inline-block">
+          <Button variant="outline">Return to dashboard</Button>
         </Link>
       </div>
     );
@@ -131,144 +129,195 @@ const EvaluationResult = () => {
 
   const evalResult = submission.evaluationResult;
   const task = submission.taskId;
-  const isPassing = evalResult.overallScore >= 75;
+  const overallBand = getScoreBand(evalResult.overallScore);
+  const skillEntries = evalResult.skillBreakdown
+    ? Object.entries(
+        evalResult.skillBreakdown instanceof Map
+          ? Object.fromEntries(evalResult.skillBreakdown)
+          : evalResult.skillBreakdown
+      )
+    : [];
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
-      
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
       {/* Top action bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <Link to="/dashboard" className="inline-flex items-center gap-2 text-xs font-mono text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="w-4 h-4" />
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 no-print">
+        <Link
+          to="/dashboard"
+          className="inline-flex items-center gap-2 min-h-[44px] text-xs font-mono text-muted-foreground hover:text-foreground"
+        >
+          <ArrowLeft className="w-4 h-4" aria-hidden="true" />
           <span>Back to Dashboard</span>
         </Link>
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <Button
             size="sm"
             variant="outline"
             onClick={shareVerificationLink}
             icon={<Share2 className="w-3.5 h-3.5" />}
           >
-            Share Verification Link
+            Copy verification link
           </Button>
           <Button
             size="sm"
             variant="primary"
             disabled={generatingPdf}
+            loading={generatingPdf}
             onClick={downloadPdfReport}
             icon={<Download className="w-3.5 h-3.5" />}
           >
-            {generatingPdf ? 'Generating...' : 'Download PDF Report'}
+            {generatingPdf ? 'Generating PDF…' : 'Export PDF report'}
           </Button>
         </div>
       </div>
 
-      {/* Main Report Container (Target for PDF export) */}
-      <div ref={reportRef} className="space-y-8 p-6 sm:p-8 rounded-3xl bg-surface border border-border shadow-2xl">
-        
-        {/* Verification Header */}
+      {/* Report Container */}
+      <div
+        ref={reportRef}
+        className="space-y-8 p-6 sm:p-10 rounded-xl bg-surface border border-border shadow-elevated"
+      >
+        {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-6 pb-6 border-b border-border">
           <div className="space-y-2">
-            <div className="flex items-center gap-2.5">
-              <span className="px-2.5 py-0.5 rounded text-xs font-mono bg-accent text-accent-foreground font-bold">
-                AUDITED VERIFICATION
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Badge variant={overallBand.badgeVariant}>
+                <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Verified · {overallBand.label} ({overallBand.code})</span>
+              </Badge>
+              <span className="text-xs font-mono text-muted-foreground">
+                Record #{submission._id.slice(-8)}
               </span>
-              <span className="text-xs font-mono text-muted-foreground">ID: #{submission._id}</span>
             </div>
             <h1 className="text-3xl sm:text-4xl font-bold font-display text-foreground">
-              {task?.title || 'Evaluated Task'}
+              {task?.title || 'Evaluated Challenge'}
             </h1>
             <p className="text-sm text-muted-foreground">
-              Candidate: <strong className="text-foreground">{submission.studentId?.name || 'Candidate'}</strong> • Verified on {new Date(evalResult.verifiedAt || submission.evaluatedAt).toLocaleDateString()}
+              Candidate: <strong className="text-foreground">{submission.studentId?.name || 'Candidate'}</strong>
+              {' · '}Verified {new Date(evalResult.verifiedAt || submission.evaluatedAt).toLocaleDateString()}
             </p>
           </div>
 
-          {/* Overall Score Badge */}
-          <div className="p-4 rounded-2xl bg-surface-secondary border border-border flex items-center gap-4">
+          <div className="p-4 rounded-xl bg-surface-secondary border border-border flex items-center gap-4 shrink-0">
             <div className="text-right">
-              <span className="text-xs font-mono text-muted-foreground block">COMPOSITE SCORE</span>
-              <span className="text-4xl font-bold font-mono text-accent">{evalResult.overallScore}</span>
+              <span className="text-xs font-mono text-muted-foreground block">Composite score</span>
+              <span className="text-4xl font-bold font-mono tabular-nums text-foreground">
+                {evalResult.overallScore}
+              </span>
               <span className="text-xs font-mono text-muted-foreground"> / 100</span>
-            </div>
-            <div className="w-12 h-12 rounded-xl bg-accent/15 border border-accent/40 flex items-center justify-center text-accent">
-              <ShieldCheck className="w-7 h-7" />
             </div>
           </div>
         </div>
 
-        {/* Factual Resume Bullet Card */}
-        <Card className="p-6 bg-surface-secondary border-accent/30 space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-mono text-accent uppercase font-bold flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5" />
-              Verified Factual Resume Bullet
+        {/* Resume bullet */}
+        <Card className="p-5 bg-surface-secondary space-y-2.5">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-xs font-semibold text-accent-text">
+              Verified factual resume statement
             </span>
-            <button
+            <Button
+              size="sm"
+              variant="ghost"
               onClick={copyResumeBullet}
-              className="text-xs font-mono text-muted-foreground hover:text-accent flex items-center gap-1 transition-colors"
+              icon={<Copy className="w-3.5 h-3.5" />}
             >
-              <Copy className="w-3.5 h-3.5" />
-              <span>{copied ? 'Copied!' : 'Copy'}</span>
-            </button>
+              {copied ? 'Copied' : 'Copy'}
+            </Button>
           </div>
-          <p className="text-base text-foreground font-sans font-medium leading-relaxed">
-            "{evalResult.resumeBullet}"
-          </p>
-          <p className="text-[11px] text-muted-foreground font-mono">
-            Audited line item: ready for immediate placement on resumes, LinkedIn, or recruiter notes.
+          <p className="text-base text-foreground font-serif leading-relaxed">
+            “{evalResult.resumeBullet}”
           </p>
         </Card>
 
-        {/* Skill Breakdown Grid */}
-        <div className="space-y-4">
-          <h3 className="text-lg font-bold font-display text-foreground">Verified Skill Breakdown</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-            {evalResult.skillBreakdown && Object.entries(
-              evalResult.skillBreakdown instanceof Map 
-                ? Object.fromEntries(evalResult.skillBreakdown) 
-                : evalResult.skillBreakdown
-            ).map(([skill, score], i) => (
-              <div key={i} className="p-4 rounded-xl bg-surface-secondary border border-border space-y-2">
-                <div className="flex items-center justify-between text-xs font-mono">
-                  <span className="text-foreground font-medium">{skill}</span>
-                  <span className="text-accent font-bold">{score}/100</span>
-                </div>
-                <div className="h-1.5 w-full bg-background rounded-full overflow-hidden">
-                  <div className="h-full bg-accent rounded-full" style={{ width: `${score}%` }} />
-                </div>
-              </div>
-            ))}
+        {/* 7-Dimension Rubric Scores */}
+        {evalResult.rubricScores && (
+          <div className="space-y-4">
+            <h2 className="text-lg font-bold font-display text-foreground">
+              7-Dimension Rubric Breakdown
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {RUBRIC_DIMENSIONS.map((dim) => {
+                const rawScore = evalResult.rubricScores[dim.key] ?? 0;
+                const band = getScoreBand(rawScore);
+                return (
+                  <div
+                    key={dim.key}
+                    className="p-3.5 rounded-lg bg-surface-secondary border border-border space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-medium text-foreground">
+                        {dim.label} <span className="text-muted-foreground font-mono">({dim.weight})</span>
+                      </span>
+                      <span className={`font-mono font-bold tabular-nums ${band.textClass}`}>
+                        {rawScore}/100 · {band.label}
+                      </span>
+                    </div>
+                    <div className="h-2 w-full bg-surface rounded-full overflow-hidden border border-border/50">
+                      <div
+                        className={`h-full rounded-full ${band.barClass}`}
+                        style={{ width: `${Math.min(100, Math.max(0, rawScore))}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
-        </div>
+        )}
 
-        {/* Strengths & Weaknesses Columns */}
+        {/* Skill Breakdown */}
+        {skillEntries.length > 0 && (
+          <div className="space-y-3">
+            <h2 className="text-lg font-bold font-display text-foreground">Skill proficiency</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {skillEntries.map(([skill, score], idx) => {
+                const band = getScoreBand(score);
+                return (
+                  <div key={idx} className="p-4 rounded-lg bg-surface-secondary border border-border space-y-2">
+                    <div className="flex items-center justify-between text-xs font-mono">
+                      <span className="text-foreground font-semibold">{skill}</span>
+                      <span className={`font-bold tabular-nums ${band.textClass}`}>
+                        {score}/100
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full bg-surface rounded-full overflow-hidden">
+                      <div
+                        className={`h-full rounded-full ${band.barClass}`}
+                        style={{ width: `${Math.min(100, Math.max(0, Number(score) || 0))}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Strengths & Weaknesses */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Strengths */}
-          <div className="p-5 rounded-2xl bg-surface-secondary border border-border space-y-3">
-            <h4 className="text-sm font-bold font-mono text-emerald-400 flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4" />
-              Observed Strengths & Best Practices
-            </h4>
-            <ul className="space-y-2 text-xs text-muted-foreground">
-              {evalResult.strengths?.map((s, idx) => (
+          <div className="p-5 rounded-xl bg-surface-secondary border border-border space-y-3">
+            <h3 className="text-sm font-bold font-display text-verified flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+              Observed strengths
+            </h3>
+            <ul className="space-y-2 text-sm text-foreground">
+              {(evalResult.strengths || []).map((s, idx) => (
                 <li key={idx} className="flex items-start gap-2">
-                  <span className="text-emerald-400 mt-0.5">✓</span>
+                  <span className="text-verified font-mono shrink-0" aria-hidden="true">+</span>
                   <span>{s}</span>
                 </li>
               ))}
             </ul>
           </div>
 
-          {/* Weaknesses */}
-          <div className="p-5 rounded-2xl bg-surface-secondary border border-border space-y-3">
-            <h4 className="text-sm font-bold font-mono text-amber-400 flex items-center gap-2">
-              <XCircle className="w-4 h-4" />
-              Areas for Improvement
-            </h4>
-            <ul className="space-y-2 text-xs text-muted-foreground">
-              {evalResult.weaknesses?.map((w, idx) => (
+          <div className="p-5 rounded-xl bg-surface-secondary border border-border space-y-3">
+            <h3 className="text-sm font-bold font-display text-[#854D0E] dark:text-[#FBBF24] flex items-center gap-2">
+              <XCircle className="w-4 h-4" aria-hidden="true" />
+              Areas for improvement
+            </h3>
+            <ul className="space-y-2 text-sm text-foreground">
+              {(evalResult.weaknesses || []).map((w, idx) => (
                 <li key={idx} className="flex items-start gap-2">
-                  <span className="text-amber-400 mt-0.5">⚠</span>
+                  <span className="text-[#854D0E] dark:text-[#FBBF24] font-mono shrink-0" aria-hidden="true">!</span>
                   <span>{w}</span>
                 </li>
               ))}
@@ -276,21 +325,27 @@ const EvaluationResult = () => {
           </div>
         </div>
 
-        {/* Submission Context & Integrity Audit */}
-        <div className="pt-6 border-t border-border flex flex-col sm:flex-row items-center justify-between text-xs font-mono text-muted-foreground gap-3">
-          <div className="flex items-center gap-3">
-            <span>Plagiarism Risk: <strong className="text-foreground uppercase">{evalResult.plagiarismRisk || 'LOW'}</strong></span>
-            <span>•</span>
-            <span>Model: <strong className="text-foreground">Azure GPT-4o Strict</strong></span>
+        {/* Audit Footer */}
+        <div className="pt-5 border-t border-border flex flex-wrap items-center justify-between text-xs font-mono text-muted-foreground gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <span>
+              Plagiarism risk:{' '}
+              <strong className="text-foreground uppercase">{evalResult.plagiarismRisk || 'low'}</strong>
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              Provider:{' '}
+              <strong className="text-foreground uppercase">
+                {evalResult.evaluationProvider || 'azure'}
+              </strong>{' '}
+              ({evalResult.aiModel || 'gpt-4o'})
+            </span>
           </div>
-          <span className="text-accent font-semibold">SKILLGUARD IMMUTABLE AUDIT TRAIL</span>
+          <span>SkillGuard Audit Record</span>
         </div>
-
       </div>
-
     </div>
   );
 };
 
 export default EvaluationResult;
-

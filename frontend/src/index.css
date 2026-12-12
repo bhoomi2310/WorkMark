@@ -4,41 +4,93 @@
 
 @layer base {
   :root {
-    --background: #FBFBFA;
-    --foreground: #111116;
+    color-scheme: light;
+    --background: #F7F6F2;
+    --foreground: #14191F;
     --surface: #FFFFFF;
-    --surface-secondary: #F4F4F1;
+    --surface-secondary: #EFEDE7;
     --surface-elevated: #FFFFFF;
-    --border: #E5E5E0;
-    --muted: #EFEFEA;
-    --muted-foreground: #666672;
+    --border: #D8D4CA;
+    --muted: #EAE7DF;
+    --muted-foreground: #525C68;
     --card: #FFFFFF;
-    --card-foreground: #111116;
+    --card-foreground: #14191F;
+
+    --accent: #0F4C81;
+    --accent-hover: #0B3A63;
+    --accent-foreground: #FFFFFF;
+    --accent-text: #0F4C81;
+    --accent-muted: rgba(15, 76, 129, 0.10);
+
+    --verified: #116A4B;
+    --verified-bg: #E7F4EE;
+    --success: #116A4B;
+    --warning: #9A5804;
+    --destructive: #B42318;
   }
 
   .dark {
-    --background: #0B0B0F;
-    --foreground: #EDEDF0;
-    --surface: #121217;
-    --surface-secondary: #181820;
-    --surface-elevated: #1F1F2A;
-    --border: #23232C;
-    --muted: #1A1A22;
-    --muted-foreground: #8E8E9B;
-    --card: #121217;
-    --card-foreground: #EDEDF0;
+    color-scheme: dark;
+    --background: #0E1319;
+    --foreground: #F1F4F8;
+    --surface: #151C24;
+    --surface-secondary: #1C2530;
+    --surface-elevated: #212C39;
+    --border: #2A3644;
+    --muted: #1D2733;
+    --muted-foreground: #9AA5B4;
+    --card: #151C24;
+    --card-foreground: #F1F4F8;
+
+    --accent: #5BA4E6;
+    --accent-hover: #75B5EE;
+    --accent-foreground: #0A1118;
+    --accent-text: #7CC0FF;
+    --accent-muted: rgba(91, 164, 230, 0.14);
+
+    --verified: #34D399;
+    --verified-bg: rgba(52, 211, 153, 0.14);
+    --success: #34D399;
+    --warning: #FBBF24;
+    --destructive: #F87171;
   }
 
   * {
     border-color: var(--border);
   }
 
+  html {
+    scroll-behavior: smooth;
+  }
+
+  @media (pointer: fine) {
+    html {
+      overscroll-behavior: none;
+    }
+  }
+
   body {
     background-color: var(--background);
     color: var(--foreground);
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
-    transition: background-color 0.25s ease, color 0.25s ease;
+    font-family: 'Public Sans', system-ui, -apple-system, sans-serif;
+    font-size: 16px;
+    line-height: 1.5;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 0.2s ease, color 0.2s ease;
   }
+
+  h1, h2, h3, h4 {
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Custom Scrollbar */
@@ -57,45 +109,31 @@
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #C6F432;
+  background: var(--muted-foreground);
 }
 
-/* Subtle spotlight glow effect utility */
-.spotlight-card {
-  position: relative;
-  overflow: hidden;
+/* Respect reduced motion across CSS animations & transitions */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
-.spotlight-card::before {
-  content: '';
-  position: absolute;
-  top: 0; left: 0; right: 0; bottom: 0;
-  background: radial-gradient(800px circle at var(--mouse-x, -500px) var(--mouse-y, -500px), rgba(198, 244, 50, 0.08), transparent 40%);
-  pointer-events: none;
-  z-index: 1;
-  transition: opacity 0.4s ease;
-}
-
-/* Shimmer animation */
-.shimmer-gradient {
-  background: linear-gradient(
-    90deg,
-    rgba(255, 255, 255, 0) 0%,
-    rgba(198, 244, 50, 0.08) 50%,
-    rgba(255, 255, 255, 0) 100%
-  );
-  background-size: 200% 100%;
-}
-
-/* Glassmorphism */
-.glass {
-  background: rgba(18, 18, 23, 0.75);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-}
-
-.glass-light {
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+/* Print optimization for PublicVerify & EvaluationResult certificates */
+@media print {
+  body {
+    background: #FFFFFF !important;
+    color: #14191F !important;
+  }
+  header, nav, .no-print {
+    display: none !important;
+  }
+  main {
+    padding-top: 0 !important;
+  }
 }

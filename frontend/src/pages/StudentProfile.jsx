@@ -4,16 +4,8 @@ import { recruiterService } from '../services/api';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
-import { 
-  ArrowLeft, 
-  Award, 
-  ShieldCheck, 
-  ExternalLink, 
-  CheckCircle2, 
-  Mail, 
-  FileText,
-  Download
-} from 'lucide-react';
+import { getScoreBand } from '../lib/scoreBands';
+import { ArrowLeft, Mail, Download, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 
 const StudentProfile = () => {
@@ -22,20 +14,19 @@ const StudentProfile = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    const fetchProfile = async () => {
+      try {
+        setLoading(true);
+        const data = await recruiterService.getStudentProfile(id);
+        setProfile(data);
+      } catch {
+        toast.error('Failed to load candidate profile');
+      } finally {
+        setLoading(false);
+      }
+    };
     fetchProfile();
   }, [id]);
-
-  const fetchProfile = async () => {
-    try {
-      setLoading(true);
-      const data = await recruiterService.getStudentProfile(id);
-      setProfile(data);
-    } catch (err) {
-      toast.error('Failed to load candidate profile');
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const downloadCandidateSummary = async () => {
     try {
@@ -59,138 +50,176 @@ const StudentProfile = () => {
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[70vh] gap-4">
-        <div className="w-10 h-10 border-2 border-accent border-t-transparent rounded-full animate-spin" />
-        <p className="font-mono text-xs text-muted-foreground">Loading candidate profile...</p>
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6" aria-busy="true">
+        <div className="h-10 w-44 bg-muted rounded animate-pulse" />
+        <div className="h-64 bg-surface border border-border rounded-xl animate-pulse" />
       </div>
     );
   }
 
   if (!profile) {
     return (
-      <div className="max-w-xl mx-auto py-20 text-center space-y-4">
-        <h2 className="text-2xl font-bold font-display text-foreground">Candidate Not Found</h2>
-        <Link to="/recruiter/search">
-          <Button variant="outline">Back to Search</Button>
+      <div className="max-w-xl mx-auto py-20 px-4 text-center space-y-4">
+        <h1 className="text-2xl font-bold font-display text-foreground">Candidate not found</h1>
+        <Link to="/recruiter/search" className="inline-block">
+          <Button variant="outline">Back to Talent Search</Button>
         </Link>
       </div>
     );
   }
 
-  const { student, verifications, submissions, skillStatistics } = profile;
+  const { student, verifications, skillStatistics } = profile;
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
-      
-      {/* Back button */}
-      <Link to="/recruiter/search" className="inline-flex items-center gap-2 text-xs font-mono text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="w-4 h-4" />
-        <span>Back to Candidate Search</span>
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
+      <Link
+        to="/recruiter/search"
+        className="inline-flex items-center gap-2 min-h-[44px] text-xs font-mono text-muted-foreground hover:text-foreground"
+      >
+        <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+        <span>Back to Talent Search</span>
       </Link>
 
-      {/* Header Profile Card */}
-      <Card className="p-8 space-y-6">
+      <Card className="p-6 sm:p-8 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 pb-6 border-b border-border">
           <div className="space-y-2">
-            <div className="flex items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded text-xs font-mono bg-accent text-accent-foreground font-bold">
-                VERIFIED TALENT
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="success">
+                <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Verified talent dossier</span>
+              </Badge>
+              <span className="text-xs font-mono text-muted-foreground">
+                {student.profile?.institution || 'Independent candidate'}
               </span>
-              <span className="text-xs font-mono text-muted-foreground">{student.profile?.institution || 'Student'}</span>
             </div>
             <h1 className="text-3xl sm:text-4xl font-bold font-display text-foreground">
               {student.name}
             </h1>
             <p className="text-xs font-mono text-muted-foreground flex items-center gap-2">
-              <Mail className="w-3.5 h-3.5" />
+              <Mail className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{student.email}</span>
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             <Button
               variant="outline"
               size="sm"
               onClick={downloadCandidateSummary}
               icon={<Download className="w-3.5 h-3.5" />}
             >
-              Export JSON Summary
+              Export JSON summary
             </Button>
             <a href={`mailto:${student.email}`}>
               <Button variant="primary" size="sm" icon={<Mail className="w-3.5 h-3.5" />}>
-                Contact Candidate
+                Contact candidate
               </Button>
             </a>
           </div>
         </div>
 
         {student.profile?.bio && (
-          <p className="text-sm text-muted-foreground leading-relaxed">
+          <p className="text-sm text-muted-foreground leading-relaxed max-w-[75ch]">
             {student.profile.bio}
           </p>
         )}
 
-        {/* Skill Statistics */}
-        <div className="space-y-3 pt-2">
-          <span className="text-xs font-mono text-muted-foreground uppercase">Verified Skill Portfolio</span>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {skillStatistics?.map((s, idx) => (
-              <div key={idx} className="p-3.5 rounded-xl bg-surface-secondary border border-border">
-                <span className="text-xs font-mono text-foreground font-medium block">{s.skill}</span>
-                <span className="text-2xl font-bold font-mono text-accent">{Math.round(s.averageScore)}%</span>
-                <span className="text-[10px] font-mono text-muted-foreground block mt-0.5">
-                  {s.verificationCount} task(s)
-                </span>
-              </div>
-            ))}
-          </div>
+        <div className="space-y-3 pt-1">
+          <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+            Verified skill benchmarks
+          </h2>
+          {(!skillStatistics || skillStatistics.length === 0) ? (
+            <p className="text-sm text-muted-foreground">No skill statistics recorded yet.</p>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {skillStatistics.map((s, idx) => {
+                const avg = Math.round(s.averageScore);
+                const band = getScoreBand(avg);
+                return (
+                  <div
+                    key={idx}
+                    className="p-3.5 rounded-lg bg-surface-secondary border border-border space-y-1"
+                  >
+                    <span className="text-xs font-mono text-foreground font-semibold block">
+                      {s.skill}
+                    </span>
+                    <span className={`text-2xl font-bold font-mono tabular-nums block ${band.textClass}`}>
+                      {avg}%
+                    </span>
+                    <span className="text-[11px] font-mono text-muted-foreground block">
+                      {band.label} · {s.verificationCount} task(s)
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </Card>
 
-      {/* Verified Task History */}
       <div className="space-y-4">
-        <h2 className="text-xl font-bold font-display text-foreground">Verified Task Performance</h2>
-        <div className="space-y-4">
-          {verifications?.map((v) => (
-            <Card key={v._id} className="p-6 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div>
-                  <h3 className="font-bold font-display text-lg text-foreground">{v.taskId?.title}</h3>
-                  <span className="text-xs font-mono text-muted-foreground">
-                    Verified on {new Date(v.verifiedAt).toLocaleDateString()}
-                  </span>
-                </div>
-                <div className="text-right">
-                  <span className="text-2xl font-bold font-mono text-accent">{v.overallScore}</span>
-                  <span className="text-xs font-mono text-muted-foreground">/100</span>
-                </div>
-              </div>
+        <h2 className="text-xl font-bold font-display text-foreground">
+          Verified task history ({verifications?.length || 0})
+        </h2>
+        {(!verifications || verifications.length === 0) ? (
+          <Card className="p-8 text-center text-sm text-muted-foreground">
+            No completed evaluations recorded for this candidate yet.
+          </Card>
+        ) : (
+          <div className="space-y-4">
+            {verifications.map((v) => {
+              const band = getScoreBand(v.overallScore);
+              return (
+                <Card key={v._id} className="p-6 space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <h3 className="font-bold font-display text-lg text-foreground">
+                        {v.taskId?.title || 'Challenge'}
+                      </h3>
+                      <span className="text-xs font-mono text-muted-foreground">
+                        Verified {new Date(v.verifiedAt).toLocaleDateString()} · Provider:{' '}
+                        {(v.evaluationProvider || 'azure').toUpperCase()}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge variant={band.badgeVariant}>
+                        {band.label} ({v.overallScore}/100)
+                      </Badge>
+                    </div>
+                  </div>
 
-              {v.resumeBullet && (
-                <div className="p-3.5 rounded-xl bg-surface-secondary border border-border text-xs text-foreground italic">
-                  "{v.resumeBullet}"
-                </div>
-              )}
+                  {v.resumeBullet && (
+                    <blockquote className="p-3.5 rounded-lg bg-surface-secondary border-l-2 border-accent text-sm font-serif text-foreground">
+                      “{v.resumeBullet}”
+                    </blockquote>
+                  )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                <div className="space-y-1">
-                  <span className="font-bold text-emerald-400 font-mono">Strengths:</span>
-                  <ul className="list-disc list-inside text-muted-foreground space-y-0.5">
-                    {v.strengths?.slice(0, 3).map((st, i) => <li key={i}>{st}</li>)}
-                  </ul>
-                </div>
-                <div className="space-y-1">
-                  <span className="font-bold text-amber-400 font-mono">Areas to improve:</span>
-                  <ul className="list-disc list-inside text-muted-foreground space-y-0.5">
-                    {v.weaknesses?.slice(0, 3).map((wk, i) => <li key={i}>{wk}</li>)}
-                  </ul>
-                </div>
-              </div>
-            </Card>
-          ))}
-        </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                    <div className="space-y-1">
+                      <span className="font-bold text-verified font-mono block">Strengths</span>
+                      <ul className="list-disc list-inside text-muted-foreground space-y-0.5">
+                        {v.strengths?.slice(0, 3).map((st, i) => (
+                          <li key={i}>{st}</li>
+                        ))}
+                      </ul>
+                    </div>
+                    <div className="space-y-1">
+                      <span className="font-bold text-[#854D0E] dark:text-[#FBBF24] font-mono block">
+                        Areas to improve
+                      </span>
+                      <ul className="list-disc list-inside text-muted-foreground space-y-0.5">
+                        {v.weaknesses?.slice(0, 3).map((wk, i) => (
+                          <li key={i}>{wk}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+        )}
       </div>
-
     </div>
   );
 };

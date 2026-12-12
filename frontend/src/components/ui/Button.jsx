@@ -4,43 +4,48 @@ import { cn } from '../../lib/utils';
 export const Button = React.forwardRef(({
   children,
   className,
-  variant = 'primary', // 'primary', 'secondary', 'outline', 'ghost', 'accent'
-  size = 'md', // 'sm', 'md', 'lg'
+  variant = 'primary',
+  size = 'md',
   disabled = false,
   loading = false,
   icon,
+  type = 'button',
   ...props
 }, ref) => {
-  const baseStyles = "inline-flex items-center justify-center font-medium transition-all duration-200 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50 disabled:pointer-events-none active:scale-[0.98]";
-  
+  const isIconOnly = !children && Boolean(icon);
+
+  const baseStyles =
+    'inline-flex items-center justify-center font-medium rounded-lg select-none cursor-pointer touch-manipulation transition-colors transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-50 disabled:pointer-events-none active:scale-[0.99]';
+
   const variants = {
-    primary: "bg-accent text-accent-foreground hover:bg-accent-hover font-semibold shadow-glow-sm hover:shadow-glow-accent",
-    secondary: "bg-surface-secondary text-foreground hover:bg-muted border border-border",
-    outline: "border border-border/80 text-foreground hover:bg-surface-secondary hover:border-accent/50",
-    ghost: "text-muted-foreground hover:text-foreground hover:bg-surface-secondary",
-    danger: "bg-destructive/10 text-destructive border border-destructive/20 hover:bg-destructive/20",
+    primary: 'bg-accent text-accent-foreground hover:bg-accent-hover font-semibold shadow-sm',
+    secondary: 'bg-surface-secondary text-foreground hover:bg-muted border border-border',
+    outline: 'bg-surface border border-border text-foreground hover:bg-surface-secondary hover:border-foreground/30',
+    ghost: 'text-muted-foreground hover:text-foreground hover:bg-surface-secondary',
+    danger: 'bg-[#B42318]/10 text-[#B42318] dark:bg-[#F87171]/15 dark:text-[#F87171] border border-[#B42318]/30 dark:border-[#F87171]/30 hover:bg-[#B42318]/15 dark:hover:bg-[#F87171]/25',
   };
 
   const sizes = {
-    sm: "text-xs px-3 py-1.5 gap-1.5",
-    md: "text-sm px-4 py-2.5 gap-2",
-    lg: "text-base px-6 py-3.5 gap-2.5 rounded-2xl",
+    sm: isIconOnly ? 'min-h-[44px] min-w-[44px] p-2' : 'min-h-[44px] text-xs px-3.5 py-2 gap-1.5',
+    md: isIconOnly ? 'min-h-[44px] min-w-[44px] p-2.5' : 'min-h-[44px] text-sm px-4 py-2.5 gap-2',
+    lg: isIconOnly ? 'min-h-[48px] min-w-[48px] p-3' : 'min-h-[48px] text-base px-6 py-3 gap-2.5 rounded-xl',
   };
 
   return (
     <button
       ref={ref}
+      type={type}
       disabled={disabled || loading}
-      className={cn(baseStyles, variants[variant], sizes[size], className)}
+      className={cn(baseStyles, variants[variant] || variants.primary, sizes[size] || sizes.md, className)}
       {...props}
     >
       {loading ? (
-        <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
-          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+        <svg className="animate-spin h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
         </svg>
       ) : icon ? (
-        <span className="shrink-0">{icon}</span>
+        <span className="shrink-0" aria-hidden="true">{icon}</span>
       ) : null}
       {children}
     </button>
@@ -48,4 +53,3 @@ export const Button = React.forwardRef(({
 });
 
 Button.displayName = 'Button';
-

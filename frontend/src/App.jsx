@@ -1,5 +1,6 @@
 import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
+import { MotionConfig } from 'framer-motion';
 import { Toaster } from 'sonner';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
@@ -36,13 +37,14 @@ const LegacyRecruiterDashboardRedirect = () => {
 
 function App() {
   return (
-    <ThemeProvider>
-      <AuthProvider>
-        <div className="min-h-screen bg-background text-foreground transition-colors">
-          <Navbar />
-          <CommandPalette />
-          
-          <main className="pt-4">
+    <MotionConfig reducedMotion="user">
+      <ThemeProvider>
+        <AuthProvider>
+          <div className="min-h-screen bg-background text-foreground overflow-x-clip">
+            <Navbar />
+            <CommandPalette />
+
+            <main id="main-content" className="pt-20 pb-12">
             <Routes>
               {/* Public Routes */}
               <Route path="/" element={<Landing />} />
@@ -151,20 +153,21 @@ function App() {
             </Routes>
           </main>
 
-          <Toaster 
-            position="top-right" 
-            theme="system" 
-            richColors 
-            toastOptions={{
-              style: {
-                borderRadius: '16px',
-                fontFamily: 'Inter, sans-serif',
-              }
-            }} 
-          />
-        </div>
-      </AuthProvider>
-    </ThemeProvider>
+            <Toaster
+              position="top-right"
+              theme="system"
+              richColors
+              toastOptions={{
+                style: {
+                  borderRadius: '10px',
+                  fontFamily: 'Public Sans, sans-serif',
+                }
+              }}
+            />
+          </div>
+        </AuthProvider>
+      </ThemeProvider>
+    </MotionConfig>
   );
 }
 

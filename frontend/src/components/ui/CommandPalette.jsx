@@ -3,17 +3,18 @@ import { useNavigate } from 'react-router-dom';
 import { Command } from 'cmdk';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
-import { 
-  Search, 
-  Home, 
-  Briefcase, 
-  LayoutDashboard, 
-  Users, 
-  Moon, 
-  Sun, 
-  LogOut, 
-  PlusCircle, 
-  Code 
+import {
+  Search,
+  Home,
+  Briefcase,
+  LayoutDashboard,
+  Users,
+  Moon,
+  Sun,
+  LogOut,
+  PlusCircle,
+  ShieldCheck,
+  X,
 } from 'lucide-react';
 
 export const CommandPalette = () => {
@@ -26,7 +27,9 @@ export const CommandPalette = () => {
     const down = (e) => {
       if ((e.key === 'k' || e.key === 'K') && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
-        setOpen((open) => !open);
+        setOpen((prev) => !prev);
+      } else if (e.key === 'Escape') {
+        setOpen(false);
       }
     };
     document.addEventListener('keydown', down);
@@ -41,52 +44,67 @@ export const CommandPalette = () => {
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-24 px-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
-      <div 
-        className="w-full max-w-xl rounded-2xl bg-surface border border-border shadow-2xl overflow-hidden"
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Command palette"
+      className="fixed inset-0 z-50 flex items-start justify-center pt-20 px-4 bg-black/50 backdrop-blur-sm"
+      onClick={() => setOpen(false)}
+    >
+      <div
+        className="w-full max-w-xl rounded-xl bg-surface border border-border shadow-elevated overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <Command className="w-full">
-          <div className="flex items-center px-4 border-b border-border">
-            <Search className="w-4 h-4 text-muted-foreground mr-3" />
+          <div className="flex items-center px-4 border-b border-border gap-2 focus-within:ring-2 focus-within:ring-inset focus-within:ring-accent-text">
+            <Search className="w-4 h-4 text-muted-foreground shrink-0" aria-hidden="true" />
             <Command.Input
               autoFocus
-              placeholder="Type a command or search..."
-              className="w-full py-4 bg-transparent text-foreground placeholder:text-muted-foreground outline-none text-sm font-sans"
+              placeholder="Jump to a page or action…"
+              aria-label="Search commands"
+              className="w-full py-3.5 bg-transparent text-foreground placeholder:text-muted-foreground outline-none text-sm"
             />
-            <kbd className="text-[10px] font-mono bg-surface-secondary px-2 py-0.5 rounded text-muted-foreground border border-border">
-              ESC
-            </kbd>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              aria-label="Close command palette"
+              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-muted-foreground hover:text-foreground cursor-pointer"
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
+            </button>
           </div>
 
-          <Command.List className="max-h-80 overflow-y-auto p-2 space-y-1">
+          <Command.List className="max-h-80 overflow-y-auto p-2 space-y-1 overscroll-contain">
             <Command.Empty className="py-6 text-center text-sm text-muted-foreground">
-              No results found.
+              No matching commands found.
             </Command.Empty>
 
-            <Command.Group heading="Navigation" className="text-xs font-mono text-muted-foreground px-2 py-1.5 uppercase tracking-wider">
+            <Command.Group
+              heading="Navigation"
+              className="text-xs font-medium text-muted-foreground px-2 py-1.5"
+            >
               <Command.Item
                 onSelect={() => runCommand(() => navigate('/'))}
-                className="flex items-center gap-3 px-3 py-2 rounded-xl text-sm text-foreground hover:bg-surface-secondary cursor-pointer"
+                className="flex items-center gap-3 min-h-[44px] px-3 rounded-lg text-sm text-foreground aria-selected:bg-surface-secondary cursor-pointer"
               >
-                <Home className="w-4 h-4 text-accent" />
-                <span>Home Page</span>
+                <Home className="w-4 h-4 text-accent-text shrink-0" aria-hidden="true" />
+                <span>Home</span>
               </Command.Item>
 
               <Command.Item
                 onSelect={() => runCommand(() => navigate('/tasks'))}
-                className="flex items-center gap-3 px-3 py-2 rounded-xl text-sm text-foreground hover:bg-surface-secondary cursor-pointer"
+                className="flex items-center gap-3 min-h-[44px] px-3 rounded-lg text-sm text-foreground aria-selected:bg-surface-secondary cursor-pointer"
               >
-                <Briefcase className="w-4 h-4 text-accent" />
-                <span>Task Marketplace</span>
+                <Briefcase className="w-4 h-4 text-accent-text shrink-0" aria-hidden="true" />
+                <span>Challenge Directory</span>
               </Command.Item>
 
               {user?.role === 'student' && (
                 <Command.Item
                   onSelect={() => runCommand(() => navigate('/dashboard'))}
-                  className="flex items-center gap-3 px-3 py-2 rounded-xl text-sm text-foreground hover:bg-surface-secondary cursor-pointer"
+                  className="flex items-center gap-3 min-h-[44px] px-3 rounded-lg text-sm text-foreground aria-selected:bg-surface-secondary cursor-pointer"
                 >
-                  <LayoutDashboard className="w-4 h-4 text-accent" />
+                  <LayoutDashboard className="w-4 h-4 text-accent-text shrink-0" aria-hidden="true" />
                   <span>Student Dashboard</span>
                 </Command.Item>
               )}
@@ -95,23 +113,23 @@ export const CommandPalette = () => {
                 <>
                   <Command.Item
                     onSelect={() => runCommand(() => navigate('/evaluator/dashboard'))}
-                    className="flex items-center gap-3 px-3 py-2 rounded-xl text-sm text-foreground hover:bg-surface-secondary cursor-pointer"
+                    className="flex items-center gap-3 min-h-[44px] px-3 rounded-lg text-sm text-foreground aria-selected:bg-surface-secondary cursor-pointer"
                   >
-                    <LayoutDashboard className="w-4 h-4 text-accent" />
+                    <LayoutDashboard className="w-4 h-4 text-accent-text shrink-0" aria-hidden="true" />
                     <span>Evaluator Dashboard</span>
                   </Command.Item>
                   <Command.Item
                     onSelect={() => runCommand(() => navigate('/evaluator/tasks/new'))}
-                    className="flex items-center gap-3 px-3 py-2 rounded-xl text-sm text-foreground hover:bg-surface-secondary cursor-pointer"
+                    className="flex items-center gap-3 min-h-[44px] px-3 rounded-lg text-sm text-foreground aria-selected:bg-surface-secondary cursor-pointer"
                   >
-                    <PlusCircle className="w-4 h-4 text-accent" />
-                    <span>Create New Task</span>
+                    <PlusCircle className="w-4 h-4 text-accent-text shrink-0" aria-hidden="true" />
+                    <span>Create New Challenge</span>
                   </Command.Item>
                   <Command.Item
                     onSelect={() => runCommand(() => navigate('/recruiter/search'))}
-                    className="flex items-center gap-3 px-3 py-2 rounded-xl text-sm text-foreground hover:bg-surface-secondary cursor-pointer"
+                    className="flex items-center gap-3 min-h-[44px] px-3 rounded-lg text-sm text-foreground aria-selected:bg-surface-secondary cursor-pointer"
                   >
-                    <Users className="w-4 h-4 text-accent" />
+                    <Users className="w-4 h-4 text-accent-text shrink-0" aria-hidden="true" />
                     <span>Talent Search</span>
                   </Command.Item>
                 </>
@@ -121,56 +139,63 @@ export const CommandPalette = () => {
                 <>
                   <Command.Item
                     onSelect={() => runCommand(() => navigate('/admin/dashboard'))}
-                    className="flex items-center gap-3 px-3 py-2 rounded-xl text-sm text-foreground hover:bg-surface-secondary cursor-pointer"
+                    className="flex items-center gap-3 min-h-[44px] px-3 rounded-lg text-sm text-foreground aria-selected:bg-surface-secondary cursor-pointer"
                   >
-                    <LayoutDashboard className="w-4 h-4 text-accent" />
-                    <span>Admin Panel</span>
+                    <LayoutDashboard className="w-4 h-4 text-accent-text shrink-0" aria-hidden="true" />
+                    <span>Admin Console</span>
                   </Command.Item>
                   <Command.Item
                     onSelect={() => runCommand(() => navigate('/recruiter/search'))}
-                    className="flex items-center gap-3 px-3 py-2 rounded-xl text-sm text-foreground hover:bg-surface-secondary cursor-pointer"
+                    className="flex items-center gap-3 min-h-[44px] px-3 rounded-lg text-sm text-foreground aria-selected:bg-surface-secondary cursor-pointer"
                   >
-                    <Users className="w-4 h-4 text-accent" />
+                    <Users className="w-4 h-4 text-accent-text shrink-0" aria-hidden="true" />
                     <span>Talent Search</span>
                   </Command.Item>
                 </>
               )}
             </Command.Group>
 
-            <Command.Group heading="Preferences & Actions" className="text-xs font-mono text-muted-foreground px-2 py-1.5 uppercase tracking-wider">
+            <Command.Group
+              heading="Preferences"
+              className="text-xs font-medium text-muted-foreground px-2 py-1.5"
+            >
               <Command.Item
                 onSelect={() => runCommand(toggleTheme)}
-                className="flex items-center gap-3 px-3 py-2 rounded-xl text-sm text-foreground hover:bg-surface-secondary cursor-pointer"
+                className="flex items-center gap-3 min-h-[44px] px-3 rounded-lg text-sm text-foreground aria-selected:bg-surface-secondary cursor-pointer"
               >
-                {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-blue-400" />}
-                <span>Toggle Theme ({theme === 'dark' ? 'Light Mode' : 'Dark Mode'})</span>
+                {theme === 'dark' ? (
+                  <Sun className="w-4 h-4 text-[#FBBF24] shrink-0" aria-hidden="true" />
+                ) : (
+                  <Moon className="w-4 h-4 text-accent-text shrink-0" aria-hidden="true" />
+                )}
+                <span>Switch to {theme === 'dark' ? 'Light' : 'Dark'} Theme</span>
               </Command.Item>
 
               {user && (
                 <Command.Item
-                  onSelect={() => runCommand(() => { logout(); navigate('/'); })}
-                  className="flex items-center gap-3 px-3 py-2 rounded-xl text-sm text-destructive hover:bg-destructive/10 cursor-pointer"
+                  onSelect={() =>
+                    runCommand(() => {
+                      logout();
+                      navigate('/');
+                    })
+                  }
+                  className="flex items-center gap-3 min-h-[44px] px-3 rounded-lg text-sm text-[#B42318] dark:text-[#F87171] aria-selected:bg-[#B42318]/10 cursor-pointer"
                 >
-                  <LogOut className="w-4 h-4" />
-                  <span>Log Out</span>
+                  <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Sign out</span>
                 </Command.Item>
               )}
             </Command.Group>
           </Command.List>
 
-          <div className="p-3 border-t border-border bg-surface-secondary/50 flex items-center justify-between text-xs text-muted-foreground font-mono">
-            <span>Navigation: ↑ ↓ Enter</span>
-            <span className="flex items-center gap-1.5">
-              <Code className="w-3.5 h-3.5 text-accent" /> SkillGuard v2.0
+          <div className="px-4 py-2.5 border-t border-border bg-surface-secondary flex items-center justify-between text-xs text-muted-foreground font-mono">
+            <span>↑ ↓ to navigate · Enter to open · Esc to close</span>
+            <span className="inline-flex items-center gap-1.5">
+              <ShieldCheck className="w-3.5 h-3.5 text-verified" aria-hidden="true" /> SkillGuard
             </span>
           </div>
         </Command>
       </div>
-      <div 
-        className="fixed inset-0 -z-10" 
-        onClick={() => setOpen(false)}
-      />
     </div>
   );
 };
-
