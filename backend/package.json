@@ -4,6 +4,9 @@
   "description": "Backend for WorkMark - AI-powered skill verification platform",
   "main": "server.js",
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "start": "node server.js",
     "dev": "nodemon server.js",

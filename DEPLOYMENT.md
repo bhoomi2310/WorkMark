@@ -39,19 +39,21 @@ This guide covers deploying the **SkillGuard** frontend to Vercel and the backen
 2. Select your repository.
 3. Configure settings:
    - **Root Directory**: `backend`
-   - **Runtime**: `Node`
-   - **Build Command**: `npm install`
-   - **Start Command**: `npm start`
-4. Add environment variables from `backend/.env.example`:
+   - **Runtime**: `Docker`
+   - **Dockerfile Path**: `./Dockerfile`
+   - **Docker Build Context Directory**: `.` (relative to `backend`)
+   - **Docker Command**: leave blank to use the Dockerfile command
+4. Set environment variables in Render at runtime. Use `backend/.env.example` as the variable reference and keep the actual values out of the build context:
    - `NODE_ENV`: `production`
    - `FRONTEND_URL`: `https://your-frontend.vercel.app`
    - `MONGODB_URI`: `your-mongodb-atlas-uri`
    - `JWT_SECRET`: `your-random-32-character-secret`
-   - `AI_MOCK`: `false` (or `true` if evaluating with demo fixtures)
+   - `AI_MOCK`: `false`
    - `AZURE_OPENAI_ENDPOINT`: `https://your-resource.openai.azure.com/`
    - `AZURE_OPENAI_API_KEY`: `your-azure-key`
    - `AZURE_OPENAI_DEPLOYMENT_NAME`: `gpt-4o`
    - `AZURE_OPENAI_API_VERSION`: `2024-08-01-preview`
+   - `AI_PROVIDER_ORDER`: supply runtime credentials for every provider in the configured order (defaults to Azure, Gemini, and Nemotron).
 
 ### Option B: Vercel Serverless Functions
 
