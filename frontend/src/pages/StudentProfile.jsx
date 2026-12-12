@@ -5,7 +5,7 @@ import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { getScoreBand } from '../lib/scoreBands';
-import { ArrowLeft, Mail, Download, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Mail, Download } from 'lucide-react';
 import { toast } from 'sonner';
 
 const StudentProfile = () => {
@@ -37,7 +37,7 @@ const StudentProfile = () => {
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `skillguard-${id}-summary.json`;
+      a.download = `workmark-${id}-summary.json`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -83,15 +83,9 @@ const StudentProfile = () => {
       <Card className="p-6 sm:p-8 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 pb-6 border-b border-border">
           <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="success">
-                <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Verified talent dossier</span>
-              </Badge>
-              <span className="text-xs font-mono text-muted-foreground">
-                {student.profile?.institution || 'Independent candidate'}
-              </span>
-            </div>
+            <span className="text-xs font-mono text-muted-foreground block">
+              {student.profile?.institution || 'Independent candidate'}
+            </span>
             <h1 className="text-3xl sm:text-4xl font-bold font-display text-foreground">
               {student.name}
             </h1>

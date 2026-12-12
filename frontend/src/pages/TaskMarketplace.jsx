@@ -25,7 +25,7 @@ const TaskMarketplace = () => {
   const [skill, setSkill] = useState('');
   const [savedTasks, setSavedTasks] = useState(() => {
     try {
-      return JSON.parse(localStorage.getItem('skillguard_saved_tasks') || '[]');
+      return JSON.parse(localStorage.getItem('workmark_saved_tasks') || localStorage.getItem('skillguard_saved_tasks') || '[]');
     } catch {
       return [];
     }
@@ -64,7 +64,7 @@ const TaskMarketplace = () => {
       toast.success('Challenge saved');
     }
     setSavedTasks(updated);
-    localStorage.setItem('skillguard_saved_tasks', JSON.stringify(updated));
+    localStorage.setItem('workmark_saved_tasks', JSON.stringify(updated));
   };
 
   const clearFilters = () => {
@@ -209,7 +209,7 @@ const TaskMarketplace = () => {
           {filteredTasks.map((task) => {
             const isSaved = savedTasks.includes(task._id);
             const providerName =
-              task.providerId?.profile?.company || task.providerId?.name || 'SkillGuard Partner';
+              task.providerId?.profile?.company || task.providerId?.name || 'WorkMark Partner';
 
             return (
               <Card key={task._id} interactive className="h-full flex flex-col justify-between p-6">

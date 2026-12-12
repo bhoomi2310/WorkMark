@@ -5,7 +5,7 @@ import Logo from '../components/Logo';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { getScoreBand, RUBRIC_DIMENSIONS } from '../lib/scoreBands';
-import { ShieldCheck, Printer, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { Printer, ArrowRight, CheckCircle2 } from 'lucide-react';
 
 const PublicVerify = () => {
   const { id } = useParams();
@@ -43,7 +43,7 @@ const PublicVerify = () => {
         <h1 className="text-2xl font-bold font-display text-foreground">Verification record not found</h1>
         <p className="text-sm text-muted-foreground">{error}</p>
         <Link to="/" className="inline-block">
-          <Button variant="outline">Return to SkillGuard</Button>
+          <Button variant="outline">Return to WorkMark</Button>
         </Link>
       </div>
     );
@@ -76,17 +76,13 @@ const PublicVerify = () => {
 
       {/* Archival Credential Certificate */}
       <article
-        aria-label="Verified SkillGuard Credential Certificate"
+        aria-label="Verified WorkMark Credential Certificate"
         className="rounded-xl bg-surface border-2 border-foreground/20 p-2 shadow-elevated"
       >
         <div className="rounded-lg border border-border p-6 sm:p-10 space-y-8">
           {/* Certificate Masthead */}
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-6 pb-6 border-b border-border">
             <div className="space-y-2">
-              <div className="inline-flex items-center gap-2 text-xs font-mono text-verified font-semibold">
-                <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-                <span>SkillGuard Verified Code Credential</span>
-              </div>
               <h1 className="font-serif font-bold text-3xl sm:text-4xl text-foreground leading-tight">
                 {submission.taskId?.title || 'Verified Engineering Assessment'}
               </h1>

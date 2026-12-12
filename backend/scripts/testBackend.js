@@ -6,7 +6,7 @@ dotenv.config();
 
 const testBackend = async () => {
   try {
-    console.log('🛡️  Testing SkillGuard Backend Configuration...\n');
+    console.log('Testing WorkMark Backend Configuration...\n');
 
     // Test environment variables
     console.log('📋 Checking Environment Variables:');
@@ -58,7 +58,7 @@ const testBackend = async () => {
       console.log('     (Ensure your local mongod is running or paste your MongoDB Atlas URI in backend/.env)');
     }
 
-    console.log('\n✅ SkillGuard backend test checklist completed!');
+    console.log('\n✅ WorkMark backend test checklist completed!');
     process.exit(0);
   } catch (error) {
     console.error('\n❌ Backend test failed:', error.message);

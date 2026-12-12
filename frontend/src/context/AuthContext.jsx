@@ -74,6 +74,18 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const linkedinLogin = async (code, state, redirectUri) => {
+    try {
+      const response = await authService.linkedinAuth(code, state, redirectUri);
+      localStorage.setItem('token', response.token);
+      setUser(response);
+      return response;
+    } catch (error) {
+      console.error('LinkedIn login error:', error);
+      throw error;
+    }
+  };
+
   const logout = () => {
     localStorage.removeItem('token');
     setUser(null);
@@ -84,6 +96,7 @@ export const AuthProvider = ({ children }) => {
     login,
     register,
     googleLogin,
+    linkedinLogin,
     logout,
     loading,
     fetchUser,

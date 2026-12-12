@@ -12,7 +12,7 @@ class GitHubService {
 
   getHeaders() {
     const headers = {
-      'User-Agent': 'SkillGuard-Code-Verifier/2.0',
+      'User-Agent': 'WorkMark-Code-Verifier/2.0',
       'Accept': 'application/vnd.github.v3+json',
     };
     if (this.token && this.token !== 'optional-github-token') {

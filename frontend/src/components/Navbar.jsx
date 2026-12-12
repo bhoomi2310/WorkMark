@@ -61,7 +61,7 @@ const Navbar = () => {
         <Link
           to="/"
           className="flex items-center min-h-[44px] rounded-lg px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text"
-          aria-label="SkillGuard home"
+          aria-label="WorkMark home"
         >
           <Logo className="w-8 h-8" showText={true} />
         </Link>

@@ -7,11 +7,13 @@ import { ThemeProvider } from './context/ThemeContext';
 import PrivateRoute from './components/PrivateRoute';
 import Navbar from './components/Navbar';
 import { CommandPalette } from './components/ui/CommandPalette';
+import ChatWidget from './components/ChatWidget';
 
 // Pages
 import Landing from './pages/Landing';
 import Login from './pages/Login';
 import Register from './pages/Register';
+import LinkedInCallback from './pages/LinkedInCallback';
 import Onboarding from './pages/Onboarding';
 import StudentDashboard from './pages/StudentDashboard';
 import TaskMarketplace from './pages/TaskMarketplace';
@@ -50,6 +52,7 @@ function App() {
               <Route path="/" element={<Landing />} />
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Register />} />
+              <Route path="/auth/linkedin/callback" element={<LinkedInCallback />} />
               <Route path="/tasks" element={<TaskMarketplace />} />
               <Route path="/tasks/:id" element={<TaskDetail />} />
               <Route path="/verify/:id" element={<PublicVerify />} />
@@ -152,6 +155,8 @@ function App() {
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </main>
+
+            <ChatWidget />
 
             <Toaster
               position="top-right"

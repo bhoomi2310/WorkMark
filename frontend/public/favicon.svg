@@ -1,10 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <rect width="64" height="64" rx="16" fill="#0B0B0F"/>
-  <rect x="0.5" y="0.5" width="63" height="63" rx="15.5" stroke="#26262B" stroke-width="1"/>
-  <!-- SkillGuard Shield & Spark Mark -->
-  <path d="M32 10L48 18V32C48 42.5 41.2 50.8 32 54C22.8 50.8 16 42.5 16 32V18L32 10Z" fill="#141419" stroke="#C6F432" stroke-width="2.5" stroke-linejoin="round"/>
-  <!-- Core verification node -->
-  <circle cx="32" cy="30" r="5" fill="#C6F432"/>
-  <path d="M25 38L30 43L40 25" stroke="#C6F432" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect width="64" height="64" rx="14" fill="#0F4C81"/>
+  <rect x="4" y="4" width="56" height="56" rx="10" stroke="#E8F0F8" stroke-opacity="0.28" stroke-width="1.5"/>
+  <!-- WorkMark geometric W + verification mark -->
+  <path d="M13 21L21 44L29.5 26L37.5 44L51 19" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="51" cy="19" r="4.5" fill="#34D399"/>
 </svg>
-

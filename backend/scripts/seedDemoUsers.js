@@ -53,7 +53,7 @@ const seedDatabase = async () => {
       role: 'admin',
       onboardingCompleted: true,
       profile: {
-        company: 'SkillGuard Platform',
+        company: 'WorkMark Platform',
         bio: 'Platform Administrator',
         location: 'Remote',
       },
@@ -240,7 +240,7 @@ const seedDatabase = async () => {
     await sub1.save();
 
     console.log('\n===============================================');
-    console.log('✅ SkillGuard Database Seeded Successfully!');
+    console.log('✅ WorkMark Database Seeded Successfully!');
     console.log('===============================================');
     console.log('DEMO ACCOUNTS:');
     console.log('  👨‍💻 Student:   student@demo.com   / demo123');

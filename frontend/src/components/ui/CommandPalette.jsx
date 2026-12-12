@@ -13,7 +13,7 @@ import {
   Sun,
   LogOut,
   PlusCircle,
-  ShieldCheck,
+  CheckCircle2,
   X,
 } from 'lucide-react';
 
@@ -191,7 +191,7 @@ export const CommandPalette = () => {
           <div className="px-4 py-2.5 border-t border-border bg-surface-secondary flex items-center justify-between text-xs text-muted-foreground font-mono">
             <span>↑ ↓ to navigate · Enter to open · Esc to close</span>
             <span className="inline-flex items-center gap-1.5">
-              <ShieldCheck className="w-3.5 h-3.5 text-verified" aria-hidden="true" /> SkillGuard
+              <CheckCircle2 className="w-3.5 h-3.5 text-verified" aria-hidden="true" /> WorkMark
             </span>
           </div>
         </Command>

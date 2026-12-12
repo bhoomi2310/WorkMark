@@ -1,4 +1,4 @@
-# Design System — SkillGuard (Archival Technical Registry)
+# Design System — WorkMark (Archival Technical Registry)
 
 ## Visual World & Color Tokens
 

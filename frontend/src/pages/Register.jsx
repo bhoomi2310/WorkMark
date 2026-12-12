@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import Logo from '../components/Logo';
+import OAuthButtons from '../components/OAuthButtons';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { User, Mail, Lock, GraduationCap, ClipboardCheck, Shield } from 'lucide-react';
@@ -245,6 +246,8 @@ const Register = () => {
               {loading ? 'Creating account…' : 'Create account'}
             </Button>
           </form>
+
+          <OAuthButtons role={formData.role} mode="signup" />
 
           <p className="text-center text-xs text-muted-foreground pt-2 border-t border-border">
             Already registered?{' '}

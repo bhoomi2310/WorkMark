@@ -14,7 +14,7 @@ web
 
 ## Product Purpose
 
-WorkMark (branded **SkillGuard**) replaces self-reported resume bullet points with evidence-backed proof of engineering competence. Submitted code is inspected and graded against deterministic 7-dimension rubrics, producing auditable scorecards, factual resume bullets, and publicly verifiable credential certificates.
+WorkMark replaces self-reported resume bullet points with evidence-backed proof of engineering competence. Submitted code is inspected and graded against deterministic 7-dimension rubrics, producing auditable scorecards, factual resume bullets, and publicly verifiable credential certificates.
 
 ## Positioning
 
@@ -34,6 +34,6 @@ Every verified score is tied to concrete file-level code evidence, a 7-dimension
 
 ## Brand Commitments
 
-- Name: **SkillGuard** (repository: WorkMark).
+- Name: **WorkMark**.
 - Tone: Credible, authoritative, plain-spoken, evidence-first. No hype or fabricated claims.
 

@@ -5,13 +5,15 @@ import {
   login,
   getMe,
   updateProfile,
+  getOAuthProviders,
   googleAuth,
+  getLinkedInAuthUrl,
+  linkedinAuth,
 } from '../controllers/authController.js';
 import { protect } from '../middleware/auth.js';
 
 const router = express.Router();
 
-// Validation rules
 const registerValidation = [
   body('name').trim().notEmpty().withMessage('Name is required'),
   body('email').isEmail().withMessage('Please provide a valid email'),
@@ -30,9 +32,11 @@ const loginValidation = [
 
 router.post('/register', registerValidation, register);
 router.post('/login', loginValidation, login);
+router.get('/providers', getOAuthProviders);
 router.post('/google', googleAuth);
+router.get('/linkedin/url', getLinkedInAuthUrl);
+router.post('/linkedin', linkedinAuth);
 router.get('/me', protect, getMe);
 router.put('/profile', protect, updateProfile);
 
 export default router;
-

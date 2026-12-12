@@ -27,7 +27,7 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (!error.response) {
-      return Promise.reject(new Error('Unable to connect to SkillGuard API. Please ensure backend is running.'));
+      return Promise.reject(new Error('Unable to connect to WorkMark API. Please ensure backend is running.'));
     }
 
     if (error.response?.status === 401) {
@@ -51,11 +51,23 @@ export const authService = {
     api.post('/auth/login', { email, password }).then((res) => res.data),
   register: (userData) =>
     api.post('/auth/register', userData).then((res) => res.data),
+  getOAuthProviders: () =>
+    api.get('/auth/providers').then((res) => res.data),
   googleAuth: (token, role) =>
     api.post('/auth/google', { token, role }).then((res) => res.data),
+  getLinkedInUrl: (role, redirectUri) =>
+    api.get('/auth/linkedin/url', { params: { role, redirectUri } }).then((res) => res.data),
+  linkedinAuth: (code, state, redirectUri) =>
+    api.post('/auth/linkedin', { code, state, redirectUri }).then((res) => res.data),
   getMe: () => api.get('/auth/me').then((res) => res.data),
   updateProfile: (profile, onboardingCompleted) =>
     api.put('/auth/profile', { profile, onboardingCompleted }).then((res) => res.data),
+};
+
+// Chat Assistant Service
+export const chatService = {
+  sendMessage: (message, history = []) =>
+    api.post('/chat', { message, history }).then((res) => res.data),
 };
 
 // Task Service

@@ -186,13 +186,13 @@ export const getStudentSummary = async (req, res, next) => {
         verifiedAt: v.verifiedAt,
       })),
       generatedAt: new Date().toISOString(),
-      platform: 'SkillGuard Verified Credentials',
+      platform: 'WorkMark Verified Credentials',
     };
 
     res.setHeader('Content-Type', 'application/json');
     res.setHeader(
       'Content-Disposition',
-      `attachment; filename="skillguard-${student._id}-summary.json"`
+      `attachment; filename="workmark-${student._id}-summary.json"`
     );
     res.json(summary);
   } catch (error) {

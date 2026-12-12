@@ -7,7 +7,7 @@ const ThemeContext = createContext({
 
 export const ThemeProvider = ({ children }) => {
   const [theme, setTheme] = useState(() => {
-    const saved = localStorage.getItem('skillguard_theme');
+    const saved = localStorage.getItem('workmark_theme') || localStorage.getItem('skillguard_theme');
     if (saved === 'light' || saved === 'dark') return saved;
     return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   });
@@ -27,7 +27,7 @@ export const ThemeProvider = ({ children }) => {
       metaTheme.setAttribute('content', theme === 'dark' ? '#0E1319' : '#F7F6F2');
     }
 
-    localStorage.setItem('skillguard_theme', theme);
+    localStorage.setItem('workmark_theme', theme);
   }, [theme]);
 
   const toggleTheme = () => {

@@ -12,7 +12,6 @@ import {
   Share2,
   Download,
   ArrowLeft,
-  ShieldCheck,
   AlertCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -94,7 +93,7 @@ const EvaluationResult = () => {
         heightLeft -= pageHeight;
       }
 
-      pdf.save(`SkillGuard-Scorecard-${submission._id.slice(-6)}.pdf`);
+      pdf.save(`WorkMark-Scorecard-${submission._id.slice(-6)}.pdf`);
       toast.success('PDF scorecard downloaded');
     } catch {
       toast.error('Failed to generate PDF');
@@ -179,15 +178,9 @@ const EvaluationResult = () => {
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-6 pb-6 border-b border-border">
           <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <Badge variant={overallBand.badgeVariant}>
-                <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Verified · {overallBand.label} ({overallBand.code})</span>
-              </Badge>
-              <span className="text-xs font-mono text-muted-foreground">
-                Record #{submission._id.slice(-8)}
-              </span>
-            </div>
+            <span className="text-xs font-mono text-muted-foreground block">
+              Record #{submission._id.slice(-8)}
+            </span>
             <h1 className="text-3xl sm:text-4xl font-bold font-display text-foreground">
               {task?.title || 'Evaluated Challenge'}
             </h1>
@@ -341,7 +334,7 @@ const EvaluationResult = () => {
               ({evalResult.aiModel || 'gpt-4o'})
             </span>
           </div>
-          <span>SkillGuard Audit Record</span>
+          <span>WorkMark Audit Record</span>
         </div>
       </div>
     </div>

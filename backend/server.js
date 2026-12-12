@@ -16,6 +16,7 @@ import submissionRoutes from './routes/submissionRoutes.js';
 import recruiterRoutes from './routes/recruiterRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
 import userRoutes from './routes/userRoutes.js';
+import chatRoutes from './routes/chatRoutes.js';
 
 dotenv.config();
 
@@ -106,8 +107,8 @@ app.get('/api/health', (req, res) => {
   const providerStatus = aiProviderOrchestrator.getStatus();
   res.json({
     status: 'OK',
-    product: 'SkillGuard',
-    message: 'SkillGuard API engine is running smoothly',
+    product: 'WorkMark',
+    message: 'WorkMark API engine is running smoothly',
     timestamp: new Date().toISOString(),
     aiEngine: providerStatus.mockMode
       ? 'Mock Engine (Test Only)'
@@ -122,6 +123,7 @@ app.use('/api/submissions', submissionRoutes);
 app.use('/api/recruiter', recruiterRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/users', userRoutes);
+app.use('/api/chat', chatRoutes);
 
 // Error Handling Middleware
 app.use(notFound);
@@ -131,7 +133,7 @@ const PORT = process.env.PORT || 5000;
 
 if (process.env.NODE_ENV !== 'test') {
   app.listen(PORT, () => {
-    console.log(`\n🛡️  SkillGuard API Server running`);
+    console.log(`\n🛡️  WorkMark API Server running`);
     console.log(`📍 Environment: ${process.env.NODE_ENV || 'development'}`);
     console.log(`🌐 Port: ${PORT}`);
     console.log(`🔗 API URL: http://localhost:${PORT}/api`);

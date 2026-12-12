@@ -21,12 +21,17 @@ const userSchema = new mongoose.Schema(
       select: false,
       validate: {
         validator: function(v) {
-          return this.googleId || v;
+          return this.googleId || this.linkedinId || v;
         },
-        message: 'Password is required for non-Google accounts'
+        message: 'Password is required for non-OAuth accounts'
       }
     },
     googleId: {
+      type: String,
+      unique: true,
+      sparse: true,
+    },
+    linkedinId: {
       type: String,
       unique: true,
       sparse: true,

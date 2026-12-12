@@ -1,17 +1,18 @@
 import jwt from 'jsonwebtoken';
+import axios from 'axios';
 import { validationResult } from 'express-validator';
 import { OAuth2Client } from 'google-auth-library';
 import User from '../models/User.js';
 
-// Initialize Google OAuth client only if client ID is provided
-let client = null;
-if (process.env.GOOGLE_CLIENT_ID) {
-  try {
-    client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
-  } catch (error) {
-    console.warn('Google OAuth client initialization failed:', error.message);
-  }
-}
+const ALLOWED_ROLES = ['student', 'evaluator', 'admin'];
+
+const sanitizeRole = (role) =>
+  ALLOWED_ROLES.includes(role) ? role : 'student';
+
+const getGoogleClient = () => {
+  if (!process.env.GOOGLE_CLIENT_ID) return null;
+  return new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+};
 
 // Generate JWT Token
 const generateToken = (id) => {
@@ -32,43 +33,36 @@ export const register = async (req, res) => {
 
     const { name, email, password, role, profile } = req.body;
 
-    // Check if user exists
     const userExists = await User.findOne({ email });
     if (userExists) {
       return res.status(400).json({ message: 'User already exists' });
     }
 
-    // Validate password is provided for non-Google registration
     if (!password || password.length < 6) {
       return res.status(400).json({ message: 'Password is required and must be at least 6 characters' });
     }
 
-    // Create user
     const user = await User.create({
       name,
       email,
       password,
-      role,
+      role: sanitizeRole(role),
       profile: profile || {},
     });
 
-    if (user) {
-      res.status(201).json({
-        _id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        onboardingCompleted: user.onboardingCompleted,
-        token: generateToken(user._id),
-      });
-    } else {
-      res.status(400).json({ message: 'Invalid user data' });
-    }
+    res.status(201).json({
+      _id: user._id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      onboardingCompleted: user.onboardingCompleted,
+      token: generateToken(user._id),
+    });
   } catch (error) {
     console.error('Register error:', error);
-    res.status(500).json({ 
+    res.status(500).json({
       message: error.message || 'Registration failed',
-      details: process.env.NODE_ENV === 'development' ? error.stack : undefined
+      details: process.env.NODE_ENV === 'development' ? error.stack : undefined,
     });
   }
 };
@@ -85,18 +79,15 @@ export const login = async (req, res) => {
 
     const { email, password } = req.body;
 
-    // Check for user
     const user = await User.findOne({ email }).select('+password');
     if (!user) {
       return res.status(401).json({ message: 'Invalid credentials' });
     }
 
-    // Check if user has a password (not Google-only account)
     if (!user.password) {
-      return res.status(401).json({ message: 'Please sign in with Google' });
+      return res.status(401).json({ message: 'Please sign in with Google or LinkedIn' });
     }
 
-    // Check password
     const isMatch = await user.matchPassword(password);
     if (!isMatch) {
       return res.status(401).json({ message: 'Invalid credentials' });
@@ -112,9 +103,9 @@ export const login = async (req, res) => {
     });
   } catch (error) {
     console.error('Login error:', error);
-    res.status(500).json({ 
+    res.status(500).json({
       message: error.message || 'Login failed',
-      details: process.env.NODE_ENV === 'development' ? error.stack : undefined
+      details: process.env.NODE_ENV === 'development' ? error.stack : undefined,
     });
   }
 };
@@ -128,9 +119,9 @@ export const getMe = async (req, res) => {
     res.json(user);
   } catch (error) {
     console.error('Get me error:', error);
-    res.status(500).json({ 
+    res.status(500).json({
       message: error.message || 'Failed to fetch user',
-      details: process.env.NODE_ENV === 'development' ? error.stack : undefined
+      details: process.env.NODE_ENV === 'development' ? error.stack : undefined,
     });
   }
 };
@@ -144,7 +135,7 @@ export const updateProfile = async (req, res) => {
     const updateData = {};
     if (profile) updateData.profile = profile;
     if (onboardingCompleted !== undefined) updateData.onboardingCompleted = onboardingCompleted;
-    
+
     const user = await User.findByIdAndUpdate(
       req.user._id,
       updateData,
@@ -154,14 +145,24 @@ export const updateProfile = async (req, res) => {
     res.json(user);
   } catch (error) {
     console.error('Update profile error:', error);
-    res.status(500).json({ 
+    res.status(500).json({
       message: error.message || 'Failed to update profile',
-      details: process.env.NODE_ENV === 'development' ? error.stack : undefined
+      details: process.env.NODE_ENV === 'development' ? error.stack : undefined,
     });
   }
 };
 
-// @desc    Google OAuth authentication
+// @desc    Report which OAuth providers are configured on the server
+// @route   GET /api/auth/providers
+// @access  Public
+export const getOAuthProviders = (req, res) => {
+  res.json({
+    google: Boolean(process.env.GOOGLE_CLIENT_ID),
+    linkedin: Boolean(process.env.LINKEDIN_CLIENT_ID && process.env.LINKEDIN_CLIENT_SECRET),
+  });
+};
+
+// @desc    Google OAuth authentication (Sign-In & Sign-Up)
 // @route   POST /api/auth/google
 // @access  Public
 export const googleAuth = async (req, res) => {
@@ -172,38 +173,33 @@ export const googleAuth = async (req, res) => {
       return res.status(400).json({ message: 'Google token is required' });
     }
 
+    const client = getGoogleClient();
     if (!client || !process.env.GOOGLE_CLIENT_ID) {
-      return res.status(500).json({ message: 'Google OAuth is not configured on the server' });
+      return res.status(501).json({ message: 'Google OAuth is not configured on the server (set GOOGLE_CLIENT_ID).' });
     }
 
-    // Verify the Google token
     const ticket = await client.verifyIdToken({
       idToken: token,
       audience: process.env.GOOGLE_CLIENT_ID,
     });
 
     const payload = ticket.getPayload();
-    const { sub: googleId, email, name, picture } = payload;
+    const { sub: googleId, email, name } = payload;
 
-    // Check if user exists
     let user = await User.findOne({ $or: [{ email }, { googleId }] });
 
     if (user) {
-      // Update googleId if not set
       if (!user.googleId) {
         user.googleId = googleId;
         await user.save();
       }
     } else {
-      // Create new user
       user = await User.create({
-        name,
+        name: name || email.split('@')[0],
         email,
         googleId,
-        role: role || 'student',
-        profile: {
-          // Can add picture URL if needed
-        },
+        role: sanitizeRole(role),
+        profile: {},
       });
     }
 
@@ -217,10 +213,159 @@ export const googleAuth = async (req, res) => {
     });
   } catch (error) {
     console.error('Google auth error:', error);
-    res.status(500).json({ 
+    res.status(500).json({
       message: error.message || 'Google authentication failed',
-      details: process.env.NODE_ENV === 'development' ? error.stack : undefined
+      details: process.env.NODE_ENV === 'development' ? error.stack : undefined,
     });
   }
 };
 
+// @desc    Generate LinkedIn OIDC OAuth authorization URL
+// @route   GET /api/auth/linkedin/url
+// @access  Public
+export const getLinkedInAuthUrl = (req, res) => {
+  const clientId = process.env.LINKEDIN_CLIENT_ID;
+  const clientSecret = process.env.LINKEDIN_CLIENT_SECRET;
+
+  if (!clientId || !clientSecret) {
+    return res.status(501).json({
+      configured: false,
+      message: 'LinkedIn OAuth is not configured on the server (set LINKEDIN_CLIENT_ID and LINKEDIN_CLIENT_SECRET).',
+    });
+  }
+
+  const role = sanitizeRole(req.query.role);
+  const redirectUri =
+    req.query.redirectUri ||
+    `${process.env.FRONTEND_URL || 'http://localhost:3000'}/auth/linkedin/callback`;
+
+  try {
+    const parsed = new URL(redirectUri);
+    if (!['http:', 'https:'].includes(parsed.protocol)) {
+      return res.status(400).json({ message: 'Invalid redirectUri protocol' });
+    }
+  } catch {
+    return res.status(400).json({ message: 'Invalid redirectUri' });
+  }
+
+  const state = jwt.sign(
+    { role, purpose: 'linkedin_oauth' },
+    process.env.JWT_SECRET,
+    { expiresIn: '10m' }
+  );
+
+  const params = new URLSearchParams({
+    response_type: 'code',
+    client_id: clientId,
+    redirect_uri: redirectUri,
+    state,
+    scope: 'openid profile email',
+  });
+
+  res.json({
+    configured: true,
+    url: `https://www.linkedin.com/oauth/v2/authorization?${params.toString()}`,
+  });
+};
+
+// @desc    Exchange LinkedIn OAuth code for WorkMark JWT (Sign-In & Sign-Up)
+// @route   POST /api/auth/linkedin
+// @access  Public
+export const linkedinAuth = async (req, res) => {
+  try {
+    const { code, state, redirectUri } = req.body;
+
+    if (!code) {
+      return res.status(400).json({ message: 'LinkedIn authorization code is required' });
+    }
+
+    const clientId = process.env.LINKEDIN_CLIENT_ID;
+    const clientSecret = process.env.LINKEDIN_CLIENT_SECRET;
+    if (!clientId || !clientSecret) {
+      return res.status(501).json({
+        message: 'LinkedIn OAuth is not configured on the server (set LINKEDIN_CLIENT_ID and LINKEDIN_CLIENT_SECRET).',
+      });
+    }
+
+    let role = 'student';
+    if (state) {
+      try {
+        const decodedState = jwt.verify(state, process.env.JWT_SECRET);
+        if (decodedState.purpose !== 'linkedin_oauth') {
+          return res.status(400).json({ message: 'Invalid OAuth state token' });
+        }
+        role = sanitizeRole(decodedState.role);
+      } catch {
+        return res.status(400).json({ message: 'Expired or invalid OAuth state token' });
+      }
+    }
+
+    const resolvedRedirect =
+      redirectUri ||
+      `${process.env.FRONTEND_URL || 'http://localhost:3000'}/auth/linkedin/callback`;
+
+    const tokenRes = await axios.post(
+      'https://www.linkedin.com/oauth/v2/accessToken',
+      new URLSearchParams({
+        grant_type: 'authorization_code',
+        code,
+        redirect_uri: resolvedRedirect,
+        client_id: clientId,
+        client_secret: clientSecret,
+      }).toString(),
+      {
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        timeout: 8000,
+      }
+    );
+
+    const accessToken = tokenRes.data?.access_token;
+    if (!accessToken) {
+      return res.status(401).json({ message: 'Failed to obtain LinkedIn access token' });
+    }
+
+    const profileRes = await axios.get('https://api.linkedin.com/v2/userinfo', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      timeout: 8000,
+    });
+
+    const { sub: linkedinId, email, name, given_name, family_name } = profileRes.data || {};
+    if (!linkedinId || !email) {
+      return res.status(400).json({ message: 'LinkedIn account did not provide an email address' });
+    }
+
+    const displayName =
+      name || [given_name, family_name].filter(Boolean).join(' ') || email.split('@')[0];
+
+    let user = await User.findOne({ $or: [{ email }, { linkedinId }] });
+
+    if (user) {
+      if (!user.linkedinId) {
+        user.linkedinId = linkedinId;
+        await user.save();
+      }
+    } else {
+      user = await User.create({
+        name: displayName,
+        email,
+        linkedinId,
+        role,
+        profile: {},
+      });
+    }
+
+    res.json({
+      _id: user._id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      onboardingCompleted: user.onboardingCompleted,
+      token: generateToken(user._id),
+    });
+  } catch (error) {
+    console.error('LinkedIn auth error:', error?.response?.data || error.message);
+    res.status(500).json({
+      message: error?.response?.data?.error_description || error.message || 'LinkedIn authentication failed',
+    });
+  }
+};

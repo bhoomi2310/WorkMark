@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import React, { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import Logo from '../components/Logo';
+import OAuthButtons from '../components/OAuthButtons';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Mail, Lock, GraduationCap, ClipboardCheck, Shield } from 'lucide-react';
@@ -11,10 +12,8 @@ const Login = () => {
   const [formData, setFormData] = useState({ email: '', password: '' });
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-  const { login, googleLogin } = useAuth();
+  const { login } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
-  const role = new URLSearchParams(location.search).get('role') || 'student';
 
   const navigateByRole = (userRole) => {
     if (userRole === 'evaluator') navigate('/evaluator/dashboard');
@@ -56,7 +55,7 @@ const Login = () => {
     setLoading(true);
     try {
       const response = await login(formData.email, formData.password);
-      toast.success('Signed in to SkillGuard');
+      toast.success('Signed in to WorkMark');
       navigateByRole(response.role);
     } catch (error) {
       const msg = error.response?.data?.message || 'Invalid email or password.';
@@ -66,43 +65,6 @@ const Login = () => {
       setLoading(false);
     }
   };
-
-  useEffect(() => {
-    const handleGoogleCallback = async (response) => {
-      try {
-        const result = await googleLogin(response.credential, role);
-        toast.success('Signed in with Google');
-        navigateByRole(result.role);
-      } catch {
-        toast.error('Google authentication failed');
-      }
-    };
-
-    if (import.meta.env.VITE_GOOGLE_CLIENT_ID && !window.google) {
-      const script = document.createElement('script');
-      script.src = 'https://accounts.google.com/gsi/client';
-      script.async = true;
-      script.defer = true;
-      document.head.appendChild(script);
-      script.onload = () => {
-        if (window.google) {
-          window.google.accounts.id.initialize({
-            client_id: import.meta.env.VITE_GOOGLE_CLIENT_ID,
-            callback: handleGoogleCallback,
-          });
-          const buttonDiv = document.getElementById('google-signin-button');
-          if (buttonDiv && window.google.accounts.id) {
-            window.google.accounts.id.renderButton(buttonDiv, {
-              theme: 'outline',
-              size: 'large',
-              width: '100%',
-              text: 'signin_with',
-            });
-          }
-        }
-      };
-    }
-  }, [googleLogin, role]);
 
   return (
     <div className="min-h-[80vh] flex items-center justify-center px-4 py-10">
@@ -206,7 +168,7 @@ const Login = () => {
             </Button>
           </form>
 
-          <div id="google-signin-button" className="w-full pt-1 flex justify-center" />
+          <OAuthButtons role="student" mode="signin" />
 
           <p className="text-center text-xs text-muted-foreground pt-2 border-t border-border">
             Need an account?{' '}

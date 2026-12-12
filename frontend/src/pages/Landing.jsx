@@ -2,11 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useReducedMotion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
+import Logo from '../components/Logo';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { RUBRIC_DIMENSIONS } from '../lib/scoreBands';
 import {
-  ShieldCheck,
   ArrowRight,
   Code2,
   CheckCircle2,
@@ -54,7 +54,7 @@ const WORKFLOW_STAGES = [
     id: 'inspect',
     title: 'Inspect submitted repositories and source archives',
     summary:
-      'Candidates submit a GitHub repository URL or source archive. SkillGuard retrieves file trees, commit history, and key source files under strict prompt-injection sandboxing.',
+      'Candidates submit a GitHub repository URL or source archive. WorkMark retrieves file trees, commit history, and key source files under strict prompt-injection sandboxing.',
     detailTitle: 'Repository Snapshot #7c82a19',
     detailMeta: '4 source modules · 16 commits · TypeScript',
     detailBody:
@@ -82,7 +82,7 @@ const FAQS = [
     a: 'Evaluations run sequentially through a configured provider chain (Azure OpenAI → Gemini → NVIDIA Nemotron) with a circuit-breaker cooldown so jobs stay reliable without running duplicate evaluations in parallel.',
   },
   {
-    q: 'How does SkillGuard defend against prompt injection in candidate code?',
+    q: 'How does WorkMark defend against prompt injection in candidate code?',
     a: 'Candidate code and READMEs are sanitized and enclosed inside <UNTRUSTED_SUBMISSION_CODE> delimiters with explicit instructions forbidding submitted text from altering scoring rules.',
   },
   {
@@ -147,10 +147,7 @@ const Landing = () => {
       {/* Hero: Asymmetric 7 / 5 split */}
       <section aria-labelledby="hero-heading" className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
         <div className="lg:col-span-7 space-y-6 pt-2">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-surface border border-border text-xs font-medium text-muted-foreground">
-            <ShieldCheck className="w-4 h-4 text-verified shrink-0" aria-hidden="true" />
-            <span>Evidence-backed engineering verification</span>
-          </div>
+          <Logo className="w-11 h-11" showText={true} textClassName="text-2xl" />
 
           <h1
             id="hero-heading"
@@ -160,7 +157,7 @@ const Landing = () => {
           </h1>
 
           <p className="text-base sm:text-lg text-muted-foreground max-w-2xl leading-relaxed">
-            Candidates submit real solutions via GitHub or source archives. SkillGuard inspects the
+            Candidates submit real solutions via GitHub or source archives. WorkMark inspects the
             implementation, grades seven weighted criteria with concrete file citations, and issues
             credentials hiring teams can verify directly.
           </p>
@@ -365,7 +362,7 @@ const Landing = () => {
             Seven weighted grading dimensions
           </h2>
           <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
-            Rather than returning an opaque pass/fail or generic praise, SkillGuard requires
+            Rather than returning an opaque pass/fail or generic praise, WorkMark requires
             evidence across every dimension and penalizes missing tests or error handling.
           </p>
         </div>

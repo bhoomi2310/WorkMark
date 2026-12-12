@@ -31,7 +31,7 @@ const RecruiterSearch = () => {
   const [compareModalOpen, setCompareModalOpen] = useState(false);
   const [shortlist, setShortlist] = useState(() => {
     try {
-      return JSON.parse(localStorage.getItem('skillguard_shortlist') || '[]');
+      return JSON.parse(localStorage.getItem('workmark_shortlist') || localStorage.getItem('skillguard_shortlist') || '[]');
     } catch {
       return [];
     }
@@ -95,7 +95,7 @@ const RecruiterSearch = () => {
       toast.success('Added to shortlist');
     }
     setShortlist(updated);
-    localStorage.setItem('skillguard_shortlist', JSON.stringify(updated));
+    localStorage.setItem('workmark_shortlist', JSON.stringify(updated));
   };
 
   const exportShortlistCsv = () => {
@@ -117,7 +117,7 @@ const RecruiterSearch = () => {
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `SkillGuard-Shortlist-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `WorkMark-Shortlist-${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(a);
     a.click();
     a.remove();
