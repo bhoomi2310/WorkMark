@@ -4,6 +4,7 @@ import { taskService } from '../services/api';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
+import { WorkMarkPageLoader } from '../components/WorkMarkLoader';
 import {
   ArrowLeft,
   ArrowRight,
@@ -34,15 +35,7 @@ const TaskDetail = () => {
   }, [id]);
 
   if (loading) {
-    return (
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6" aria-busy="true">
-        <div className="h-8 w-40 bg-muted rounded animate-pulse" />
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          <div className="lg:col-span-8 h-96 bg-surface border border-border rounded-xl animate-pulse" />
-          <div className="lg:col-span-4 h-72 bg-surface border border-border rounded-xl animate-pulse" />
-        </div>
-      </div>
-    );
+    return <WorkMarkPageLoader label="Loading challenge brief…" />;
   }
 
   if (!task) {

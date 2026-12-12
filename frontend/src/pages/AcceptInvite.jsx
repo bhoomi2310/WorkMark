@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
+import { WorkMarkPageLoader } from '../components/WorkMarkLoader';
 import {
   AlertCircle,
   ArrowRight,
@@ -103,9 +104,10 @@ const AcceptInvite = () => {
 
   if (loading) {
     return (
-      <div className="max-w-2xl mx-auto px-4 py-12" aria-busy="true">
-        <div className="h-72 rounded-xl bg-surface border border-border animate-pulse" />
-      </div>
+      <WorkMarkPageLoader
+        showWordmark
+        label="Checking assessment invite…"
+      />
     );
   }
 

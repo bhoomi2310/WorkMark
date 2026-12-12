@@ -396,8 +396,8 @@ export const PlatformMarquee = ({ className = '' }) => {
         key={`${keyPrefix}-${item.id}`}
         className="shrink-0 inline-flex items-center gap-3 px-4 py-3 rounded-xl bg-surface border border-border shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
       >
-        <span className="w-8 h-8 rounded-lg bg-surface-secondary border border-border/75 inline-flex items-center justify-center shrink-0">
-          {LogoIcon ? <LogoIcon className="w-4 h-4" /> : null}
+        <span className="w-10 h-10 rounded-lg bg-surface-secondary border border-border/75 inline-flex items-center justify-center shrink-0 p-1.5">
+          {LogoIcon ? <LogoIcon className="w-full h-full" /> : null}
         </span>
         <div className="leading-snug">
           <span className="font-display text-sm font-bold text-foreground block whitespace-nowrap tracking-tight">

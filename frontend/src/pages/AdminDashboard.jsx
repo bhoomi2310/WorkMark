@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
+import { WorkMarkPageLoader } from '../components/WorkMarkLoader';
 import { HeadlineWipe, ScoreCountUp } from '../components/MotionPrimitives';
 import { getScoreBand } from '../lib/scoreBands';
 import {
@@ -169,17 +170,7 @@ const AdminDashboard = () => {
   };
 
   if (loading) {
-    return (
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6" aria-busy="true">
-        <div className="h-12 w-72 bg-muted rounded animate-pulse" />
-        <div className="grid grid-cols-2 lg:grid-cols-7 gap-3">
-          {[1, 2, 3, 4, 5, 6, 7].map((i) => (
-            <div key={i} className="h-24 bg-surface border border-border rounded-xl animate-pulse" />
-          ))}
-        </div>
-        <div className="h-80 bg-surface border border-border rounded-xl animate-pulse" />
-      </div>
-    );
+    return <WorkMarkPageLoader label="Loading administration metrics…" />;
   }
 
   return (

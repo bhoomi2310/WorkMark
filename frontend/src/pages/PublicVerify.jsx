@@ -4,6 +4,7 @@ import { submissionService } from '../services/api';
 import Logo from '../components/Logo';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
+import { WorkMarkPageLoader } from '../components/WorkMarkLoader';
 import { HeadlineWipe, ScoreCountUp, TiltCard } from '../components/MotionPrimitives';
 import { getScoreBand, RUBRIC_DIMENSIONS } from '../lib/scoreBands';
 import { Printer, ArrowRight, CheckCircle2 } from 'lucide-react';
@@ -31,10 +32,10 @@ const PublicVerify = () => {
 
   if (loading) {
     return (
-      <div className="max-w-3xl mx-auto px-4 py-16 space-y-4" aria-busy="true">
-        <div className="h-10 w-64 bg-muted rounded animate-pulse" />
-        <div className="h-[480px] bg-surface border border-border rounded-xl animate-pulse" />
-      </div>
+      <WorkMarkPageLoader
+        showWordmark
+        label="Verifying certificate record…"
+      />
     );
   }
 

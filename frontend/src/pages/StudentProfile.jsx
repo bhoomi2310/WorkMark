@@ -8,6 +8,7 @@ import { Badge } from '../components/ui/Badge';
 import CategoryScoreDonut from '../components/CategoryScoreDonut';
 import ConnectedProfilesSection from '../components/ConnectedProfilesSection';
 import { ScheduleInterviewModal, SendAssessmentInviteModal } from '../components/SchedulingInviteModals';
+import { WorkMarkPageLoader } from '../components/WorkMarkLoader';
 import { HeadlineWipe, ScoreCountUp, TiltCard } from '../components/MotionPrimitives';
 import { getScoreBand } from '../lib/scoreBands';
 import { ArrowLeft, Mail, Download, Calendar, Send } from 'lucide-react';
@@ -57,12 +58,7 @@ const StudentProfile = () => {
   };
 
   if (loading) {
-    return (
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6" aria-busy="true">
-        <div className="h-10 w-44 bg-muted rounded animate-pulse" />
-        <div className="h-64 bg-surface border border-border rounded-xl animate-pulse" />
-      </div>
-    );
+    return <WorkMarkPageLoader label="Loading candidate audit profile…" />;
   }
 
   if (!profile) {

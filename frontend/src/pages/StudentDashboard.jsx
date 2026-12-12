@@ -8,6 +8,7 @@ import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import CategoryScoreDonut from '../components/CategoryScoreDonut';
 import ConnectedProfilesSection from '../components/ConnectedProfilesSection';
+import { WorkMarkLoader, WorkMarkPageLoader } from '../components/WorkMarkLoader';
 import {
   AnimatedProgressBar,
   ChartDrawIn,
@@ -172,13 +173,10 @@ const StudentDashboard = () => {
 
   if (loading) {
     return (
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6" aria-busy="true">
-        <div className="h-16 w-72 bg-muted rounded-lg animate-pulse" />
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-8 h-96 bg-surface border border-border rounded-xl animate-pulse" />
-          <div className="lg:col-span-4 h-96 bg-surface border border-border rounded-xl animate-pulse" />
-        </div>
-      </div>
+      <WorkMarkPageLoader
+        label="Loading candidate workspace…"
+        sublabel="Fetching submissions, verified scores, and connected coding profiles."
+      />
     );
   }
 
@@ -276,8 +274,8 @@ const StudentDashboard = () => {
           aria-atomic="true"
           className="rounded-xl bg-accent-muted border border-accent/40 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
         >
-          <div className="flex items-center gap-3">
-            <Clock className="w-5 h-5 text-accent-text shrink-0" aria-hidden="true" />
+          <div className="flex items-center gap-3.5">
+            <WorkMarkLoader size="sm" label="" className="shrink-0" />
             <div>
               <p className="text-sm font-semibold text-foreground">
                 Evaluation in progress ({evaluatingSubmissions.length} queued)

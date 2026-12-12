@@ -5,6 +5,7 @@ import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { SendAssessmentInviteModal } from '../components/SchedulingInviteModals';
+import { WorkMarkPageLoader } from '../components/WorkMarkLoader';
 import {
   Calendar,
   Mail,
@@ -145,7 +146,7 @@ const SchedulingWorkspace = () => {
       </div>
 
       {loading ? (
-        <div className="h-64 rounded-xl bg-surface border border-border animate-pulse" />
+        <WorkMarkPageLoader label="Loading interviews & invites…" className="min-h-[320px]" />
       ) : activeTab === 'interviews' ? (
         <Card className="p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-border">

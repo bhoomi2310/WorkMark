@@ -3,6 +3,7 @@ import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom'
 import { taskService, submissionService, inviteService } from '../services/api';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
+import { WorkMarkPageLoader } from '../components/WorkMarkLoader';
 import {
   ArrowLeft,
   ArrowRight,
@@ -158,12 +159,7 @@ const SubmissionForm = () => {
   };
 
   if (loading) {
-    return (
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6" aria-busy="true">
-        <div className="h-10 w-64 bg-muted rounded animate-pulse" />
-        <div className="h-80 bg-surface border border-border rounded-xl animate-pulse" />
-      </div>
-    );
+    return <WorkMarkPageLoader label="Loading submission workspace…" />;
   }
 
   if (!task) {

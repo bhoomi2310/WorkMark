@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
+import { WorkMarkPageLoader } from '../components/WorkMarkLoader';
 import { toast } from 'sonner';
 
 const LinkedInCallback = () => {
@@ -57,10 +58,10 @@ const LinkedInCallback = () => {
   }
 
   return (
-    <div className="max-w-md mx-auto px-4 py-24 text-center space-y-3" aria-busy="true">
-      <div className="w-8 h-8 border-2 border-accent-text border-t-transparent rounded-full animate-spin mx-auto" />
-      <p className="text-sm font-mono text-muted-foreground">Completing LinkedIn authentication…</p>
-    </div>
+    <WorkMarkPageLoader
+      showWordmark
+      label="Completing LinkedIn authentication…"
+    />
   );
 };
 

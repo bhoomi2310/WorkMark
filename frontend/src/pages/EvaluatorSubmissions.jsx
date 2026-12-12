@@ -5,6 +5,7 @@ import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { ScheduleInterviewModal, SendAssessmentInviteModal } from '../components/SchedulingInviteModals';
+import { WorkMarkPageLoader } from '../components/WorkMarkLoader';
 import { ScoreCountUp } from '../components/MotionPrimitives';
 import { getScoreBand } from '../lib/scoreBands';
 import { ArrowLeft, Users, ExternalLink, FileCode, Calendar, Send } from 'lucide-react';
@@ -40,12 +41,7 @@ const EvaluatorSubmissions = () => {
   }, [id]);
 
   if (loading) {
-    return (
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6" aria-busy="true">
-        <div className="h-10 w-64 bg-muted rounded animate-pulse" />
-        <div className="h-72 bg-surface border border-border rounded-xl animate-pulse" />
-      </div>
-    );
+    return <WorkMarkPageLoader label="Loading challenge submissions…" />;
   }
 
   return (

@@ -5,6 +5,7 @@ import { submissionService } from '../services/api';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
+import { WorkMarkPageLoader } from '../components/WorkMarkLoader';
 import { ScheduleInterviewModal, SendAssessmentInviteModal } from '../components/SchedulingInviteModals';
 import {
   AnimatedProgressBar,
@@ -116,12 +117,7 @@ const EvaluationResult = () => {
   };
 
   if (loading) {
-    return (
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6" aria-busy="true">
-        <div className="h-10 w-48 bg-muted rounded animate-pulse" />
-        <div className="h-96 bg-surface border border-border rounded-xl animate-pulse" />
-      </div>
-    );
+    return <WorkMarkPageLoader label="Loading evaluation scorecard…" />;
   }
 
   if (!submission || !submission.evaluationResult) {
