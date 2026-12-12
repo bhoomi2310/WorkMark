@@ -12,6 +12,12 @@ export const protect = async (req, res, next) => {
     try {
       token = req.headers.authorization.split(' ')[1];
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
+
+      // Reject single-purpose scoped tokens (e.g., assessment invites, OAuth state) from acting as auth sessions
+      if (decoded.purpose || !decoded.id) {
+        return res.status(401).json({ message: 'Not authorized, invalid session token scope' });
+      }
+
       req.user = await User.findById(decoded.id).select('-password');
 
       if (!req.user) {
