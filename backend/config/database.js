@@ -1,52 +1,53 @@
 import mongoose from 'mongoose';
 
-/**
- * Cached MongoDB connection handler for local, containerized, and serverless environments
- */
-let cached = global.mongoose;
+let connectionPromise;
 
-if (!cached) {
-  cached = global.mongoose = { conn: null, promise: null };
+export const isDatabaseReady = () => mongoose.connection.readyState === 1;
+
+export const isDatabaseUnavailable = (error) =>
+  error instanceof mongoose.mongo.MongoServerSelectionError ||
+  error instanceof mongoose.mongo.MongoNetworkError ||
+  error instanceof mongoose.mongo.MongoNotConnectedError ||
+  error instanceof mongoose.mongo.MongoTopologyClosedError ||
+  error instanceof mongoose.Error.MongooseServerSelectionError ||
+  (error?.name === 'MongooseError' && error.message.includes('before initial connection is complete'));
+
+export const databaseUnavailable = (res) => res.status(503).json({
+  status: 'error',
+  database: 'unavailable',
+  message: 'Database temporarily unavailable. Please try again shortly.',
+});
+
+export function logDatabaseConnectionFailure(error) {
+  if (error.code === 'MONGODB_URI_MISSING') {
+    console.error('[MongoDB] MONGODB_URI is missing.');
+    return;
+  }
+  console.error(`[MongoDB] Connection failed (${error.name}${typeof error.code === 'number' ? `, code ${error.code}` : ''}).`);
 }
 
-const connectDB = async () => {
-  if (cached.conn) {
-    return cached.conn;
-  }
+export default async function connectDB() {
+  if (connectionPromise) return connectionPromise;
+  if (isDatabaseReady()) return mongoose;
 
-  const mongoUri = process.env.MONGODB_URI;
-
+  const mongoUri = process.env.MONGODB_URI?.trim();
   if (!mongoUri) {
-    console.error('❌ MONGODB_URI is not set in environment variables');
-    return null;
+    const error = new Error('MONGODB_URI is required');
+    error.code = 'MONGODB_URI_MISSING';
+    throw error;
   }
 
-  if (!cached.promise) {
-    const opts = {
-      bufferCommands: false,
-      maxPoolSize: 10,
-      serverSelectionTimeoutMS: 8000,
-      socketTimeoutMS: 45000,
-    };
+  connectionPromise = mongoose.connect(mongoUri, {
+    bufferCommands: false,
+    maxPoolSize: 10,
+    serverSelectionTimeoutMS: 8000,
+    socketTimeoutMS: 45000,
+  }).then((connection) => {
+    console.log('[MongoDB] Connected.');
+    return connection;
+  }).finally(() => {
+    connectionPromise = undefined;
+  });
 
-    cached.promise = mongoose.connect(mongoUri, opts).then((mongooseInstance) => {
-      console.log(`✅ MongoDB Connected: ${mongooseInstance.connection.host}`);
-      return mongooseInstance;
-    });
-  }
-
-  try {
-    cached.conn = await cached.promise;
-    return cached.conn;
-  } catch (error) {
-    cached.promise = null;
-    console.error(`❌ MongoDB connection error: ${error.message}`);
-    // Don't kill process in test or serverless environments
-    if (process.env.NODE_ENV === 'production' && !process.env.VERCEL) {
-      process.exit(1);
-    }
-    return null;
-  }
-};
-
-export default connectDB;
+  return connectionPromise;
+}

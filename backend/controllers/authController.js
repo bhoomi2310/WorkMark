@@ -1,3 +1,4 @@
+import { databaseUnavailable, isDatabaseUnavailable } from '../config/database.js';
 import jwt from 'jsonwebtoken';
 import axios from 'axios';
 import { validationResult } from 'express-validator';
@@ -86,6 +87,7 @@ export const register = async (req, res) => {
       token: generateToken(user._id),
     });
   } catch (error) {
+    if (isDatabaseUnavailable(error)) return databaseUnavailable(res);
     console.error('Register error:', error);
     res.status(500).json({
       message: error.message || 'Registration failed',
@@ -129,6 +131,7 @@ export const login = async (req, res) => {
       token: generateToken(user._id),
     });
   } catch (error) {
+    if (isDatabaseUnavailable(error)) return databaseUnavailable(res);
     console.error('Login error:', error);
     res.status(500).json({
       message: error.message || 'Login failed',
@@ -145,6 +148,7 @@ export const getMe = async (req, res) => {
     const user = await User.findById(req.user._id).populate('verifiedSkills.taskId');
     res.json(user);
   } catch (error) {
+    if (isDatabaseUnavailable(error)) return databaseUnavailable(res);
     console.error('Get me error:', error);
     res.status(500).json({
       message: error.message || 'Failed to fetch user',
@@ -171,6 +175,7 @@ export const updateProfile = async (req, res) => {
 
     res.json(user);
   } catch (error) {
+    if (isDatabaseUnavailable(error)) return databaseUnavailable(res);
     console.error('Update profile error:', error);
     res.status(500).json({
       message: error.message || 'Failed to update profile',
@@ -239,6 +244,7 @@ export const googleAuth = async (req, res) => {
       token: generateToken(user._id),
     });
   } catch (error) {
+    if (isDatabaseUnavailable(error)) return databaseUnavailable(res);
     console.error('Google auth error:', error);
     res.status(500).json({
       message: error.message || 'Google authentication failed',
@@ -390,6 +396,7 @@ export const linkedinAuth = async (req, res) => {
       token: generateToken(user._id),
     });
   } catch (error) {
+    if (isDatabaseUnavailable(error)) return databaseUnavailable(res);
     console.error('LinkedIn auth error:', error?.response?.data || error.message);
     res.status(500).json({
       message: error?.response?.data?.error_description || error.message || 'LinkedIn authentication failed',

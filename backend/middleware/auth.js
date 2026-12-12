@@ -1,3 +1,4 @@
+import { databaseUnavailable, isDatabaseUnavailable } from '../config/database.js';
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
 
@@ -26,6 +27,7 @@ export const protect = async (req, res, next) => {
 
       next();
     } catch (error) {
+      if (isDatabaseUnavailable(error)) return databaseUnavailable(res);
       console.error('Auth middleware error:', error);
       return res.status(401).json({ 
         message: 'Not authorized, token failed',

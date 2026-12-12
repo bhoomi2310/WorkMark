@@ -1,4 +1,7 @@
+import { databaseUnavailable, isDatabaseUnavailable } from '../config/database.js';
 export const errorHandler = (err, req, res, next) => {
+  if (isDatabaseUnavailable(err)) return databaseUnavailable(res);
+
   let statusCode = res.statusCode === 200 ? 500 : res.statusCode;
   let message = err.message || 'Internal Server Error';
 

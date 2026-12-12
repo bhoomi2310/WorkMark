@@ -4,7 +4,11 @@ import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import morgan from 'morgan';
-import connectDB from './config/database.js';
+import connectDB, {
+  databaseUnavailable,
+  isDatabaseReady,
+  logDatabaseConnectionFailure,
+} from './config/database.js';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
 import evaluationQueue from './services/evaluationQueue.js';
 import aiProviderOrchestrator from './services/aiProviderOrchestrator.js';
@@ -25,8 +29,10 @@ import profileRoutes from './routes/profileRoutes.js';
 
 dotenv.config();
 
-// Validate AI provider configuration & connect to MongoDB on startup
-if (process.env.NODE_ENV !== 'test') {
+const isTest = process.env.NODE_ENV === 'test';
+const isServerless = Boolean(process.env.VERCEL);
+
+if (!isTest) {
   aiProviderOrchestrator.validateStartupConfig();
   const emailConfig = emailService.validateEmailConfig();
   if (emailConfig.valid) {
@@ -34,11 +40,16 @@ if (process.env.NODE_ENV !== 'test') {
   } else {
     console.warn(`[EmailService] ${emailConfig.error} — emails will not be delivered until configured.`);
   }
-  connectDB().then(() => {
-    // On startup, recover any interrupted or orphaned evaluation jobs
-    evaluationQueue.recoverOrphanedJobs();
+}
+
+let backgroundWorkStarted = false;
+async function initializeDatabase() {
+  await connectDB();
+  if (!backgroundWorkStarted) {
+    backgroundWorkStarted = true;
+    void evaluationQueue.recoverOrphanedJobs();
     startScheduledProfileSync();
-  });
+  }
 }
 
 const app = express();
@@ -84,6 +95,22 @@ if (process.env.NODE_ENV !== 'test') {
   app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 }
 
+// The Render process waits before listening. Vercel cold starts connect on demand.
+if (!isTest) {
+  app.use('/api', async (req, res, next) => {
+    if (isServerless) {
+      try {
+        await initializeDatabase();
+      } catch (error) {
+        logDatabaseConnectionFailure(error);
+        return databaseUnavailable(res);
+      }
+    }
+    if (!isDatabaseReady()) return databaseUnavailable(res);
+    next();
+  });
+}
+
 // Rate Limiting
 const generalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
@@ -120,6 +147,7 @@ app.get('/api/health', (req, res) => {
   const emailSummary = emailService.getEmailConfigSummary();
   res.json({
     status: 'OK',
+    database: isDatabaseReady() ? 'connected' : 'unavailable',
     product: 'WorkMark',
     message: 'WorkMark API engine is running smoothly',
     timestamp: new Date().toISOString(),
@@ -151,13 +179,22 @@ app.use(errorHandler);
 
 const PORT = process.env.PORT || 5000;
 
-if (process.env.NODE_ENV !== 'test') {
+async function startServer() {
+  await initializeDatabase();
+
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`\n🛡️  WorkMark API Server running`);
     console.log(`📍 Environment: ${process.env.NODE_ENV || 'development'}`);
     console.log(`🌐 Port: ${PORT}`);
     console.log(`🔗 API URL: http://localhost:${PORT}/api`);
     console.log(`🤖 AI Provider Order: ${aiProviderOrchestrator.getProviderOrder().join(' -> ')}`);
+  });
+}
+
+if (!isTest && !isServerless) {
+  startServer().catch((error) => {
+    logDatabaseConnectionFailure(error);
+    process.exit(1);
   });
 }
 
