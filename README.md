@@ -1,57 +1,56 @@
-# SkillGuard — Verifiable Proof of Code & AI Skill Verification
+# WorkMark — Verifiable Proof of Code & AI Skill Verification
 
-A production-grade MERN platform bridging micro-internship tasks and AI-powered evaluation using strict deterministic rubrics. Turn code submissions into verified credentials employers trust.
-
----
-
-## ⚡ Key Highlights & Architecture
-
-- **Distinctive Editorial Design System**: Warm near-black (`#0B0B0F`), warm off-white light mode, electric lime accent (`#C6F432`), Space Grotesk / Instrument Serif typography, and CSS variable design tokens.
-- **Interactive Motion Experience**: Word-by-word reveal hero headline, live streaming verification terminal typing JSON and stamping an "AI Verified" badge, sticky stepper, spotlight bento grid, and infinite tech marquee.
-- **Enterprise Command Palette**: Global `Cmd+K` / `Ctrl+K` command palette for instant navigation across tasks, dashboards, and role tools.
-- **Strict Azure OpenAI Evaluation Pipeline**:
-  - Official `openai` package with `AzureOpenAI` client.
-  - Modern Structured Outputs (`response_format: json_schema`, `strict: true`) with server-side Zod validation and retry on schema failure.
-  - Multi-dimensional rubric: Correctness, Code Quality & Structure, Error Handling, Testing, Documentation, Security, and Task Relevance.
-  - Prompt-injection defense: Sandboxed code blocks (`<UNTRUSTED_SUBMISSION_CODE>`) with sanitization to neutralize system override attempts.
-  - Built-in Mock Mode (`AI_MOCK=true`) for realistic local development without Azure credentials.
-- **Robust Async Evaluation Queue**: Concurrency-limited in-process queue with status tracking (`pending` → `evaluating` → `evaluated` / `failed`), exponential backoff retries, and automatic crash recovery on server boot.
-- **GitHub Code Inspector**: Fetches file trees, commit frequency, language breakdown, and samples key source code files under token caps without requiring a personal access token for public repos.
-- **Three Dedicated Portals**:
-  - **Student Dashboard**: Recharts verified skill radar, score rings, streak tracker, badge wall, live submission status timeline with polling, and downloadable PDF reports.
-  - **Provider Portal**: 3-step task creation wizard, task overview, and candidate submission review table.
-  - **Recruiter Suite**: Faceted candidate search, head-to-head side-by-side comparison modal, and shortlist drawer with CSV export.
+A full-stack MERN platform bridging micro-internship engineering challenges and AI-powered code evaluation using strict deterministic rubrics, multi-platform developer scoring, and verifiable public credentials.
 
 ---
 
-## 🛠️ Tech Stack
+## Key Highlights & Architecture
+
+- **Editorial Design System**: Warm stone light theme (`#F7F6F2`) and dark slate mode, deep navy accent (`#0F4C81`), `Bricolage Grotesque` / `Source Serif 4` / `Public Sans` / `JetBrains Mono` typography, and CSS variable tokens.
+- **Interactive Landing & Motion**: Scroll-driven 3-scene hero narrative (`Evaluation`, `Profile Score`, `Interview`), interactive 7-dimension rubric donut chart, real-brand platform marquee, custom `WorkMarkLoader` SVG trace animation, cursor spotlight, and global `Cmd+K` / `Ctrl+K` command palette — all with `prefers-reduced-motion` fallbacks.
+- **Multi-Provider AI Evaluation Chain (`Azure OpenAI -> Google Gemini -> NVIDIA Nemotron`)**:
+  - **Sequential Failover**: Tries providers in configurable `AI_PROVIDER_ORDER` (one active provider per evaluation job) with per-provider circuit-breaker cooldowns and audit logging (`evaluationProvider` + `evaluationProviderAttempts` stored on `SkillVerification`).
+  - **Strict Structured Outputs**: Azure OpenAI (`response_format: json_schema`, `strict: true`), Google Gemini (`@google/genai` controlled JSON schema), and NVIDIA NIM Nemotron Ultra (strict JSON prompt + single Zod-validated repair retry), all normalized to a shared Zod schema.
+  - **Startup Fail-Fast**: Validates required credentials for every configured provider on server boot outside `NODE_ENV=test` (`AI_MOCK=true` is restricted strictly to automated tests).
+  - **Prompt-Injection Defense**: Submitted source files and READMEs are isolated in `<UNTRUSTED_SUBMISSION_CODE>` blocks with sanitization.
+- **Robust Async Evaluation Queue**: Concurrency-limited in-process queue (`pending` -> `evaluating` -> `evaluated` / `failed`) with retries, timeouts, and automatic orphaned-job recovery on boot.
+- **GitHub Code Inspector**: Fetches file trees, commit frequency, language breakdown, and samples key source files cleanly (supports optional `GITHUB_TOKEN` for higher rate limits).
+- **Gemini AI Assistant**: Floating `WorkMark Assistant` chat widget (`POST /api/chat`) powered by Gemini to answer user questions about challenges, evaluation methodology, and platform workflows.
+- **Three Role-Based Workspaces**:
+  - **Student Portal**: Latest scorecard snapshot, verified skill radar & credential pins, multi-platform Connected Profiles & category score donut (`Verified Work`, `Dev / AI / ML`, `DSA`), live evaluation polling, interview booking, external OA/task invite tracking, and printable PDF certificates.
+  - **Evaluator & Talent Search Suite**: 3-step challenge creator (`EvaluatorTaskWizard`), candidate submission review (`EvaluatorSubmissions`), faceted talent search (`RecruiterSearch`) with head-to-head category comparison and CSV export, direct interview invites with inline proposed time options, and assessment link invites (WorkMark challenges + external OAs such as HackerRank).
+  - **Admin Console**: Platform-wide user management (role filters & deletion with safety guards), paginated submission audit, task moderation, and live AI provider health/cooldown monitoring.
+- **Provider-Based Email Delivery**: Supports `EMAIL_PROVIDER=smtp` (Gmail / standard SMTP for local development) and `EMAIL_PROVIDER=resend` (Resend HTTPS API for Render/cloud deployments where SMTP ports may be blocked), with bounded retries, timeouts, and sanitized error logging.
+- **Authentication**: Email/password JWT auth, Google Identity Services OAuth, and LinkedIn OpenID Connect OAuth.
+
+---
+
+## Tech Stack
 
 ### Frontend
 - **React 18** + **Vite 7**
-- **Tailwind CSS** with dark/light mode tokens
-- **framer-motion** for micro-interactions & layout animations
+- **Tailwind CSS** with dark/light mode CSS variables
+- **framer-motion** for scroll narrative, draw-in charts, and reduced-motion-safe interactions
 - **cmdk** for `Cmd+K` command palette
 - **sonner** for toast notifications
-- **Recharts** (restyled radar and area charts)
-- **jsPDF** & **html2canvas** for verified certificate PDF exports
+- **Recharts** for skill radar & category donut visualizations
+- **jsPDF** & **html2canvas** for PDF certificate exports
 
 ### Backend
 - **Node.js** + **Express.js** (ES Modules)
-- **MongoDB** + **Mongoose** with optimized indexes and connection caching
-- **OpenAI Azure SDK** (`openai`) with Entra ID support
-- **Zod** for runtime schema validation
-- **Helmet**, **express-rate-limit**, **CORS**, and **morgan**
-- **Multer** for safe in-memory file uploads with type allowlists
+- **MongoDB** + **Mongoose** with indexes and connection caching
+- **OpenAI SDK** (`openai`, Azure OpenAI + NVIDIA NIM endpoints) & **Google GenAI SDK** (`@google/genai`)
+- **google-auth-library** (Google ID token verification)
+- **Nodemailer** & **Axios** (SMTP and Resend HTTPS email delivery)
+- **Zod** for runtime evaluation schema validation
+- **Helmet**, **express-rate-limit**, **CORS**, **morgan**, and **Multer**
 
 ---
 
-## 🚀 Quick Start
+## Quick Start
 
-### 1. Clone & Install
+### 1. Install Dependencies
 ```bash
-git clone <repository-url>
-cd WorkMark
-
 # Install Backend
 cd backend && npm install
 
@@ -64,21 +63,24 @@ cd ../frontend && npm install
 cp backend/.env.example backend/.env
 cp frontend/.env.example frontend/.env
 ```
-*(Leave `AI_MOCK=true` to test locally without Azure API keys).*
+Configure `MONGODB_URI`, `JWT_SECRET`, and live credentials for the providers listed in `AI_PROVIDER_ORDER` in `backend/.env` (when running outside `NODE_ENV=test`, the server checks AI provider keys on startup). Configure `EMAIL_PROVIDER` (`smtp` or `resend`), `EMAIL_FROM`, and matching email credentials for notifications.
 
-### 3. Seed Demo Users & Tasks
+### 3. Seed Demo Data & Challenges
 ```bash
 cd backend
 npm run seed:demo
 ```
-This sets up 3 demo accounts:
-* **Student**: `student@demo.com` / `demo123`
-* **Provider**: `provider@demo.com` / `demo123`
-* **Recruiter**: `recruiter@demo.com` / `demo123`
+This resets demo records and seeds:
+- **Student**: `student@demo.com` / `demo123`
+- **Evaluator** (*Vanguard Cloud Systems*): `evaluator@demo.com` / `demo123` (plus partner company evaluators across *Vertex AI Labs*, *Lattice Data Studio*, *PixelCraft Web*, *SignalGrid Systems*, and *Northstar Commerce*)
+- **Admin**: `admin@demo.com` / `demo123`
+- **20 Challenges** across distributed systems, HTML/CSS, System Design, Agentic AI, ML, AI-assisted debugging, and beginner starter tasks.
+
+*(Individual idempotent seeders are also available without wiping existing data: `npm run seed:aiml`, `npm run seed:domains`, `npm run seed:debug`, `npm run seed:starter`, `npm run seed:companies`.)*
 
 ### 4. Run Development Servers
 ```bash
-# Terminal 1 (Backend - Port 5000):
+# Terminal 1 (Backend - defaults to Port 5001 in backend/.env.example):
 cd backend
 npm run dev
 
@@ -87,103 +89,139 @@ cd frontend
 npm run dev
 ```
 
-### 5. Run Automated Tests
+### 5. Run Tests & Production Build
 ```bash
-cd backend
-npm test
+# Backend unit & integration tests (uses NODE_ENV=test deterministic fixtures)
+cd backend && npm test
+
+# Frontend production bundle
+cd frontend && npm run build
 ```
 
 ---
 
-## 📁 Repository Structure
+## Repository Structure
 
-```
+```text
 WorkMark/
 ├── backend/
 │   ├── config/
-│   │   └── database.js          # Cached MongoDB connection
+│   │   └── database.js                    # Cached MongoDB connection
 │   ├── controllers/
-│   │   ├── authController.js    # Auth & Google OAuth
-│   │   ├── taskController.js    # Task CRUD & pagination
-│   │   ├── submissionController.js # Submissions, multer & queue trigger
-│   │   └── recruiterController.js # Search, compare & CSV export
+│   │   ├── adminController.js             # Admin submissions, users & AI status
+│   │   ├── authController.js              # Register, login, Google & LinkedIn OAuth
+│   │   ├── chatController.js              # Gemini AI assistant endpoint
+│   │   ├── inviteController.js            # WorkMark & external OA invite lifecycle
+│   │   ├── profileIntegrationController.js# Connected external coding profiles
+│   │   ├── recruiterController.js         # Candidate search, comparison & export
+│   │   ├── schedulingController.js        # Direct interview requests & slot booking
+│   │   ├── submissionController.js        # GitHub/ZIP submissions & queue trigger
+│   │   └── taskController.js              # Challenge CRUD & evaluator filtering
 │   ├── middleware/
-│   │   ├── auth.js              # JWT authentication & authorization
-│   │   └── errorHandler.js      # Centralized error handler
+│   │   ├── auth.js                        # JWT verification & role authorization
+│   │   └── errorHandler.js                # Centralized Express error handler
 │   ├── models/
-│   │   ├── User.js              # User schema & password hashing
-│   │   ├── Task.js              # Task schema & indexes
-│   │   ├── Submission.js        # Submissions & status tracking
-│   │   └── SkillVerification.js # AI evaluation audit record
+│   │   ├── AssessmentInvite.js
+│   │   ├── CategoryScore.js
+│   │   ├── ConnectedProfile.js
+│   │   ├── Interview.js
+│   │   ├── InterviewSlot.js
+│   │   ├── SkillVerification.js
+│   │   ├── Submission.js
+│   │   ├── Task.js
+│   │   └── User.js
 │   ├── routes/
-│   │   ├── authRoutes.js        # Auth endpoints
-│   │   ├── taskRoutes.js        # Task routes (route collision fixed)
-│   │   ├── submissionRoutes.js  # Submission & public verify routes
-│   │   └── recruiterRoutes.js   # Recruiter search & export
+│   │   ├── adminRoutes.js
+│   │   ├── authRoutes.js
+│   │   ├── chatRoutes.js
+│   │   ├── inviteRoutes.js
+│   │   ├── profileRoutes.js
+│   │   ├── recruiterRoutes.js
+│   │   ├── schedulingRoutes.js
+│   │   ├── submissionRoutes.js
+│   │   ├── taskRoutes.js
+│   │   └── userRoutes.js
+│   ├── scripts/
+│   │   ├── seedDemoUsers.js               # Full demo users, companies & 20 challenges
+│   │   ├── seedAiMlChallenges.js          # Beginner Agentic AI & ML challenges
+│   │   ├── seedHtmlSystemDesignChallenges.js # HTML/CSS & System Design challenges
+│   │   ├── seedDebuggingChallenges.js     # AI-assisted codebase debugging challenges
+│   │   ├── seedStarterChallenges.js       # Plain-language beginner starter tasks
+│   │   ├── seedPartnerCompanies.js        # Multi-company evaluator partner setup
+│   │   └── testBackend.js
 │   ├── services/
-│   │   ├── azureOpenAI.js       # Modern Azure OpenAI client & strict outputs
-│   │   ├── evaluationQueue.js   # In-process queue with retry & backoff
-│   │   └── githubService.js    # AST inspection, file tree & README
-│   ├── tests/
-│   │   ├── azureOpenAI.test.js  # Schema & fixture tests
-│   │   └── services.test.js     # Auth, GitHub parser & injection tests
-│   ├── server.js                # Express app with Helmet, Rate Limiter & Morgan
-│   └── vercel.json              # Vercel serverless configuration
+│   │   ├── connectors/                    # GitHub, Codeforces, LeetCode, CodeChef, GfG, HackerRank
+│   │   ├── aiProviderOrchestrator.js      # Sequential fallback + circuit breaker
+│   │   ├── azureOpenAI.js                 # Azure OpenAI evaluator + Zod schema
+│   │   ├── geminiEvaluator.js             # Gemini controlled-JSON evaluator
+│   │   ├── nemotronEvaluator.js           # NVIDIA NIM Nemotron + repair retry
+│   │   ├── categoryScoringService.js      # Category formulas & cumulative score
+│   │   ├── emailService.js                # SMTP (Gmail) & Resend HTTPS delivery
+│   │   ├── evaluationQueue.js             # Async worker queue & startup recovery
+│   │   ├── githubService.js               # Repo inspection & code sampling
+│   │   └── profileSyncService.js          # Hourly profile sync scheduler
+│   ├── tests/                             # Node test runner unit & route tests
+│   ├── Dockerfile                         # Containerized backend image (Render/Docker)
+│   ├── server.js                          # Express entrypoint
+│   └── vercel.json                        # Optional serverless config
 │
 ├── frontend/
 │   ├── public/
-│   │   └── favicon.svg          # SkillGuard SVG logo mark
+│   │   └── favicon.svg                    # WorkMark SVG mark
 │   ├── src/
+│   │   ├── assets/                        # Local brand logo assets
 │   │   ├── components/
-│   │   │   ├── ui/              # Button, Badge, Card, CommandPalette, GithubIcon
-│   │   │   ├── Logo.jsx         # SkillGuard brand mark
-│   │   │   ├── Navbar.jsx       # Editorial navbar with theme toggle & Cmd+K
-│   │   │   └── PrivateRoute.jsx # Role-based route guard
+│   │   │   ├── ui/                        # Button, Badge, Card, CommandPalette, GithubIcon
+│   │   │   ├── CategoryScoreDonut.jsx     # Cumulative score & category breakdown donut
+│   │   │   ├── ChatWidget.jsx             # Gemini AI Assistant widget
+│   │   │   ├── ConnectedProfilesSection.jsx # Profile linking & manual sync controls
+│   │   │   ├── Logo.jsx                   # WorkMark brand mark
+│   │   │   ├── MotionPrimitives.jsx       # Shared Framer Motion reveals & marquee
+│   │   │   ├── Navbar.jsx                 # Navigation, theme toggle & Cmd+K trigger
+│   │   │   ├── OAuthButtons.jsx           # Google GSI & LinkedIn OAuth buttons
+│   │   │   ├── PlatformLogos.jsx          # SVG & bundled platform icons
+│   │   │   ├── PrivateRoute.jsx           # Role-based route guard
+│   │   │   ├── SchedulingInviteModals.jsx # Interview invite & assessment link modals
+│   │   │   └── WorkMarkLoader.jsx         # Branded SVG trace & rubric loader
 │   │   ├── context/
-│   │   │   ├── AuthContext.jsx  # Auth provider
-│   │   │   └── ThemeContext.jsx # Light/dark theme toggle provider
+│   │   │   ├── AuthContext.jsx
+│   │   │   └── ThemeContext.jsx
 │   │   ├── pages/
-│   │   │   ├── Landing.jsx      # High-impact animated editorial landing
-│   │   │   ├── Login.jsx        # Sign in with quick-fill demo buttons
-│   │   │   ├── Register.jsx     # Registration with role selection
-│   │   │   ├── StudentDashboard.jsx # Skill radar, badges, live timeline
-│   │   │   ├── TaskMarketplace.jsx  # Filterable animated task grid
-│   │   │   ├── TaskDetail.jsx       # Task overview & rubric
-│   │   │   ├── SubmissionForm.jsx   # Multi-step form & instant GitHub preview
-│   │   │   ├── EvaluationResult.jsx # Score reveal, resume bullet & PDF export
-│   │   │   ├── PublicVerify.jsx     # Public cryptographic proof certificate
-│   │   │   ├── ProviderDashboard.jsx# Provider tasks & metrics
-│   │   │   ├── ProviderTaskWizard.jsx# Multi-step task creator
-│   │   │   ├── ProviderSubmissions.jsx# Candidate submissions table
-│   │   │   ├── RecruiterDashboard.jsx# Recruiter overview
-│   │   │   ├── RecruiterSearch.jsx  # Faceted search, side-by-side comparison
-│   │   │   └── StudentProfile.jsx   # Complete candidate audit report
+│   │   │   ├── Landing.jsx                # Pinned-scroll hero, rubric donut & FAQ
+│   │   │   ├── Login.jsx
+│   │   │   ├── Register.jsx
+│   │   │   ├── LinkedInCallback.jsx
+│   │   │   ├── AccountSettings.jsx
+│   │   │   ├── StudentDashboard.jsx
+│   │   │   ├── TaskMarketplace.jsx
+│   │   │   ├── TaskDetail.jsx
+│   │   │   ├── SubmissionForm.jsx
+│   │   │   ├── EvaluationResult.jsx
+│   │   │   ├── PublicVerify.jsx
+│   │   │   ├── EvaluatorDashboard.jsx
+│   │   │   ├── EvaluatorTaskWizard.jsx
+│   │   │   ├── EvaluatorSubmissions.jsx
+│   │   │   ├── RecruiterSearch.jsx
+│   │   │   ├── StudentProfile.jsx
+│   │   │   ├── SchedulingWorkspace.jsx
+│   │   │   ├── AcceptInvite.jsx
+│   │   │   └── AdminDashboard.jsx
 │   │   ├── services/
-│   │   │   └── api.js           # Centralized Axios API service layer
-│   │   ├── App.jsx              # Application router with Sonner toaster
-│   │   └── index.css            # CSS variables & design system tokens
-│   └── tailwind.config.js       # Electric lime & Space Grotesk config
+│   │   │   └── api.js                     # Centralized Axios client
+│   │   ├── App.jsx
+│   │   └── index.css
+│   └── tailwind.config.js
 │
-├── SETUP_CHECKLIST.md           # Step-by-step setup checklist & credentials
-└── DEPLOYMENT.md                # Vercel & Render deployment guide
+├── vercel.json                            # Root Vercel frontend build & headers config
+├── DEPLOYMENT.md                          # Render & Vercel deployment guide
+└── SETUP_CHECKLIST.md                     # Environment setup checklist
 ```
 
 ---
 
-## 🔒 Security & Reliability
+## Multi-Platform Profile Aggregation & Category Scoring Formulas
 
-1. **Prompt Injection Defense**: Submitted source files and READMEs are isolated in delimited sandbox blocks (`<UNTRUSTED_SUBMISSION_CODE>`) with pattern sanitization.
-2. **Deterministic Evaluation**: Schema validation is enforced server-side using Zod and strict JSON Schema.
-3. **Rate Limiting**: Auth endpoints and submissions are protected by `express-rate-limit` against brute-force and spam.
-4. **Security Headers**: Standard HTTP security headers configured via `helmet`.
-5. **Evaluation Recovery**: Unfinished or interrupted evaluations are automatically recovered and processed on server startup.
-
-
----
-
-## Multi-Platform Profile Aggregation & Category Scoring Formulas (Phase 8)
-
-WorkMark computes four separate category scores (`0–100` each) alongside a normalized **Cumulative Score** and **Score Coverage %**, configured via environment weights:
+WorkMark computes four underlying backend category scores (`0–100` each) alongside a normalized **Cumulative Score** and **Score Coverage %**, configured via environment weights (and surfaced in the UI as **Verified Work**, **Dev / AI / ML**, and **DSA**):
 
 - Default category weights (`backend/.env`):
   - `SCORE_WEIGHT_DEV=0.25` (25%)
