@@ -5,6 +5,7 @@ import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { ScheduleInterviewModal, SendAssessmentInviteModal } from '../components/SchedulingInviteModals';
+import { ScoreCountUp } from '../components/MotionPrimitives';
 import { getScoreBand } from '../lib/scoreBands';
 import { ArrowLeft, Users, ExternalLink, FileCode, Calendar, Send } from 'lucide-react';
 import { Github } from '../components/ui/GithubIcon';
@@ -17,6 +18,7 @@ const EvaluatorSubmissions = () => {
   const [loading, setLoading] = useState(true);
   const [scheduleTarget, setScheduleTarget] = useState(null);
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [inviteTarget, setInviteTarget] = useState(null);
 
   useEffect(() => {
     const loadData = async () => {
@@ -156,7 +158,7 @@ const EvaluatorSubmissions = () => {
                       <td className="py-4 px-3 font-mono tabular-nums">
                         {isEvaluated ? (
                           <span className={`font-bold text-sm ${band.textClass}`}>
-                            {evalResult?.overallScore ?? '—'}/100 ({band.code})
+                            <ScoreCountUp value={evalResult?.overallScore} suffix="/100" /> ({band.code})
                           </span>
                         ) : (
                           <span className="text-muted-foreground">—</span>
@@ -164,21 +166,36 @@ const EvaluatorSubmissions = () => {
                       </td>
 
                       <td className="py-4 px-3 text-right">
-                        <div className="inline-flex items-center justify-end gap-2">
+                        <div className="inline-flex flex-wrap items-center justify-end gap-2">
                           {sub.studentId && (
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              onClick={() =>
-                                setScheduleTarget({
-                                  candidate: sub.studentId,
-                                  submissionId: sub._id,
-                                })
-                              }
-                              icon={<Calendar className="w-3.5 h-3.5" />}
-                            >
-                              Schedule
-                            </Button>
+                            <>
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                onClick={() =>
+                                  setScheduleTarget({
+                                    candidate: sub.studentId,
+                                    submissionId: sub._id,
+                                  })
+                                }
+                                icon={<Calendar className="w-3.5 h-3.5" />}
+                              >
+                                Invite to interview
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() =>
+                                  setInviteTarget({
+                                    email: sub.studentId.email,
+                                    name: sub.studentId.name,
+                                  })
+                                }
+                                icon={<Send className="w-3.5 h-3.5" />}
+                              >
+                                Send assessment
+                              </Button>
+                            </>
                           )}
                           {isEvaluated ? (
                             <Link to={`/evaluation/${sub._id}`}>
@@ -205,13 +222,19 @@ const EvaluatorSubmissions = () => {
         onClose={() => setScheduleTarget(null)}
         candidate={scheduleTarget?.candidate}
         taskId={id}
+        taskTitle={task?.title}
         submissionId={scheduleTarget?.submissionId}
       />
 
       <SendAssessmentInviteModal
-        open={inviteOpen}
-        onClose={() => setInviteOpen(false)}
-        defaultTaskId={id}
+        open={inviteOpen || Boolean(inviteTarget)}
+        onClose={() => {
+          setInviteOpen(false);
+          setInviteTarget(null);
+        }}
+        defaultTaskId={inviteTarget ? '' : id}
+        defaultEmail={inviteTarget?.email || ''}
+        defaultName={inviteTarget?.name || ''}
       />
     </div>
   );

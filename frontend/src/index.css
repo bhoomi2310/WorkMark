@@ -36,6 +36,8 @@
     --dim-6: #9A3412;
     --dim-7: #BE185D;
 
+    --spotlight-color: rgba(15, 76, 129, 0.065);
+
     --space-xs: 4px;
     --space-sm: 8px;
     --space-md: 16px;
@@ -77,6 +79,8 @@
     --dim-5: #818CF8;
     --dim-6: #FB923C;
     --dim-7: #F472B6;
+
+    --spotlight-color: rgba(91, 164, 230, 0.12);
   }
 
   * {
@@ -136,10 +140,78 @@
   background: var(--muted-foreground);
 }
 
+/* Ambient dot-grid texture & marquee animations */
+@keyframes wm-grid-drift {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-24px, -24px, 0);
+  }
+}
+
+@keyframes wm-marquee-scroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes wm-headline-wipe {
+  from {
+    clip-path: inset(0% 100% 0% 0%);
+    opacity: 0.35;
+  }
+  to {
+    clip-path: inset(0% 0% 0% 0%);
+    opacity: 1;
+  }
+}
+
+.wm-headline-wipe-in {
+  animation: wm-headline-wipe 0.48s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.wm-ambient-grid {
+  background-image: radial-gradient(circle, rgba(15, 76, 129, 0.14) 1px, transparent 1px);
+  background-size: 24px 24px;
+  animation: wm-grid-drift 40s linear infinite;
+  will-change: transform;
+}
+
+.dark .wm-ambient-grid {
+  background-image: radial-gradient(circle, rgba(124, 192, 255, 0.13) 1px, transparent 1px);
+}
+
+.wm-marquee-mask {
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 8%, #000 92%, transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0%, #000 8%, #000 92%, transparent 100%);
+}
+
+.wm-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: wm-marquee-scroll 38s linear infinite;
+  will-change: transform;
+}
+
+.wm-marquee-wrapper:hover .wm-marquee-track,
+.wm-marquee-wrapper:focus-within .wm-marquee-track {
+  animation-play-state: paused;
+}
+
 /* Respect reduced motion across CSS animations & transitions */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+  .wm-ambient-grid,
+  .wm-marquee-track {
+    animation: none !important;
+    transform: none !important;
   }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

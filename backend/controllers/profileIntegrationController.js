@@ -3,10 +3,14 @@ import CategoryScore from '../models/CategoryScore.js';
 import User from '../models/User.js';
 import { ConnectorError } from '../services/connectors/profileConnectorBase.js';
 import { getAllPlatformSpecs } from '../services/connectors/profileConnectorRegistry.js';
-import { recomputeAndSaveCategoryScores } from '../services/categoryScoringService.js';
+import {
+  recomputeAndSaveCategoryScores,
+  getDsaMethodologyMetadata,
+} from '../services/categoryScoringService.js';
 import {
   connectOrUpdateProfile,
   refreshConnectedProfile,
+  refreshAllConnectedProfiles,
   disconnectProfile,
 } from '../services/profileSyncService.js';
 
@@ -24,6 +28,7 @@ export const getMyProfilesAndScores = async (req, res, next) => {
 
     res.json({
       platforms: getAllPlatformSpecs(),
+      dsaMethodology: getDsaMethodologyMetadata(),
       connectedProfiles,
       categoryScore,
     });
@@ -43,7 +48,12 @@ export const upsertMyProfile = async (req, res, next) => {
     res.json(result);
   } catch (error) {
     if (error instanceof ConnectorError) {
-      return res.status(error.statusCode || 400).json({ message: error.message, code: error.code });
+      return res.status(error.statusCode || 400).json({
+        message: error.message,
+        code: error.code,
+        retryAfterMs: error.retryAfterMs || undefined,
+        nextSyncAt: error.nextSyncAt || undefined,
+      });
     }
     next(error);
   }
@@ -59,8 +69,26 @@ export const refreshMyProfile = async (req, res, next) => {
     res.json(result);
   } catch (error) {
     if (error instanceof ConnectorError) {
-      return res.status(error.statusCode || 400).json({ message: error.message, code: error.code });
+      return res.status(error.statusCode || 400).json({
+        message: error.message,
+        code: error.code,
+        retryAfterMs: error.retryAfterMs || undefined,
+        nextSyncAt: error.nextSyncAt || undefined,
+      });
     }
+    next(error);
+  }
+};
+
+// @desc    Manually sync all connected Tier A/B profiles
+// @route   POST /api/profiles/me/refresh-all
+// @access  Private (Student)
+export const refreshAllMyProfiles = async (req, res, next) => {
+  try {
+    const data = await refreshAllConnectedProfiles(req.user._id);
+    const connectedProfiles = await ConnectedProfile.find({ userId: req.user._id }).sort({ createdAt: 1 });
+    res.json({ ...data, connectedProfiles });
+  } catch (error) {
     next(error);
   }
 };
@@ -75,7 +103,12 @@ export const removeMyProfile = async (req, res, next) => {
     res.json({ message: `${platform} profile disconnected`, ...result });
   } catch (error) {
     if (error instanceof ConnectorError) {
-      return res.status(error.statusCode || 400).json({ message: error.message, code: error.code });
+      return res.status(error.statusCode || 400).json({
+        message: error.message,
+        code: error.code,
+        retryAfterMs: error.retryAfterMs || undefined,
+        nextSyncAt: error.nextSyncAt || undefined,
+      });
     }
     next(error);
   }
@@ -100,6 +133,7 @@ export const getStudentConnectedProfiles = async (req, res, next) => {
 
     res.json({
       platforms: getAllPlatformSpecs(),
+      dsaMethodology: getDsaMethodologyMetadata(),
       connectedProfiles,
       categoryScore,
     });

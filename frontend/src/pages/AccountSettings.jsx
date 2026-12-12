@@ -6,14 +6,14 @@ import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { toast } from 'sonner';
 
-const Onboarding = () => {
+const AccountSettings = () => {
   const { user, fetchUser } = useAuth();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [step, setStep] = useState(1);
   const [formData, setFormData] = useState({
     bio: '',
-    skills: [],
+    skills: '',
     institution: '',
     year: '',
     location: '',
@@ -34,13 +34,10 @@ const Onboarding = () => {
   };
 
   useEffect(() => {
-    if (user?.onboardingCompleted) {
-      navigate(getRoleHome(user.role));
-    }
     if (user?.profile) {
       setFormData({
         bio: user.profile.bio || '',
-        skills: user.profile.skills || [],
+        skills: (user.profile.skills || []).join(', '),
         institution: user.profile.institution || '',
         year: user.profile.year || '',
         location: user.profile.location || '',
@@ -54,29 +51,22 @@ const Onboarding = () => {
         company: user.profile.company || '',
       });
     }
-  }, [user, navigate]);
+  }, [user]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleSkillsChange = (e) => {
-    const skillsArray = e.target.value
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    setFormData((prev) => ({ ...prev, skills: skillsArray }));
-  };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
     try {
-      await authService.updateProfile(formData, true);
+      const skills = formData.skills.split(',').map((skill) => skill.trim()).filter(Boolean);
+      await authService.updateProfile({ ...formData, skills }, true);
       await fetchUser();
       toast.success('Profile saved');
-      navigate(getRoleHome(user?.role));
+      if (!user?.onboardingCompleted) navigate(getRoleHome(user?.role));
     } catch (error) {
       toast.error(error.response?.data?.message || 'Failed to save profile');
     } finally {
@@ -94,14 +84,14 @@ const Onboarding = () => {
   return (
     <div className="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6">
       <div className="space-y-2">
-        <h1 className="text-3xl font-bold font-display text-foreground">Complete your profile</h1>
+        <h1 className="text-3xl font-bold font-display text-foreground">{user?.onboardingCompleted ? 'Account settings' : 'Complete your profile'}</h1>
         <p className="text-sm text-muted-foreground">
           Add context so evaluators and verification reports display accurate background details.
         </p>
       </div>
 
       {/* Stepper */}
-      <div className="grid grid-cols-3 gap-2" aria-label="Onboarding steps">
+      <div className="grid grid-cols-3 gap-2" aria-label="Profile settings steps">
         {[
           { num: 1, label: 'Basic info' },
           { num: 2, label: 'Skills & links' },
@@ -224,8 +214,9 @@ const Onboarding = () => {
                   type="text"
                   className={inputClass}
                   placeholder="TypeScript, React, Node.js, Redis…"
-                  value={formData.skills.join(', ')}
-                  onChange={handleSkillsChange}
+                  name="skills"
+                  value={formData.skills}
+                  onChange={handleChange}
                 />
               </div>
 
@@ -372,4 +363,4 @@ const Onboarding = () => {
   );
 };
 
-export default Onboarding;
+export default AccountSettings;

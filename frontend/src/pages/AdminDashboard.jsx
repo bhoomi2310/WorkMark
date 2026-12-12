@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
+import { HeadlineWipe, ScoreCountUp } from '../components/MotionPrimitives';
 import { getScoreBand } from '../lib/scoreBands';
 import {
   Users,
@@ -186,9 +187,9 @@ const AdminDashboard = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-border">
         <div className="space-y-1">
-          <h1 className="text-3xl sm:text-4xl font-bold font-display text-foreground">
+          <HeadlineWipe as="h1" className="text-3xl sm:text-4xl font-bold font-display text-foreground">
             Platform Administration
-          </h1>
+          </HeadlineWipe>
           <p className="text-sm text-muted-foreground">
             User governance, challenge moderation, submission oversight, and AI evaluation chain health.
           </p>
@@ -219,7 +220,7 @@ const AdminDashboard = () => {
           <div key={item.label} className="bg-surface p-4 space-y-1 min-w-0">
             <dt className="text-xs text-muted-foreground truncate">{item.label}</dt>
             <dd className="text-2xl font-bold font-mono tabular-nums text-foreground">
-              {item.value}
+              <ScoreCountUp value={item.value} />
             </dd>
           </div>
         ))}
@@ -382,7 +383,7 @@ const AdminDashboard = () => {
                         </Badge>
                         {sub.evaluationResult && (
                           <span className={`text-xs font-mono tabular-nums font-bold ${band.textClass}`}>
-                            {sub.evaluationResult.overallScore}/100
+                            <ScoreCountUp value={sub.evaluationResult.overallScore} suffix="/100" />
                           </span>
                         )}
                       </div>
@@ -624,7 +625,7 @@ const AdminDashboard = () => {
                     <div className="flex items-center gap-2 shrink-0">
                       {sub.evaluationResult && (
                         <span className={`text-xs font-mono tabular-nums font-bold px-2.5 py-1 rounded bg-surface border border-border ${band.textClass}`}>
-                          {sub.evaluationResult.overallScore}/100 ({band.code})
+                          <ScoreCountUp value={sub.evaluationResult.overallScore} suffix="/100" /> ({band.code})
                         </span>
                       )}
                       <Button variant="outline" size="sm" icon={<Eye className="w-3.5 h-3.5" />} onClick={() => setSelectedSubmission(sub)}>

@@ -6,6 +6,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import PrivateRoute from './components/PrivateRoute';
 import Navbar from './components/Navbar';
+import { ScrollProgressBar } from './components/MotionPrimitives';
 import { CommandPalette } from './components/ui/CommandPalette';
 import ChatWidget from './components/ChatWidget';
 
@@ -14,7 +15,7 @@ import Landing from './pages/Landing';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import LinkedInCallback from './pages/LinkedInCallback';
-import Onboarding from './pages/Onboarding';
+import AccountSettings from './pages/AccountSettings';
 import StudentDashboard from './pages/StudentDashboard';
 import TaskMarketplace from './pages/TaskMarketplace';
 import TaskDetail from './pages/TaskDetail';
@@ -45,6 +46,7 @@ function App() {
       <ThemeProvider>
         <AuthProvider>
           <div className="min-h-screen bg-background text-foreground overflow-x-clip">
+            <ScrollProgressBar />
             <Navbar />
             <CommandPalette />
 
@@ -62,10 +64,10 @@ function App() {
 
               {/* Onboarding */}
               <Route
-                path="/onboarding"
+                path="/account/settings"
                 element={
                   <PrivateRoute requireOnboarding={false}>
-                    <Onboarding />
+                    <AccountSettings />
                   </PrivateRoute>
                 }
               />

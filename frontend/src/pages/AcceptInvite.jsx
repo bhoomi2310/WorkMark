@@ -5,7 +5,14 @@ import { useAuth } from '../context/AuthContext';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
-import { AlertCircle, ArrowRight, Calendar, CheckCircle2, Clock } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowRight,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  ExternalLink,
+} from 'lucide-react';
 import { toast } from 'sonner';
 
 const AcceptInvite = () => {
@@ -36,11 +43,26 @@ const AcceptInvite = () => {
     validateToken();
   }, [token]);
 
-  const handleStartNow = async () => {
+  const handleLaunchExternalOa = async () => {
+    if (!inviteData?.externalUrl) return;
+    if (
+      user &&
+      user.role === 'student' &&
+      user.email?.toLowerCase() === inviteData.candidateEmail?.toLowerCase()
+    ) {
+      try {
+        await inviteService.markInviteStarted(token);
+      } catch {
+        // Non-blocking: candidate still launches the external OA link
+      }
+    }
+    window.open(inviteData.externalUrl, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleStartWorkMarkTask = async () => {
     if (!inviteData?.task?._id) return;
     const taskId = inviteData.task._id;
 
-    // Matching signed-in student -> mark started and jump straight into submission
     if (
       user &&
       user.role === 'student' &&
@@ -58,7 +80,6 @@ const AcceptInvite = () => {
       return;
     }
 
-    // Existing account not logged in (or different account signed in)
     if (inviteData.accountExists) {
       if (user && user.email?.toLowerCase() !== inviteData.candidateEmail?.toLowerCase()) {
         logout();
@@ -72,7 +93,6 @@ const AcceptInvite = () => {
       return;
     }
 
-    // New user without WorkMark account -> pre-linked signup straight into submission flow
     if (user) logout();
     navigate(
       `/register?invite=${encodeURIComponent(token)}&email=${encodeURIComponent(
@@ -106,7 +126,20 @@ const AcceptInvite = () => {
     );
   }
 
-  const { task, candidateEmail, accountExists, expiresAt, status } = inviteData;
+  const {
+    inviteType,
+    assessmentTitle,
+    assessmentPlatform,
+    externalUrl,
+    note,
+    senderName,
+    task,
+    candidateEmail,
+    accountExists,
+    expiresAt,
+    status,
+  } = inviteData;
+  const isExternalOa = inviteType === 'external_oa' || Boolean(externalUrl);
   const emailMismatch =
     user && user.email?.toLowerCase() !== candidateEmail?.toLowerCase();
 
@@ -116,15 +149,32 @@ const AcceptInvite = () => {
         <div className="space-y-2 pb-5 border-b border-border">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-mono text-accent-text font-semibold">
-              WorkMark Assessment Invite
+              {isExternalOa
+                ? `${assessmentPlatform || 'External'} Online Assessment`
+                : 'WorkMark Challenge Invite'}
             </span>
-            {task?.difficulty && <Badge difficulty={task.difficulty}>{task.difficulty}</Badge>}
+            {!isExternalOa && task?.difficulty && (
+              <Badge difficulty={task.difficulty}>{task.difficulty}</Badge>
+            )}
+            {isExternalOa && assessmentPlatform && (
+              <Badge variant="accent">{assessmentPlatform}</Badge>
+            )}
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold font-display text-foreground">
-            {task?.title || 'Coding Challenge'}
+            {isExternalOa ? assessmentTitle : task?.title || 'Coding Challenge'}
           </h1>
-          <p className="text-sm text-muted-foreground leading-relaxed">{task?.description}</p>
+          <p className="text-sm text-muted-foreground leading-relaxed">
+            {isExternalOa
+              ? `Sent by ${senderName || 'a hiring reviewer'}. Launch the assessment link below to complete this round.`
+              : task?.description}
+          </p>
         </div>
+
+        {note && (
+          <div className="p-4 rounded-xl bg-surface-secondary border-l-4 border-l-accent text-sm text-foreground">
+            {note}
+          </div>
+        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
           <div className="p-3.5 rounded-lg bg-surface-secondary border border-border space-y-1">
@@ -134,7 +184,7 @@ const AcceptInvite = () => {
           <div className="p-3.5 rounded-lg bg-surface-secondary border border-border space-y-1">
             <span className="text-muted-foreground flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5" aria-hidden="true" />
-              Link valid until
+              Valid until
             </span>
             <span className="font-mono font-semibold text-foreground block">
               {new Date(expiresAt).toLocaleDateString()}
@@ -142,61 +192,80 @@ const AcceptInvite = () => {
           </div>
         </div>
 
-        {(task?.requiredSkills || []).length > 0 && (
-          <div className="space-y-2">
-            <span className="text-xs font-semibold text-foreground block">Skills evaluated</span>
-            <div className="flex flex-wrap gap-1.5">
-              {task.requiredSkills.map((skill) => (
-                <Badge key={skill}>{skill}</Badge>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {status === 'completed' ? (
-          <div className="p-4 rounded-xl bg-verified-bg border border-verified/30 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 text-sm text-verified font-medium">
-              <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>You have already submitted work for this invite.</span>
-            </div>
-            <Link to="/dashboard">
-              <Button size="sm" variant="primary">
-                View dashboard
-              </Button>
-            </Link>
-          </div>
-        ) : (
+        {isExternalOa ? (
           <div className="space-y-3 pt-2">
-            {emailMismatch && (
-              <p className="text-xs text-[#9A5804] dark:text-[#FBBF24]">
-                You are currently signed in as {user.email}. Continuing will switch to {candidateEmail}.
-              </p>
-            )}
-
             <Button
               variant="primary"
               size="lg"
-              loading={starting}
-              onClick={handleStartNow}
+              onClick={handleLaunchExternalOa}
               className="w-full"
-              icon={<ArrowRight className="w-4 h-4" />}
+              icon={<ExternalLink className="w-4 h-4" />}
             >
-              {user && !emailMismatch
-                ? 'Start submission now'
-                : accountExists
-                ? 'Sign in & open submission'
-                : 'Create account & go to submission'}
+              Open {assessmentPlatform || 'Assessment'} Link
             </Button>
-
-            <p className="text-xs text-center text-muted-foreground flex items-center justify-center gap-1.5">
-              <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>
-                {accountExists
-                  ? 'Sign in with your WorkMark account to begin.'
-                  : 'No extra onboarding steps — signup takes you straight to submitting your code.'}
-              </span>
+            <p className="text-xs text-center font-mono text-muted-foreground break-all">
+              {externalUrl}
             </p>
           </div>
+        ) : (
+          <>
+            {(task?.requiredSkills || []).length > 0 && (
+              <div className="space-y-2">
+                <span className="text-xs font-semibold text-foreground block">Skills evaluated</span>
+                <div className="flex flex-wrap gap-1.5">
+                  {task.requiredSkills.map((skill) => (
+                    <Badge key={skill}>{skill}</Badge>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {status === 'completed' ? (
+              <div className="p-4 rounded-xl bg-verified-bg border border-verified/30 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 text-sm text-verified font-medium">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>You have already submitted work for this invite.</span>
+                </div>
+                <Link to="/dashboard">
+                  <Button size="sm" variant="primary">
+                    View dashboard
+                  </Button>
+                </Link>
+              </div>
+            ) : (
+              <div className="space-y-3 pt-2">
+                {emailMismatch && (
+                  <p className="text-xs text-[#9A5804] dark:text-[#FBBF24]">
+                    You are currently signed in as {user.email}. Continuing will switch to {candidateEmail}.
+                  </p>
+                )}
+
+                <Button
+                  variant="primary"
+                  size="lg"
+                  loading={starting}
+                  onClick={handleStartWorkMarkTask}
+                  className="w-full"
+                  icon={<ArrowRight className="w-4 h-4" />}
+                >
+                  {user && !emailMismatch
+                    ? 'Start submission now'
+                    : accountExists
+                    ? 'Sign in & open submission'
+                    : 'Create account & go to submission'}
+                </Button>
+
+                <p className="text-xs text-center text-muted-foreground flex items-center justify-center gap-1.5">
+                  <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>
+                    {accountExists
+                      ? 'Sign in with your WorkMark account to begin.'
+                      : 'No extra onboarding steps — signup takes you straight to submitting your code.'}
+                  </span>
+                </p>
+              </div>
+            )}
+          </>
         )}
       </Card>
     </div>
@@ -204,4 +273,3 @@ const AcceptInvite = () => {
 };
 
 export default AcceptInvite;
-

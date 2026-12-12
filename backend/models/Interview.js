@@ -36,6 +36,22 @@ const interviewSchema = new mongoose.Schema(
       ref: 'InterviewSlot',
       default: null,
     },
+    proposedSlotIds: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'InterviewSlot',
+      },
+    ],
+    title: {
+      type: String,
+      trim: true,
+      default: 'Technical Interview',
+    },
+    meetingLink: {
+      type: String,
+      trim: true,
+      default: '',
+    },
     taskId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Task',

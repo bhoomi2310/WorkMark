@@ -26,10 +26,31 @@ const assessmentInviteSchema = new mongoose.Schema(
       ref: 'User',
       required: true,
     },
+    inviteType: {
+      type: String,
+      enum: ['external_oa', 'workmark_task'],
+      default: 'workmark_task',
+    },
+    assessmentTitle: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    assessmentPlatform: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    externalUrl: {
+      type: String,
+      trim: true,
+      default: '',
+    },
     taskId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Task',
-      required: true,
+      required: false,
+      default: null,
     },
     candidateId: {
       type: mongoose.Schema.Types.ObjectId,

@@ -120,7 +120,17 @@ export const cancelSlot = async (req, res, next) => {
 // @access  Private (Evaluator / Admin)
 export const createInterviewRequest = async (req, res, next) => {
   try {
-    const { candidateId, taskId, submissionId, notes } = req.body;
+    const {
+      candidateId,
+      taskId,
+      submissionId,
+      title,
+      notes,
+      meetingLink,
+      proposedSlots,
+      startTime,
+      endTime,
+    } = req.body;
 
     if (!candidateId) {
       return res.status(400).json({ message: 'candidateId is required' });
@@ -139,25 +149,69 @@ export const createInterviewRequest = async (req, res, next) => {
       }
     }
 
-    const openSlotCount = await InterviewSlot.countDocuments({
-      ownerId: req.user._id,
-      status: 'open',
-      startTime: { $gt: new Date() },
-    });
+    const inlineRawSlots = Array.isArray(proposedSlots) && proposedSlots.length > 0
+      ? proposedSlots
+      : startTime && endTime
+      ? [{ startTime, endTime, title, notes: meetingLink || notes }]
+      : null;
 
-    if (openSlotCount === 0) {
-      return res.status(400).json({
-        message: 'Add at least one open future interview slot before requesting an interview.',
+    let createdProposedSlots = [];
+    if (inlineRawSlots) {
+      if (inlineRawSlots.length > 5) {
+        return res.status(400).json({ message: 'Provide up to 5 proposed interview time options.' });
+      }
+      const now = Date.now();
+      const slotDocs = [];
+      for (const s of inlineRawSlots) {
+        const start = new Date(s.startTime);
+        const end = new Date(s.endTime);
+        if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+          return res.status(400).json({ message: 'Valid proposed start and end timestamps are required.' });
+        }
+        if (end <= start) {
+          return res.status(400).json({ message: 'Proposed end time must be after start time.' });
+        }
+        if (start.getTime() < now - 60 * 1000) {
+          return res.status(400).json({ message: 'Proposed interview times cannot be in the past.' });
+        }
+        slotDocs.push({
+          ownerId: req.user._id,
+          title: (s.title || title || 'Technical Interview').trim(),
+          startTime: start,
+          endTime: end,
+          notes: (s.notes || meetingLink || '').trim(),
+          status: 'open',
+        });
+      }
+      createdProposedSlots = await InterviewSlot.insertMany(slotDocs);
+    } else {
+      const openSlotCount = await InterviewSlot.countDocuments({
+        ownerId: req.user._id,
+        status: 'open',
+        startTime: { $gt: new Date() },
       });
+
+      if (openSlotCount === 0) {
+        return res.status(400).json({
+          message: 'Provide at least one proposed interview date and time.',
+        });
+      }
     }
 
     const bookingUrl = `${getFrontendBaseUrl()}/dashboard`;
+    const mailNotes = [
+      notes ? notes.trim() : null,
+      meetingLink ? `Meeting link: ${meetingLink.trim()}` : null,
+    ]
+      .filter(Boolean)
+      .join('\n');
+
     const mail = buildInterviewSlotsAvailableEmail({
       candidateName: candidate.name,
       interviewerName: req.user.name,
       taskTitle: taskDoc?.title,
       bookingUrl,
-      notes,
+      notes: mailNotes,
     });
 
     const delivery = await emailService.sendEmail({
@@ -173,6 +227,9 @@ export const createInterviewRequest = async (req, res, next) => {
       candidateId: candidate._id,
       taskId: taskDoc?._id || null,
       submissionId: submissionId || null,
+      title: (title || 'Technical Interview').trim(),
+      meetingLink: (meetingLink || '').trim(),
+      proposedSlotIds: createdProposedSlots.map((s) => s._id),
       status: 'requested',
       notes: (notes || '').trim(),
       inviteEmailDelivery: {
@@ -185,6 +242,7 @@ export const createInterviewRequest = async (req, res, next) => {
     const populated = await Interview.findById(interview._id)
       .populate('ownerId', 'name email role')
       .populate('candidateId', 'name email')
+      .populate('proposedSlotIds', 'title startTime endTime status notes')
       .populate('taskId', 'title');
 
     res.status(201).json({
@@ -212,6 +270,7 @@ export const getInterviews = async (req, res, next) => {
       .populate('ownerId', 'name email role profile.company')
       .populate('candidateId', 'name email profile.institution')
       .populate('slotId', 'title startTime endTime status notes')
+      .populate('proposedSlotIds', 'title startTime endTime status notes')
       .populate('taskId', 'title difficulty')
       .sort({ createdAt: -1 });
 
@@ -241,11 +300,16 @@ export const getAvailableSlotsForInterview = async (req, res, next) => {
       return res.status(403).json({ message: 'Not authorized to view slots for this interview' });
     }
 
-    const slots = await InterviewSlot.find({
+    const slotQuery = {
       ownerId: interview.ownerId._id,
       status: 'open',
       startTime: { $gt: new Date() },
-    }).sort({ startTime: 1 });
+    };
+    if (Array.isArray(interview.proposedSlotIds) && interview.proposedSlotIds.length > 0) {
+      slotQuery._id = { $in: interview.proposedSlotIds.map((x) => x?._id || x) };
+    }
+
+    const slots = await InterviewSlot.find(slotQuery).sort({ startTime: 1 });
 
     res.json({
       interviewId: interview._id,
@@ -308,6 +372,17 @@ export const bookInterviewSlot = async (req, res, next) => {
     interview.slotId = claimedSlot._id;
     interview.status = 'confirmed';
     interview.confirmedAt = new Date();
+
+    // Release/cancel unchosen sibling options that belonged exclusively to this direct invite
+    if (Array.isArray(interview.proposedSlotIds) && interview.proposedSlotIds.length > 1) {
+      await InterviewSlot.updateMany(
+        {
+          _id: { $in: interview.proposedSlotIds, $ne: claimedSlot._id },
+          status: 'open',
+        },
+        { $set: { status: 'cancelled' } }
+      );
+    }
 
     const candidateMail = buildInterviewConfirmedEmail({
       recipientName: interview.candidateId.name,

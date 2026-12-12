@@ -191,10 +191,11 @@ WorkMark computes four separate category scores (`0–100` each) alongside a nor
   - `SCORE_WEIGHT_VERIFIED_WORK=0.40` (40%)
   - `SCORE_WEIGHT_ML_AI=0.10` (10%)
 
-### Integration Tiers
+### Integration Tiers & Sync Frequency (`PROFILE_SYNC_INTERVAL_HOURS=1`)
 - **Tier A (Official REST APIs)**: `github`, `codeforces`
-- **Tier B (Best-Effort Public Read-Only Endpoint, Cached)**: `leetcode` (labeled best-effort in UI; zero cookies/auth)
-- **Tier C (Link-Only, 0% Weight)**: `codechef`, `codolio`, `linkedin`
+- **Tier B (Best-Effort Read-Only Public Endpoints / HTML, Cached, No Cookies/Auth)**: `leetcode`, `codechef`, `geeksforgeeks`, `hackerrank` (labeled best-effort in UI; gracefully degrade to `"Unavailable, last checked <time>"`)
+- **Tier C (Link-Only, 0% Weight)**: `neetcode`, `codolio`, `linkedin`
+- **Sync Schedule**: Tier A/B profiles automatically re-sync **every 1 hour** (`PROFILE_SYNC_INTERVAL_HOURS=1`) with manual `"Sync now"` / `"Sync all"` triggers rate-limited to once every **5 minutes** per user per platform.
 
 ### Category Formulas (`backend/services/categoryScoringService.js`)
 1. **Development (`dev`, 0–100)** — requires synced **GitHub** metrics (`status === 'connected'`):
@@ -202,10 +203,13 @@ WorkMark computes four separate category scores (`0–100` each) alongside a nor
    - Recent activity (`0–35`): `20 * min(1, activeReposLast90d / 5) + 15 * min(1, recentPushEvents90d / 30)`
    - Community validation (`0–20`): `20 * min(1, log10(1 + totalStars) / log10(51))`
    - Language breadth (`0–20`): `20 * min(1, distinctTopLanguages / 5)`
-2. **DSA (`dsa`, 0–100)** — requires synced **Codeforces** and/or **LeetCode** metrics:
-   - Codeforces (`0–100`): `60 * min(1, max(0, peakRating - 600) / 1400) + 40 * min(1, weightedSolved / 250)`
-   - LeetCode (`0–100`): `75 * min(1, (0.5*easy + 1.5*medium + 3*hard) / 350)` + contest/volume bonus (`0–25`)
-   - Combined (`55% Codeforces + 45% LeetCode` when both synced; `100%` of the single connected source otherwise)
+2. **DSA (`dsa`, 0–100)** — normalized across connected Tier A/B DSA platforms (**weights always sum to 100%** across connected platforms):
+   - **Codeforces (`30%` nominal, ceiling `100`)**: `MIN(100, 60 * MIN(1, MAX(0, MAX(rating, maxRating) - 600) / 1400) + 40 * MIN(1, (under1200 * 0.5 + d1200_1599 * 1.2 + d1600_1999 * 2.0 + d2000_plus * 3.0 + unrated * 0.7) / 250))`
+   - **LeetCode (`30%` nominal, ceiling `100`)**: `MIN(100, 75 * MIN(1, (easySolved * 0.5 + mediumSolved * 1.5 + hardSolved * 3.0) / 350) + (contestRating > 0 ? 25 * MIN(1, MAX(0, contestRating - 1200) / 900) : 10 * MIN(1, totalSolved / 300)))`
+   - **CodeChef (`15%` nominal, ceiling `100`)**: `MIN(100, 55 * MIN(1, MAX(0, MAX(rating, highestRating) - 1000) / 1200) + 25 * MIN(1, stars / 6) + 20 * MIN(1, totalSolved / 400))`
+   - **GeeksforGeeks (`15%` nominal, ceiling `100`)**: `MIN(100, 55 * MIN(1, codingScore / 1500) + 35 * MIN(1, totalProblemsSolved / 450) + 10 * MIN(1, podLongestStreak / 30))`
+   - **HackerRank (`10%` nominal, ceiling `100`)**: `MIN(100, 45 * MIN(1, problemSolvingStars / 6) + 35 * MIN(1, problemSolvingSolved / 150) + 20 * MIN(1, totalBadgeSolved / 300))`
+   - **Renormalization**: `DSA Score = round(sum(platformScore[p] * nominalWeight[p]) / sum(nominalWeight[p] for connected DSA platforms))`
 3. **Verified Work (`verified_work`, 0–100)** — derived strictly from evaluated WorkMark `SkillVerification` scores (`round(mean(overallScore))`).
 4. **ML/AI (`ml_ai`, 0–100)** — **Option 1**:
    - Primary (`80%` when both signals exist, `100%` when WorkMark-only): mean `overallScore` across evaluated WorkMark challenges tagged with ML/AI skills/topics.

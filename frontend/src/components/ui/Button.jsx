@@ -15,12 +15,12 @@ export const Button = React.forwardRef(({
   const isIconOnly = !children && Boolean(icon);
 
   const baseStyles =
-    'inline-flex items-center justify-center font-medium rounded-lg select-none cursor-pointer touch-manipulation transition-colors transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-50 disabled:pointer-events-none active:scale-[0.99]';
+    'inline-flex items-center justify-center font-medium rounded-lg select-none cursor-pointer touch-manipulation transition-[background-color,color,border-color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-50 disabled:pointer-events-none active:scale-[0.97] active:shadow-none';
 
   const variants = {
-    primary: 'bg-accent text-accent-foreground hover:bg-accent-hover font-semibold shadow-sm',
-    secondary: 'bg-surface-secondary text-foreground hover:bg-muted border border-border',
-    outline: 'bg-surface border border-border text-foreground hover:bg-surface-secondary hover:border-foreground/30',
+    primary: 'bg-accent text-accent-foreground hover:bg-accent-hover font-semibold shadow-sm hover:shadow-md',
+    secondary: 'bg-surface-secondary text-foreground hover:bg-muted border border-border active:bg-muted',
+    outline: 'bg-surface border border-border text-foreground hover:bg-surface-secondary hover:border-foreground/30 shadow-[0_1px_1px_rgba(0,0,0,0.03)]',
     ghost: 'text-muted-foreground hover:text-foreground hover:bg-surface-secondary',
     danger: 'bg-[#B42318]/10 text-[#B42318] dark:bg-[#F87171]/15 dark:text-[#F87171] border border-[#B42318]/30 dark:border-[#F87171]/30 hover:bg-[#B42318]/15 dark:hover:bg-[#F87171]/25',
   };

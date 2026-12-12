@@ -4,7 +4,7 @@ import { recruiterService } from '../services/api';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
-import { ScheduleInterviewModal, SendAssessmentInviteModal } from '../components/SchedulingInviteModals';
+import { AnimatedProgressBar, HeadlineWipe, ScoreCountUp } from '../components/MotionPrimitives';
 import { getScoreBand } from '../lib/scoreBands';
 import {
   Search,
@@ -16,8 +16,6 @@ import {
   ArrowUpDown,
   FileSpreadsheet,
   Star,
-  Calendar,
-  Send,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -32,8 +30,6 @@ const RecruiterSearch = () => {
 
   const [selectedForCompare, setSelectedForCompare] = useState([]);
   const [compareModalOpen, setCompareModalOpen] = useState(false);
-  const [scheduleCandidate, setScheduleCandidate] = useState(null);
-  const [inviteCandidate, setInviteCandidate] = useState(null);
   const [shortlist, setShortlist] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem('workmark_shortlist') || localStorage.getItem('skillguard_shortlist') || '[]');
@@ -278,7 +274,7 @@ const RecruiterSearch = () => {
                       {avgCandidateScore !== null ? (
                         <>
                           <span className={`text-2xl font-bold font-mono tabular-nums ${band.textClass}`}>
-                            {avgCandidateScore}
+                            <ScoreCountUp value={avgCandidateScore} />
                           </span>
                           <span className="text-xs font-mono text-muted-foreground">/100</span>
                         </>
@@ -308,13 +304,12 @@ const RecruiterSearch = () => {
                     <div className="p-2.5 rounded-lg bg-surface-secondary border border-border space-y-1.5">
                       <div className="flex items-center justify-between text-[11px] font-mono">
                         <span className="text-muted-foreground">Cumulative profile</span>
-                        <span className="font-bold text-foreground">
-                          {candidate.categoryScore.cumulativeScore !== null
-                            ? `${candidate.categoryScore.cumulativeScore}/100`
-                            : 'Insufficient data'}{' '}
-                          <span className="text-muted-foreground font-normal">
-                            ({candidate.categoryScore.coveragePercent ?? 0}% cov)
-                          </span>
+                        <span className="font-bold text-foreground tabular-nums">
+                          {candidate.categoryScore.cumulativeScore !== null ? (
+                            <ScoreCountUp value={candidate.categoryScore.cumulativeScore} suffix="/100" />
+                          ) : (
+                            'Insufficient data'
+                          )}
                         </span>
                       </div>
                       <div className="grid grid-cols-4 gap-1 text-[10px] font-mono">
@@ -322,14 +317,16 @@ const RecruiterSearch = () => {
                           { k: 'dev', label: 'Dev' },
                           { k: 'dsa', label: 'DSA' },
                           { k: 'verified_work', label: 'Work' },
-                          { k: 'ml_ai', label: 'ML/AI' },
+                          { k: 'ml_ai', label: 'AI/ML' },
                         ].map(({ k, label }) => {
                           const cat = candidate.categoryScore.categories?.[k];
-                          const val = cat?.status === 'sufficient' ? cat.score : '—';
+                          const val = cat?.status === 'sufficient' ? cat.score : null;
                           return (
                             <div key={k} className="rounded bg-surface px-1.5 py-1 text-center border border-border/60">
                               <span className="text-muted-foreground block">{label}</span>
-                              <span className="font-bold text-foreground tabular-nums">{val}</span>
+                              <span className="font-bold text-foreground tabular-nums">
+                                {val !== null ? <ScoreCountUp value={val} /> : '—'}
+                              </span>
                             </div>
                           );
                         })}
@@ -389,24 +386,6 @@ const RecruiterSearch = () => {
                     </Button>
                   </Link>
 
-                  <div className="grid grid-cols-2 gap-2">
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => setScheduleCandidate(candidate)}
-                      icon={<Calendar className="w-3.5 h-3.5" />}
-                    >
-                      Schedule
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => setInviteCandidate(candidate)}
-                      icon={<Send className="w-3.5 h-3.5" />}
-                    >
-                      Send test
-                    </Button>
-                  </div>
                 </div>
               </Card>
             );
@@ -442,27 +421,88 @@ const RecruiterSearch = () => {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {selectedForCompare.map((c) => {
+              {selectedForCompare.map((c, colIdx) => {
+                const other = selectedForCompare[colIdx === 0 ? 1 : 0];
                 const cSkills = c.verifiedSkills || [];
                 const avg = computeAvg(cSkills);
                 const band = getScoreBand(avg);
+                const cats = c.categoryScore?.categories || {};
+                const otherCats = other?.categoryScore?.categories || {};
+                const cumScore = c.categoryScore?.cumulativeScore ?? null;
+                const compareCategories = [
+                  { key: 'verified_work', label: 'Verified Work', color: 'var(--dim-4)' },
+                  { key: 'dsa', label: 'DSA', color: 'var(--dim-2)' },
+                  { key: 'dev', label: 'Dev', color: 'var(--dim-1)' },
+                  { key: 'ml_ai', label: 'AI / ML', color: 'var(--dim-5)' },
+                ];
 
                 return (
                   <div
                     key={c._id}
-                    className="p-5 rounded-xl bg-surface-secondary border border-border space-y-4"
+                    className="p-5 rounded-xl bg-surface-secondary border border-border space-y-5"
                   >
                     <div className="flex justify-between items-start gap-3">
-                      <div>
-                        <h3 className="font-bold font-display text-lg text-foreground">{c.name}</h3>
-                        <p className="text-xs font-mono text-muted-foreground">
+                      <div className="min-w-0">
+                        <h3 className="font-bold font-display text-lg text-foreground truncate">{c.name}</h3>
+                        <p className="text-xs font-mono text-muted-foreground truncate">
                           {c.profile?.institution || 'Candidate'}
                         </p>
                       </div>
-                      <div className="text-right">
-                        <span className={`text-2xl font-bold font-mono tabular-nums ${band.textClass}`}>
-                          {avg !== null ? `${avg}/100` : '—'}
+                      <div className="text-right shrink-0">
+                        <span className="text-[10px] font-mono text-muted-foreground block">
+                          Skill avg
                         </span>
+                        <span className={`text-2xl font-bold font-mono tabular-nums ${band.textClass}`}>
+                          {avg !== null ? <ScoreCountUp value={avg} suffix="/100" /> : '—'}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Multi-Platform Category & Cumulative Score Breakdown */}
+                    <div className="p-3.5 rounded-lg bg-surface border border-border space-y-3">
+                      <div className="flex items-center justify-between gap-2 pb-2 border-b border-border/70">
+                        <span className="text-xs font-semibold text-foreground">
+                          Profile category scores
+                        </span>
+                        <span className="text-xs font-mono font-bold tabular-nums text-accent-text">
+                          {cumScore !== null
+                            ? <>Cumulative <ScoreCountUp value={cumScore} suffix="/100" /></>
+                            : 'Cumulative: —'}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2.5">
+                        {compareCategories.map((item, catIdx) => {
+                          const entry = cats[item.key];
+                          const otherEntry = otherCats[item.key];
+                          const hasVal = entry?.status === 'sufficient' && entry?.score !== null && entry?.score !== undefined;
+                          const otherVal = otherEntry?.status === 'sufficient' && otherEntry?.score !== null ? otherEntry.score : null;
+                          const isHigher = hasVal && otherVal !== null && entry.score > otherVal;
+
+                          return (
+                            <div
+                              key={item.key}
+                              className={`p-2.5 rounded-md border space-y-1.5 ${
+                                isHigher
+                                  ? 'bg-verified-bg/35 border-verified/30'
+                                  : 'bg-surface-secondary/70 border-border/70'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-1 text-[11px] font-mono">
+                                <span className="text-muted-foreground truncate">{item.label}</span>
+                                <span className={`font-bold tabular-nums ${hasVal ? 'text-foreground' : 'text-muted-foreground'}`}>
+                                  {hasVal ? <ScoreCountUp value={entry.score} suffix="/100" /> : '—'}
+                                </span>
+                              </div>
+                              <AnimatedProgressBar
+                                value={hasVal ? entry.score : 0}
+                                color={hasVal ? item.color : 'var(--border)'}
+                                delay={catIdx * 0.05}
+                                className="h-1.5 w-full rounded-full overflow-hidden"
+                              />
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
 
@@ -476,7 +516,9 @@ const RecruiterSearch = () => {
                         cSkills.map((vs, idx) => (
                           <div key={idx} className="flex justify-between text-xs font-mono">
                             <span className="text-foreground">{vs.skill}</span>
-                            <span className="text-accent-text font-bold tabular-nums">{vs.score}%</span>
+                            <span className="text-accent-text font-bold tabular-nums">
+                              <ScoreCountUp value={vs.score} suffix="%" />
+                            </span>
                           </div>
                         ))
                       )}
@@ -501,18 +543,7 @@ const RecruiterSearch = () => {
         </div>
       )}
 
-      <ScheduleInterviewModal
-        open={Boolean(scheduleCandidate)}
-        onClose={() => setScheduleCandidate(null)}
-        candidate={scheduleCandidate}
-      />
 
-      <SendAssessmentInviteModal
-        open={Boolean(inviteCandidate)}
-        onClose={() => setInviteCandidate(null)}
-        defaultEmail={inviteCandidate?.email || ''}
-        defaultName={inviteCandidate?.name || ''}
-      />
     </div>
   );
 };

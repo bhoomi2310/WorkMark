@@ -1,11 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useId, useRef } from 'react';
 import { profileService } from '../services/api';
 import { Card } from './ui/Card';
-import { Badge } from './ui/Badge';
 import { Button } from './ui/Button';
+import { ScoreCountUp } from './MotionPrimitives';
 import {
-  AlertCircle,
-  CheckCircle2,
+  ChevronDown,
   ExternalLink,
   Link2,
   RotateCw,
@@ -13,12 +12,13 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 
+const MANUAL_COOLDOWN_MS = 5 * 60 * 1000;
+
 const DEFAULT_PLATFORMS = [
   {
     platform: 'github',
     label: 'GitHub',
     tier: 'A',
-    bestEffort: false,
     linkOnly: false,
     placeholder: 'username or https://github.com/username',
   },
@@ -26,7 +26,6 @@ const DEFAULT_PLATFORMS = [
     platform: 'codeforces',
     label: 'Codeforces',
     tier: 'A',
-    bestEffort: false,
     linkOnly: false,
     placeholder: 'handle or https://codeforces.com/profile/handle',
   },
@@ -34,23 +33,41 @@ const DEFAULT_PLATFORMS = [
     platform: 'leetcode',
     label: 'LeetCode',
     tier: 'B',
-    bestEffort: true,
     linkOnly: false,
     placeholder: 'username or https://leetcode.com/u/username',
   },
   {
     platform: 'codechef',
     label: 'CodeChef',
+    tier: 'B',
+    linkOnly: false,
+    placeholder: 'handle or https://www.codechef.com/users/username',
+  },
+  {
+    platform: 'geeksforgeeks',
+    label: 'GeeksforGeeks',
+    tier: 'B',
+    linkOnly: false,
+    placeholder: 'handle or https://www.geeksforgeeks.org/user/username/',
+  },
+  {
+    platform: 'hackerrank',
+    label: 'HackerRank',
+    tier: 'B',
+    linkOnly: false,
+    placeholder: 'username or https://www.hackerrank.com/profile/username',
+  },
+  {
+    platform: 'neetcode',
+    label: 'NeetCode',
     tier: 'C',
-    bestEffort: false,
     linkOnly: true,
-    placeholder: 'https://www.codechef.com/users/username',
+    placeholder: 'https://neetcode.io/',
   },
   {
     platform: 'codolio',
     label: 'Codolio',
     tier: 'C',
-    bestEffort: false,
     linkOnly: true,
     placeholder: 'https://codolio.com/profile/username',
   },
@@ -58,7 +75,6 @@ const DEFAULT_PLATFORMS = [
     platform: 'linkedin',
     label: 'LinkedIn',
     tier: 'C',
-    bestEffort: false,
     linkOnly: true,
     placeholder: 'https://www.linkedin.com/in/username',
   },
@@ -68,19 +84,69 @@ function summarizeMetrics(platform, rawMetrics) {
   if (!rawMetrics) return null;
   if (platform === 'github') {
     const langs = (rawMetrics.topLanguages || []).slice(0, 3).map((l) => l.language).join(', ');
-    return `${rawMetrics.publicRepos ?? 0} repos · ${rawMetrics.totalStars ?? 0} stars${
-      langs ? ` · ${langs}` : ''
-    }`;
+    return (
+      <>
+        <ScoreCountUp value={rawMetrics.publicRepos ?? 0} /> repos ·{' '}
+        <ScoreCountUp value={rawMetrics.totalStars ?? 0} /> stars
+        {langs ? ` · ${langs}` : ''}
+      </>
+    );
   }
   if (platform === 'codeforces') {
-    return `Rating ${rawMetrics.rating ?? 'unrated'} (max ${rawMetrics.maxRating ?? '—'}) · ${
-      rawMetrics.uniqueSolvedCount ?? 0
-    } solved`;
+    return (
+      <>
+        Rating{' '}
+        {rawMetrics.rating !== null && rawMetrics.rating !== undefined ? (
+          <ScoreCountUp value={rawMetrics.rating} />
+        ) : (
+          'unrated'
+        )}{' '}
+        (max <ScoreCountUp value={rawMetrics.maxRating} />) ·{' '}
+        <ScoreCountUp value={rawMetrics.uniqueSolvedCount ?? 0} /> solved
+      </>
+    );
   }
   if (platform === 'leetcode') {
-    return `${rawMetrics.totalSolved ?? 0} solved (${rawMetrics.mediumSolved ?? 0}M / ${
-      rawMetrics.hardSolved ?? 0
-    }H)${rawMetrics.contestRating ? ` · Contest ${rawMetrics.contestRating}` : ''}`;
+    return (
+      <>
+        <ScoreCountUp value={rawMetrics.totalSolved ?? 0} /> solved (
+        <ScoreCountUp value={rawMetrics.mediumSolved ?? 0} />M /{' '}
+        <ScoreCountUp value={rawMetrics.hardSolved ?? 0} />H)
+        {rawMetrics.contestRating ? (
+          <>
+            {' '}· Contest <ScoreCountUp value={rawMetrics.contestRating} />
+          </>
+        ) : null}
+      </>
+    );
+  }
+  if (platform === 'codechef') {
+    return (
+      <>
+        Rating <ScoreCountUp value={rawMetrics.rating} /> (max{' '}
+        <ScoreCountUp value={rawMetrics.highestRating} />) ·{' '}
+        <ScoreCountUp value={rawMetrics.stars ?? 0} />★ ·{' '}
+        <ScoreCountUp value={rawMetrics.totalSolved ?? 0} /> solved
+      </>
+    );
+  }
+  if (platform === 'geeksforgeeks') {
+    return (
+      <>
+        Coding score <ScoreCountUp value={rawMetrics.codingScore ?? 0} /> ·{' '}
+        <ScoreCountUp value={rawMetrics.totalProblemsSolved ?? 0} /> solved ·{' '}
+        <ScoreCountUp value={rawMetrics.podLongestStreak ?? 0} />d longest streak
+      </>
+    );
+  }
+  if (platform === 'hackerrank') {
+    return (
+      <>
+        Problem Solving <ScoreCountUp value={rawMetrics.problemSolvingStars ?? 0} />★ (
+        <ScoreCountUp value={rawMetrics.problemSolvingSolved ?? 0} /> solved) ·{' '}
+        <ScoreCountUp value={rawMetrics.totalBadgeSolved ?? 0} /> badge solves
+      </>
+    );
   }
   return null;
 }
@@ -91,16 +157,51 @@ export const ConnectedProfilesSection = ({
   onUpdated,
   readOnly = false,
 }) => {
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [editingPlatform, setEditingPlatform] = useState(null);
   const [inputValue, setInputValue] = useState('');
   const [savingPlatform, setSavingPlatform] = useState(null);
   const [refreshingPlatform, setRefreshingPlatform] = useState(null);
+  const [syncingAll, setSyncingAll] = useState(false);
+  const [cooldownMap, setCooldownMap] = useState({});
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (readOnly) return undefined;
+    const timer = setInterval(() => setNowMs(Date.now()), 15000);
+    return () => clearInterval(timer);
+  }, [readOnly]);
 
   const specList = platforms.length > 0 ? platforms : DEFAULT_PLATFORMS;
   const byPlatform = {};
   connectedProfiles.forEach((cp) => {
     byPlatform[cp.platform] = cp;
   });
+
+  const connectedSpecs = specList.filter(({ platform }) => byPlatform[platform]);
+  const availableSpecs = specList
+    .filter(({ platform }) => !byPlatform[platform])
+    .sort((a, b) => a.tier.localeCompare(b.tier));
+  const addingSpec = availableSpecs.find(({ platform }) => platform === editingPlatform);
+  const addingPlatform = addingSpec?.platform;
+  const addInputRef = useRef(null);
+  const addButtonRef = useRef(null);
+  const pickerId = useId();
+
+  useEffect(() => {
+    if (addingPlatform) addInputRef.current?.focus();
+  }, [addingPlatform]);
+
+  const getCooldownMinutesLeft = (platform, existing) => {
+    const explicitUntil = cooldownMap[platform] || 0;
+    const checkedUntil = existing?.lastCheckedAt
+      ? new Date(existing.lastCheckedAt).getTime() + MANUAL_COOLDOWN_MS
+      : 0;
+    const targetUntil = Math.max(explicitUntil, checkedUntil);
+    const remaining = targetUntil - nowMs;
+    if (remaining <= 0) return 0;
+    return Math.ceil(remaining / 60000);
+  };
 
   const startEdit = (spec, existing) => {
     setEditingPlatform(spec.platform);
@@ -118,7 +219,7 @@ export const ConnectedProfilesSection = ({
       setEditingPlatform(null);
       setInputValue('');
       if (data.profile?.status === 'unavailable') {
-        toast.warning(data.profile.lastSyncError || 'Saved profile link, but live metrics were unavailable');
+        toast.warning('Profile sync failed. WorkMark will retry automatically.');
       } else {
         toast.success('Profile connected');
       }
@@ -134,16 +235,51 @@ export const ConnectedProfilesSection = ({
     try {
       setRefreshingPlatform(platform);
       const data = await profileService.refreshProfile(platform);
+      setNowMs(Date.now());
       if (data.profile?.status === 'unavailable') {
-        toast.warning(data.profile.lastSyncError || 'Metrics temporarily unavailable');
+        toast.warning('Profile sync failed. WorkMark will retry automatically.');
       } else {
         toast.success('Profile synced');
       }
       if (onUpdated) onUpdated(data);
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Refresh failed');
+      const nextSyncAt = err.response?.data?.nextSyncAt;
+      if (nextSyncAt) {
+        setCooldownMap((prev) => ({ ...prev, [platform]: new Date(nextSyncAt).getTime() }));
+        setNowMs(Date.now());
+      }
+      toast.error(err.response?.data?.message || 'Sync failed');
     } finally {
       setRefreshingPlatform(null);
+    }
+  };
+
+  const handleSyncAll = async () => {
+    try {
+      setSyncingAll(true);
+      const data = await profileService.refreshAllProfiles();
+      setNowMs(Date.now());
+      const nextCooldowns = {};
+      (data.results || []).forEach((r) => {
+        if (r.nextSyncAt) nextCooldowns[r.platform] = new Date(r.nextSyncAt).getTime();
+      });
+      if (Object.keys(nextCooldowns).length > 0) {
+        setCooldownMap((prev) => ({ ...prev, ...nextCooldowns }));
+      }
+      const syncedCount = (data.results || []).filter((r) => r.status === 'connected').length;
+      const cooldownCount = (data.results || []).filter((r) => r.status === 'cooldown').length;
+      if (syncedCount > 0) {
+        toast.success(`Synced ${syncedCount} profile(s)`);
+      } else if (cooldownCount > 0) {
+        toast.info('Connected profiles are within their 5-minute sync cooldown window');
+      } else {
+        toast.warning('No connected profiles could be updated right now');
+      }
+      if (onUpdated) onUpdated(data);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Sync all failed');
+    } finally {
+      setSyncingAll(false);
     }
   };
 
@@ -160,49 +296,83 @@ export const ConnectedProfilesSection = ({
     }
   };
 
+  const renderEditor = (spec) => (
+    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1">
+      <input
+        type="text"
+        ref={addingSpec ? addInputRef : undefined}
+        aria-label={`${spec.label} handle or URL`}
+        placeholder={spec.placeholder}
+        value={inputValue}
+        onChange={(e) => setInputValue(e.target.value)}
+        className="min-w-0 flex-1 min-h-[42px] px-3 rounded-lg bg-surface-secondary border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-text"
+      />
+      <div className="flex items-center gap-2">
+        <Button
+          size="sm"
+          variant="primary"
+          loading={savingPlatform === spec.platform}
+          onClick={() => handleSave(spec.platform)}
+        >
+          Save
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => {
+            setEditingPlatform(null);
+            setInputValue('');
+            if (addingSpec) addButtonRef.current?.focus();
+          }}
+        >
+          Cancel
+        </Button>
+      </div>
+    </div>
+  );
+
+  const hasSyncableConnected = connectedProfiles.some((cp) => cp.tier === 'A' || cp.tier === 'B');
+
   return (
     <Card className="p-6 space-y-5">
-      <div className="pb-4 border-b border-border space-y-1">
-        <h2 className="text-lg font-bold font-display text-foreground">Connected Profiles</h2>
-        <p className="text-xs text-muted-foreground">
-          {readOnly
-            ? 'External coding accounts and self-reported portfolio links attached to this candidate.'
-            : 'Link GitHub, Codeforces, and LeetCode (best-effort) to feed Development, DSA, and supplementary ML/AI categories. CodeChef, Codolio, and LinkedIn are link-only and carry zero score weight.'}
-        </p>
+      <div className="pb-4 border-b border-border flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+        <div className="space-y-1">
+          <h2 className="text-lg font-bold font-display text-foreground">Connected Profiles</h2>
+          <p className="text-xs text-muted-foreground">
+            {readOnly
+              ? 'External coding accounts and self-reported portfolio links attached to this candidate.'
+              : 'Coding profiles sync automatically. NeetCode, Codolio, and LinkedIn are saved as links.'}
+          </p>
+        </div>
+        {!readOnly && hasSyncableConnected && (
+          <Button
+            size="sm"
+            variant="outline"
+            loading={syncingAll}
+            onClick={handleSyncAll}
+            icon={<RotateCw className="w-3.5 h-3.5" />}
+            className="shrink-0"
+          >
+            Sync all
+          </Button>
+        )}
       </div>
 
-      <div className="divide-y divide-border">
-        {specList.map((spec) => {
-          const existing = byPlatform[spec.platform];
-          const isEditing = editingPlatform === spec.platform;
-          const metricsSummary = existing ? summarizeMetrics(spec.platform, existing.rawMetrics) : null;
+      {connectedSpecs.length > 0 && (
+        <div className="divide-y divide-border">
+          {connectedSpecs.map((spec) => {
+            const existing = byPlatform[spec.platform];
+            const isEditing = editingPlatform === spec.platform;
+            const metricsSummary = summarizeMetrics(spec.platform, existing.rawMetrics);
 
-          return (
-            <div key={spec.platform} className="py-4 first:pt-0 last:pb-0 space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="space-y-1 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-sm text-foreground">{spec.label}</span>
-                    {spec.bestEffort && (
-                      <Badge variant="warning">Best-effort (may be unavailable)</Badge>
-                    )}
-                    {spec.linkOnly && <Badge variant="default">Link only (0% weight)</Badge>}
+            return (
+              <div key={spec.platform} className="py-4 first:pt-0 last:pb-0 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-sm text-foreground">{spec.label}</span>
+                    </div>
 
-                    {existing && existing.status === 'connected' && (
-                      <Badge variant="success">
-                        <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
-                        <span>Synced</span>
-                      </Badge>
-                    )}
-                    {existing && existing.status === 'unavailable' && (
-                      <Badge variant="danger">
-                        <AlertCircle className="w-3 h-3" aria-hidden="true" />
-                        <span>Unavailable</span>
-                      </Badge>
-                    )}
-                  </div>
-
-                  {existing ? (
                     <div className="space-y-1">
                       <a
                         href={existing.profileUrl}
@@ -215,54 +385,37 @@ export const ConnectedProfilesSection = ({
                       </a>
 
                       {existing.status === 'connected' && metricsSummary && (
-                        <p className="text-xs text-muted-foreground">
-                          {metricsSummary}
-                          {existing.lastSyncedAt && (
-                            <span className="font-mono">
-                              {' '}
-                              · Synced {new Date(existing.lastSyncedAt).toLocaleString()}
-                            </span>
-                          )}
-                        </p>
-                      )}
-
-                      {existing.status === 'unavailable' && (
-                        <p className="text-xs text-[#B42318] dark:text-[#F87171]">
-                          Unavailable, last checked{' '}
-                          {existing.lastCheckedAt
-                            ? new Date(existing.lastCheckedAt).toLocaleString()
-                            : 'recently'}
-                          {existing.lastSyncError ? ` — ${existing.lastSyncError}` : ''}
-                        </p>
+                        <p className="text-xs text-muted-foreground">{metricsSummary}</p>
                       )}
                     </div>
-                  ) : (
-                    <p className="text-xs text-muted-foreground">Not connected</p>
-                  )}
-                </div>
+                  </div>
 
-                {!readOnly && !isEditing && (
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    {existing && !spec.linkOnly && (
+                  {!readOnly && !isEditing && (
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      {!spec.linkOnly && (() => {
+                        const minsLeft = getCooldownMinutesLeft(spec.platform, existing);
+                        const isSyncing = refreshingPlatform === spec.platform;
+                        return (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            loading={isSyncing}
+                            disabled={minsLeft > 0 || isSyncing || syncingAll}
+                            onClick={() => handleRefresh(spec.platform)}
+                            icon={<RotateCw className="w-3.5 h-3.5" />}
+                          >
+                            {minsLeft > 0 ? `Available in ${minsLeft}m` : 'Sync now'}
+                          </Button>
+                        );
+                      })()}
                       <Button
                         size="sm"
                         variant="outline"
-                        loading={refreshingPlatform === spec.platform}
-                        onClick={() => handleRefresh(spec.platform)}
-                        icon={<RotateCw className="w-3.5 h-3.5" />}
+                        onClick={() => startEdit(spec, existing)}
+                        icon={<Link2 className="w-3.5 h-3.5" />}
                       >
-                        Refresh now
+                        Update
                       </Button>
-                    )}
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => startEdit(spec, existing)}
-                      icon={<Link2 className="w-3.5 h-3.5" />}
-                    >
-                      {existing ? 'Update' : 'Connect'}
-                    </Button>
-                    {existing && (
                       <Button
                         size="sm"
                         variant="danger"
@@ -271,47 +424,80 @@ export const ConnectedProfilesSection = ({
                         onClick={() => handleDisconnect(spec.platform)}
                         icon={<Trash2 className="w-3.5 h-3.5" />}
                       />
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {!readOnly && isEditing && (
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1">
-                  <input
-                    type="text"
-                    aria-label={`${spec.label} handle or URL`}
-                    placeholder={spec.placeholder}
-                    value={inputValue}
-                    onChange={(e) => setInputValue(e.target.value)}
-                    className="flex-1 min-h-[42px] px-3 rounded-lg bg-surface-secondary border border-border text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-text"
-                  />
-                  <div className="flex items-center gap-2">
-                    <Button
-                      size="sm"
-                      variant="primary"
-                      loading={savingPlatform === spec.platform}
-                      onClick={() => handleSave(spec.platform)}
-                    >
-                      Save
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        setEditingPlatform(null);
-                        setInputValue('');
-                      }}
-                    >
-                      Cancel
-                    </Button>
-                  </div>
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
+
+                {existing?.lastSyncError && (
+                  <p className="text-xs text-muted-foreground" role="status">
+                    {existing.lastCheckedAt
+                      ? `Last sync failed on ${new Date(existing.lastCheckedAt).toLocaleString()}. `
+                      : 'Last sync failed. '}
+                    {existing.lastSyncedAt &&
+                      `Last successful sync was ${new Date(existing.lastSyncedAt).toLocaleString()}. `}
+                    WorkMark will retry automatically.
+                  </p>
+                )}
+
+                {!readOnly && isEditing && renderEditor(spec)}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {readOnly && connectedSpecs.length === 0 && (
+        <p className="text-sm text-muted-foreground">No profiles connected.</p>
+      )}
+
+      {!readOnly && availableSpecs.length > 0 && (
+        <div className={connectedSpecs.length ? 'space-y-3 border-t border-border pt-4' : 'space-y-3'}>
+          {connectedSpecs.length === 0 && !addingSpec && (
+            <p className="text-sm text-muted-foreground">Connect your first profile.</p>
+          )}
+          <div
+            className="w-fit max-w-full space-y-2"
+            onKeyDown={(event) => {
+              if (event.key !== 'Escape' || !pickerOpen) return;
+              event.stopPropagation();
+              setPickerOpen(false);
+              addButtonRef.current?.focus();
+            }}
+          >
+            <button
+              type="button"
+              ref={addButtonRef}
+              aria-expanded={pickerOpen}
+              aria-controls={pickerId}
+              disabled={Boolean(savingPlatform)}
+              onClick={() => setPickerOpen((open) => !open)}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-muted-foreground bg-surface px-3 text-sm font-medium text-foreground hover:bg-surface-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text disabled:opacity-50"
+            >
+              Add a profile
+              <ChevronDown className="size-4 text-muted-foreground" aria-hidden="true" />
+            </button>
+            <ul id={pickerId} hidden={!pickerOpen} aria-label="Available platforms" className="max-h-64 min-w-48 max-w-full overflow-y-auto rounded-lg border border-border bg-surface p-1">
+              {availableSpecs.map((spec) => (
+                <li key={spec.platform}>
+                  <button
+                    type="button"
+                    disabled={Boolean(savingPlatform)}
+                    onClick={() => {
+                      setPickerOpen(false);
+                      startEdit(spec);
+                    }}
+                    className="flex min-h-[44px] w-full flex-wrap items-center gap-x-2 rounded-md px-2.5 text-left text-sm text-foreground hover:bg-surface-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-text"
+                  >
+                    {spec.label}
+                    {spec.linkOnly && <span className="text-xs text-muted-foreground">(link only)</span>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+          {addingSpec && renderEditor(addingSpec)}
+        </div>
+      )}
     </Card>
   );
 };

@@ -60,7 +60,6 @@ const Navbar = () => {
       return [
         { to: '/dashboard', label: 'Dashboard' },
         { to: '/tasks', label: 'Challenges' },
-        { to: '/onboarding', label: 'Skills & Profile' },
       ];
     }
     if (user.role === 'evaluator') {
@@ -161,6 +160,14 @@ const Navbar = () => {
                   aria-label="Account menu"
                   className="absolute right-0 mt-2 w-44 rounded-xl bg-surface border border-border shadow-elevated p-1.5 z-50"
                 >
+                  <Link
+                    to="/account/settings"
+                    role="menuitem"
+                    onClick={() => setAccountMenuOpen(false)}
+                    className="flex items-center min-h-[44px] px-3 rounded-lg text-sm hover:bg-surface-secondary"
+                  >
+                    Account settings
+                  </Link>
                   <button
                     type="button"
                     role="menuitem"
@@ -227,6 +234,15 @@ const Navbar = () => {
               </Link>
             );
           })}
+          {user && (
+            <Link
+              to="/account/settings"
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex items-center min-h-[44px] px-3 rounded-lg text-sm hover:bg-surface-secondary"
+            >
+              Account settings
+            </Link>
+          )}
           {user ? (
             <div className="pt-3 mt-2 border-t border-border flex items-center justify-between gap-3">
               <div className="min-w-0">

@@ -1,15 +1,21 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { motion, useReducedMotion } from 'framer-motion';
+import { useReducedMotion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
-import { submissionService, authService, schedulingService, profileService } from '../services/api';
+import { submissionService, authService, schedulingService, profileService, inviteService } from '../services/api';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import CategoryScoreDonut from '../components/CategoryScoreDonut';
 import ConnectedProfilesSection from '../components/ConnectedProfilesSection';
+import {
+  AnimatedProgressBar,
+  ChartDrawIn,
+  HeadlineWipe,
+  ScoreCountUp,
+  TiltCard,
+} from '../components/MotionPrimitives';
 import { getScoreBand } from '../lib/scoreBands';
-import { EASE_OUT_QUINT } from '../lib/motion';
 import {
   Radar,
   RadarChart,
@@ -30,6 +36,7 @@ import {
   ArrowRight,
   ShieldCheck,
   Calendar,
+  Send,
 } from 'lucide-react';
 import { Github } from '../components/ui/GithubIcon';
 import { toast } from 'sonner';
@@ -40,6 +47,7 @@ const StudentDashboard = () => {
   const [submissions, setSubmissions] = useState([]);
   const [userData, setUserData] = useState(null);
   const [interviews, setInterviews] = useState([]);
+  const [receivedInvites, setReceivedInvites] = useState([]);
   const [profileBundle, setProfileBundle] = useState({
     platforms: [],
     connectedProfiles: [],
@@ -57,15 +65,17 @@ const StudentDashboard = () => {
     try {
       if (!silent) setLoading(true);
       setError('');
-      const [submissionsData, userProfile, interviewList, profilesData] = await Promise.all([
+      const [submissionsData, userProfile, interviewList, profilesData, myInvitesData] = await Promise.all([
         submissionService.getMySubmissions(),
         authService.getMe(),
         schedulingService.getInterviews().catch(() => []),
         profileService.getMyProfiles().catch(() => null),
+        inviteService.getMyInvites().catch(() => ({ invites: [] })),
       ]);
       setSubmissions(Array.isArray(submissionsData) ? submissionsData : []);
       setUserData(userProfile);
       setInterviews(Array.isArray(interviewList) ? interviewList : []);
+      setReceivedInvites(Array.isArray(myInvitesData?.invites) ? myInvitesData.invites : []);
       if (profilesData) {
         setProfileBundle({
           platforms: profilesData.platforms || [],
@@ -102,6 +112,17 @@ const StudentDashboard = () => {
     }, 4000);
     return () => clearInterval(interval);
   }, [activeStatusKey, fetchData, submissions]);
+
+  const hasFailedProfileSync = profileBundle.connectedProfiles.some((profile) => Boolean(profile.lastSyncError));
+
+  useEffect(() => {
+    if (!hasFailedProfileSync) return undefined;
+
+    const interval = setInterval(() => {
+      if (!document.hidden) fetchData(true);
+    }, 60_000);
+    return () => clearInterval(interval);
+  }, [fetchData, hasFailedProfileSync]);
 
   const handleOpenSlotPicker = async (interviewId) => {
     if (slotPickerInterviewId === interviewId) {
@@ -203,9 +224,9 @@ const StudentDashboard = () => {
           <p className="text-xs font-mono text-muted-foreground">
             {userData?.profile?.institution || 'Candidate Workspace'}
           </p>
-          <h1 className="text-3xl sm:text-4xl font-bold font-display text-foreground">
+          <HeadlineWipe as="h1" className="text-3xl sm:text-4xl font-bold font-display text-foreground">
             {user?.name}
-          </h1>
+          </HeadlineWipe>
           <p className="text-sm text-muted-foreground">
             Track code evaluations, verified skill scores, and shareable credentials.
           </p>
@@ -283,102 +304,243 @@ const StudentDashboard = () => {
           </div>
 
           <div className="divide-y divide-border">
-            {interviews.map((iv) => (
-              <div key={iv._id} className="py-3.5 first:pt-0 last:pb-0 space-y-3">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="space-y-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold text-sm text-foreground">
-                        Interview with {iv.ownerId?.name || 'Hiring Reviewer'}
-                      </span>
-                      <Badge
-                        variant={
-                          iv.status === 'confirmed'
-                            ? 'success'
-                            : iv.status === 'requested'
-                            ? 'warning'
-                            : iv.status === 'cancelled'
-                            ? 'danger'
-                            : 'accent'
-                        }
-                      >
-                        {iv.status === 'requested' ? 'Pick a time' : iv.status}
-                      </Badge>
+            {interviews.map((iv) => {
+              const inlineProposed = (iv.proposedSlotIds || []).filter(
+                (s) => s && s.status === 'open' && new Date(s.startTime) > new Date()
+              );
+              const usesLegacyPicker = iv.status === 'requested' && inlineProposed.length === 0;
+
+              return (
+                <div key={iv._id} className="py-3.5 first:pt-0 last:pb-0 space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-sm text-foreground">
+                          {iv.title || 'Interview'} with {iv.ownerId?.name || 'Hiring Reviewer'}
+                        </span>
+                        <Badge
+                          variant={
+                            iv.status === 'confirmed'
+                              ? 'success'
+                              : iv.status === 'requested'
+                              ? 'warning'
+                              : iv.status === 'cancelled'
+                              ? 'danger'
+                              : 'accent'
+                          }
+                        >
+                          {iv.status === 'requested' ? 'Confirm time' : iv.status}
+                        </Badge>
+                      </div>
+                      {iv.taskId?.title && (
+                        <p className="text-xs text-muted-foreground">Challenge: {iv.taskId.title}</p>
+                      )}
+                      {iv.slotId && (
+                        <p className="text-xs font-mono text-foreground">
+                          {new Date(iv.slotId.startTime).toLocaleString()} –{' '}
+                          {new Date(iv.slotId.endTime).toLocaleTimeString([], {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </p>
+                      )}
+                      {iv.meetingLink && (
+                        <a
+                          href={iv.meetingLink}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 text-xs font-mono text-accent-text hover:underline"
+                        >
+                          <span>Join meeting link</span>
+                          <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                        </a>
+                      )}
+                      {iv.notes && <p className="text-xs text-muted-foreground">{iv.notes}</p>}
                     </div>
-                    {iv.taskId?.title && (
-                      <p className="text-xs text-muted-foreground">Challenge: {iv.taskId.title}</p>
+
+                    {usesLegacyPicker && (
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        onClick={() => handleOpenSlotPicker(iv._id)}
+                        icon={<Calendar className="w-3.5 h-3.5" />}
+                      >
+                        {slotPickerInterviewId === iv._id ? 'Hide available times' : 'Choose a time'}
+                      </Button>
                     )}
-                    {iv.slotId && (
-                      <p className="text-xs font-mono text-foreground">
-                        {new Date(iv.slotId.startTime).toLocaleString()} –{' '}
-                        {new Date(iv.slotId.endTime).toLocaleTimeString([], {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}
-                      </p>
-                    )}
-                    {iv.notes && <p className="text-xs text-muted-foreground">{iv.notes}</p>}
                   </div>
 
-                  {iv.status === 'requested' && (
-                    <Button
-                      size="sm"
-                      variant="primary"
-                      onClick={() => handleOpenSlotPicker(iv._id)}
-                      icon={<Calendar className="w-3.5 h-3.5" />}
-                    >
-                      {slotPickerInterviewId === iv._id ? 'Hide available times' : 'Choose a time'}
-                    </Button>
-                  )}
-                </div>
-
-                {slotPickerInterviewId === iv._id && (
-                  <div className="p-4 rounded-lg bg-surface-secondary border border-border space-y-3">
-                    <p className="text-xs font-semibold text-foreground">
-                      Available open slots
-                    </p>
-                    {loadingSlots ? (
-                      <div className="h-12 rounded bg-muted animate-pulse" />
-                    ) : availableSlots.length === 0 ? (
-                      <p className="text-xs text-muted-foreground">
-                        No open future slots available right now. Check back shortly or contact the reviewer.
+                  {iv.status === 'requested' && inlineProposed.length > 0 && (
+                    <div className="p-3.5 rounded-lg bg-surface-secondary border border-border space-y-2.5">
+                      <p className="text-xs font-semibold text-foreground">
+                        {inlineProposed.length === 1
+                          ? 'Proposed interview time'
+                          : 'Pick one of the proposed times'}
                       </p>
-                    ) : (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        {availableSlots.map((slot) => (
+                        {inlineProposed.map((slot) => (
                           <div
                             key={slot._id}
                             className="p-3 rounded-lg bg-surface border border-border flex items-center justify-between gap-2"
                           >
-                            <div className="min-w-0">
-                              <span className="text-xs font-semibold text-foreground block truncate">
-                                {slot.title}
-                              </span>
-                              <span className="text-[11px] font-mono text-muted-foreground block">
-                                {new Date(slot.startTime).toLocaleString([], {
-                                  month: 'short',
-                                  day: 'numeric',
-                                  hour: '2-digit',
-                                  minute: '2-digit',
-                                })}
-                              </span>
-                            </div>
+                            <span className="text-xs font-mono text-foreground">
+                              {new Date(slot.startTime).toLocaleString([], {
+                                month: 'short',
+                                day: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}{' '}
+                              –{' '}
+                              {new Date(slot.endTime).toLocaleTimeString([], {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                            </span>
                             <Button
                               size="sm"
-                              variant="outline"
+                              variant="primary"
                               loading={bookingSlotId === slot._id}
                               onClick={() => handleBookSlot(iv._id, slot._id)}
                             >
-                              Book
+                              Confirm
                             </Button>
                           </div>
                         ))}
                       </div>
-                    )}
+                    </div>
+                  )}
+
+                  {usesLegacyPicker && slotPickerInterviewId === iv._id && (
+                    <div className="p-4 rounded-lg bg-surface-secondary border border-border space-y-3">
+                      <p className="text-xs font-semibold text-foreground">
+                        Available open slots
+                      </p>
+                      {loadingSlots ? (
+                        <div className="h-12 rounded bg-muted animate-pulse" />
+                      ) : availableSlots.length === 0 ? (
+                        <p className="text-xs text-muted-foreground">
+                          No open future times available right now. Check back shortly or contact the reviewer.
+                        </p>
+                      ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          {availableSlots.map((slot) => (
+                            <div
+                              key={slot._id}
+                              className="p-3 rounded-lg bg-surface border border-border flex items-center justify-between gap-2"
+                            >
+                              <div className="min-w-0">
+                                <span className="text-xs font-semibold text-foreground block truncate">
+                                  {slot.title}
+                                </span>
+                                <span className="text-[11px] font-mono text-muted-foreground block">
+                                  {new Date(slot.startTime).toLocaleString([], {
+                                    month: 'short',
+                                    day: 'numeric',
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                  })}
+                                </span>
+                              </div>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                loading={bookingSlotId === slot._id}
+                                onClick={() => handleBookSlot(iv._id, slot._id)}
+                              >
+                                Confirm
+                              </Button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      )}
+
+      {/* Candidate Assessment Invites (External OAs & Direct Challenges) */}
+      {receivedInvites.length > 0 && (
+        <Card className="p-6 space-y-4 border-l-4 border-l-verified">
+          <div className="flex items-center justify-between gap-2 pb-3 border-b border-border">
+            <div className="flex items-center gap-2">
+              <Send className="w-4 h-4 text-verified" aria-hidden="true" />
+              <h2 className="font-bold font-display text-lg text-foreground">Assessment invites</h2>
+            </div>
+            <span className="text-xs font-mono text-muted-foreground">
+              {receivedInvites.length} received
+            </span>
+          </div>
+
+          <div className="divide-y divide-border">
+            {receivedInvites.map((inv) => {
+              const isExternal = inv.inviteType === 'external_oa' || Boolean(inv.externalUrl);
+              const isExpired = inv.status === 'expired' || new Date(inv.expiresAt) <= new Date();
+              return (
+                <div key={inv._id} className="py-3.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-sm text-foreground">
+                        {inv.assessmentTitle || inv.taskId?.title || 'Online Assessment'}
+                      </span>
+                      {inv.assessmentPlatform && (
+                        <Badge variant="accent">{inv.assessmentPlatform}</Badge>
+                      )}
+                      <Badge
+                        variant={
+                          inv.status === 'completed'
+                            ? 'success'
+                            : isExpired
+                            ? 'danger'
+                            : inv.status === 'started' || inv.status === 'opened'
+                            ? 'info'
+                            : 'warning'
+                        }
+                      >
+                        {isExpired ? 'expired' : inv.status}
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      From {inv.createdBy?.name || 'Hiring Reviewer'} · Expires{' '}
+                      {new Date(inv.expiresAt).toLocaleDateString()}
+                    </p>
+                    {inv.note && <p className="text-xs text-muted-foreground">{inv.note}</p>}
                   </div>
-                )}
-              </div>
-            ))}
+
+                  {!isExpired && (
+                    <div className="shrink-0">
+                      {isExternal && inv.externalUrl ? (
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          icon={<ExternalLink className="w-3.5 h-3.5" />}
+                          onClick={async () => {
+                            try {
+                              await inviteService.launchMyInvite(inv._id);
+                              fetchData(true);
+                            } catch {
+                              // non-blocking
+                            }
+                            window.open(inv.externalUrl, '_blank', 'noopener,noreferrer');
+                          }}
+                        >
+                          Open {inv.assessmentPlatform || 'Assessment'}
+                        </Button>
+                      ) : inv.taskId?._id ? (
+                        <Link to={`/tasks/${inv.taskId._id}/submit`}>
+                          <Button size="sm" variant="primary" icon={<ArrowRight className="w-3.5 h-3.5" />}>
+                            Open challenge
+                          </Button>
+                        </Link>
+                      ) : null}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </Card>
       )}
@@ -389,7 +551,7 @@ const StudentDashboard = () => {
           <dt className="text-xs font-medium text-muted-foreground">Average verified score</dt>
           <dd className="flex flex-wrap items-baseline gap-2">
             <span className="text-3xl font-bold font-mono tabular-nums text-foreground">
-              {avgScore !== null ? avgScore : '—'}
+              {avgScore !== null ? <ScoreCountUp value={avgScore} /> : '—'}
             </span>
             {avgScore !== null && (
               <Badge variant={avgBand.badgeVariant}>
@@ -403,7 +565,7 @@ const StudentDashboard = () => {
           <dt className="text-xs font-medium text-muted-foreground">Verified completions</dt>
           <dd className="flex flex-wrap items-baseline gap-2">
             <span className="text-3xl font-bold font-mono tabular-nums text-foreground">
-              {evaluatedSubmissions.length}
+              <ScoreCountUp value={evaluatedSubmissions.length} />
             </span>
             <span className="text-xs text-muted-foreground">
               of {submissions.length} submitted
@@ -415,7 +577,7 @@ const StudentDashboard = () => {
           <dt className="text-xs font-medium text-muted-foreground">Verified skill pins</dt>
           <dd className="flex flex-wrap items-baseline gap-2">
             <span className="text-3xl font-bold font-mono tabular-nums text-foreground">
-              {userData?.verifiedSkills?.length || 0}
+              <ScoreCountUp value={userData?.verifiedSkills?.length || 0} />
             </span>
             <span className="text-xs text-muted-foreground">
               across {radarData.length} skills
@@ -427,7 +589,7 @@ const StudentDashboard = () => {
           <dt className="text-xs font-medium text-muted-foreground">Queue attention</dt>
           <dd className="flex flex-wrap items-baseline gap-2">
             <span className="text-3xl font-bold font-mono tabular-nums text-foreground">
-              {failedSubmissions.length}
+              <ScoreCountUp value={failedSubmissions.length} />
             </span>
             <span className="text-xs text-muted-foreground">
               {failedSubmissions.length === 1 ? 'failed job' : 'failed jobs'}
@@ -496,7 +658,7 @@ const StudentDashboard = () => {
                           <Badge variant={band.badgeVariant}>
                             <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
                             <span>
-                              {band.label} ({score}/100)
+                              {band.label} (<ScoreCountUp value={score} suffix="/100" />)
                             </span>
                           </Badge>
                         )}
@@ -597,51 +759,57 @@ const StudentDashboard = () => {
             ) : (
               <>
                 {radarData.length >= 3 && (
-                  <div className="h-[240px] w-full" aria-label="Verified skill radar chart">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <RadarChart data={radarData} cx="50%" cy="50%" outerRadius="72%">
-                        <PolarGrid stroke="var(--border)" />
-                        <PolarAngleAxis
-                          dataKey="skill"
-                          tick={{
-                            fill: 'var(--muted-foreground)',
-                            fontSize: 11,
-                            fontFamily: 'JetBrains Mono',
-                          }}
-                        />
-                        <PolarRadiusAxis
-                          angle={30}
-                          domain={[0, 100]}
-                          stroke="var(--border)"
-                          tick={{ fill: 'var(--muted-foreground)', fontSize: 9 }}
-                        />
-                        <Radar
-                          name="Average Score"
-                          dataKey="score"
-                          stroke="var(--accent-text)"
-                          fill="var(--accent)"
-                          fillOpacity={0.22}
-                        />
-                        <RechartsTooltip
-                          contentStyle={{
-                            backgroundColor: 'var(--surface)',
-                            borderColor: 'var(--border)',
-                            color: 'var(--foreground)',
-                            borderRadius: '8px',
-                            fontFamily: 'JetBrains Mono',
-                            fontSize: '12px',
-                          }}
-                        />
-                      </RadarChart>
-                    </ResponsiveContainer>
-                  </div>
+                  <ChartDrawIn className="h-[240px] w-full" aria-label="Verified skill radar chart">
+                    {({ isInView }) =>
+                      isInView ? (
+                        <ResponsiveContainer width="100%" height="100%">
+                          <RadarChart data={radarData} cx="50%" cy="50%" outerRadius="72%">
+                            <PolarGrid stroke="var(--border)" />
+                            <PolarAngleAxis
+                              dataKey="skill"
+                              tick={{
+                                fill: 'var(--muted-foreground)',
+                                fontSize: 11,
+                                fontFamily: 'JetBrains Mono',
+                              }}
+                            />
+                            <PolarRadiusAxis
+                              angle={30}
+                              domain={[0, 100]}
+                              stroke="var(--border)"
+                              tick={{ fill: 'var(--muted-foreground)', fontSize: 9 }}
+                            />
+                            <Radar
+                              name="Average Score"
+                              dataKey="score"
+                              stroke="var(--accent-text)"
+                              fill="var(--accent)"
+                              fillOpacity={0.22}
+                              isAnimationActive={!prefersReducedMotion}
+                            />
+                            <RechartsTooltip
+                              contentStyle={{
+                                backgroundColor: 'var(--surface)',
+                                borderColor: 'var(--border)',
+                                color: 'var(--foreground)',
+                                borderRadius: '8px',
+                                fontFamily: 'JetBrains Mono',
+                                fontSize: '12px',
+                              }}
+                            />
+                          </RadarChart>
+                        </ResponsiveContainer>
+                      ) : (
+                        <div className="h-full w-full rounded-lg bg-surface-secondary/50" />
+                      )
+                    }
+                  </ChartDrawIn>
                 )}
 
                 {/* Accessible Horizontal Score Breakdown */}
                 <ul className="divide-y divide-border/70">
                   {radarData.map((row, idx) => {
                     const band = getScoreBand(row.score);
-                    const scale = Math.max(0, Math.min(1, row.score / 100));
                     return (
                       <li key={row.skill} className="py-2.5 first:pt-0 last:pb-0 space-y-1.5">
                         <div className="flex items-center justify-between gap-2 text-xs">
@@ -651,22 +819,14 @@ const StudentDashboard = () => {
                               {band.label}
                             </span>
                             <span className="font-mono tabular-nums font-bold text-foreground">
-                              {row.score}/100
+                              <ScoreCountUp value={row.score} suffix="/100" />
                             </span>
                           </div>
                         </div>
-                        <div className="h-1.5 w-full rounded-full bg-surface-secondary overflow-hidden" aria-hidden="true">
-                          <motion.div
-                            className="h-full rounded-full bg-accent origin-left"
-                            initial={prefersReducedMotion ? { scaleX: scale } : { scaleX: 0 }}
-                            animate={{ scaleX: scale }}
-                            transition={{
-                              duration: prefersReducedMotion ? 0 : 0.4,
-                              delay: prefersReducedMotion ? 0 : idx * 0.04,
-                              ease: EASE_OUT_QUINT,
-                            }}
-                          />
-                        </div>
+                        <AnimatedProgressBar
+                          value={row.score}
+                          delay={idx * 0.04}
+                        />
                       </li>
                     );
                   })}
@@ -687,7 +847,9 @@ const StudentDashboard = () => {
                     <Badge key={idx} variant={band.badgeVariant}>
                       <Award className="w-3 h-3" aria-hidden="true" />
                       <span>{vs.skill}</span>
-                      <span className="font-mono tabular-nums font-bold">{vs.score}</span>
+                      <span className="font-mono tabular-nums font-bold">
+                        <ScoreCountUp value={vs.score} />
+                      </span>
                     </Badge>
                   );
                 })}
@@ -699,9 +861,11 @@ const StudentDashboard = () => {
 
       {/* Multi-Platform Category Breakdown & Connected Profiles */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-6">
-          <CategoryScoreDonut categoryScore={profileBundle.categoryScore} />
-        </div>
+        <TiltCard maxTilt={2.0} className="lg:col-span-6">
+          <CategoryScoreDonut
+            categoryScore={profileBundle.categoryScore}
+          />
+        </TiltCard>
         <div className="lg:col-span-6">
           <ConnectedProfilesSection
             platforms={profileBundle.platforms}

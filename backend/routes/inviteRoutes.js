@@ -3,6 +3,8 @@ import rateLimit from 'express-rate-limit';
 import {
   createInvite,
   listInvites,
+  getMyInvites,
+  launchMyInvite,
   sendInviteReminder,
   acceptInvite,
   markInviteStarted,
@@ -24,6 +26,8 @@ const inviteCreationLimiter = rateLimit({
 // Public / candidate invite acceptance routes
 router.get('/accept/:token', acceptInvite);
 router.post('/accept/:token/start', protect, authorize('student'), markInviteStarted);
+router.get('/my', protect, authorize('student', 'admin'), getMyInvites);
+router.post('/:id/launch', protect, authorize('student', 'admin'), launchMyInvite);
 
 // Evaluator / Admin invite management
 router.post('/', protect, authorize('evaluator', 'admin'), inviteCreationLimiter, createInvite);

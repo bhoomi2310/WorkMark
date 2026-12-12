@@ -15,7 +15,6 @@ import {
   PlusCircle,
   CheckCircle2,
   X,
-  UserCheck,
   Calendar,
 } from 'lucide-react';
 
@@ -32,7 +31,6 @@ export const CommandPalette = () => {
       return 'Challenge Directory';
     }
     if (pathname === '/dashboard') return 'Student Dashboard';
-    if (pathname === '/onboarding') return 'Skills & Profile';
     if (pathname === '/evaluator/tasks/new') return 'Create New Challenge';
     if (pathname.startsWith('/evaluator/')) return 'Evaluator Dashboard';
     if (pathname.startsWith('/admin')) return 'Admin Console';
@@ -137,17 +135,6 @@ export const CommandPalette = () => {
                     <LayoutDashboard className="w-4 h-4 text-accent-text shrink-0" aria-hidden="true" />
                     <span>Student Dashboard</span>
                     {activeRouteValue === 'Student Dashboard' && (
-                      <span className="ml-auto text-[11px] font-mono text-accent-text">Current</span>
-                    )}
-                  </Command.Item>
-                  <Command.Item
-                    value="Skills & Profile"
-                    onSelect={() => runCommand(() => navigate('/onboarding'))}
-                    className="flex items-center gap-3 min-h-[44px] px-3 rounded-lg text-sm text-foreground aria-selected:bg-surface-secondary cursor-pointer"
-                  >
-                    <UserCheck className="w-4 h-4 text-accent-text shrink-0" aria-hidden="true" />
-                    <span>Skills &amp; Profile</span>
-                    {activeRouteValue === 'Skills & Profile' && (
                       <span className="ml-auto text-[11px] font-mono text-accent-text">Current</span>
                     )}
                   </Command.Item>

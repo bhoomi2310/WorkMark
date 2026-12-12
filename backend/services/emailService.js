@@ -185,6 +185,7 @@ export function buildAssessmentInviteEmail({
   candidateName,
   senderName,
   taskTitle,
+  assessmentPlatform,
   inviteUrl,
   expiresAt,
   note,
@@ -194,17 +195,18 @@ export function buildAssessmentInviteEmail({
     day: 'numeric',
     year: 'numeric',
   });
+  const platformSuffix = assessmentPlatform ? ` (${assessmentPlatform})` : '';
 
   return {
     template: 'assessment_invite',
-    subject: `WorkMark: You're invited to complete "${taskTitle}"`,
+    subject: `WorkMark: Assessment invitation — ${taskTitle}${platformSuffix}`,
     text: [
       `Hi ${candidateName || 'there'},`,
       '',
-      `${senderName || 'A hiring reviewer'} invited you to complete the coding challenge "${taskTitle}" on WorkMark.`,
+      `${senderName || 'A hiring reviewer'} invited you to complete "${taskTitle}"${platformSuffix}.`,
       note ? `Note from reviewer: ${note}` : null,
       '',
-      `Open your personal assessment link (expires ${expiryLabel}): ${inviteUrl}`,
+      `Open your assessment link (expires ${expiryLabel}): ${inviteUrl}`,
       '',
       '— WorkMark',
     ]
@@ -212,14 +214,14 @@ export function buildAssessmentInviteEmail({
       .join('\n'),
     html: `
       <div style="font-family:sans-serif;max-width:560px;margin:0 auto;color:#14191F;line-height:1.5">
-        <h2 style="margin-bottom:8px;">You’re invited to complete a coding challenge</h2>
+        <h2 style="margin-bottom:8px;">You’re invited to complete an assessment</h2>
         <p>Hi ${escapeHtml(candidateName || 'there')},</p>
-        <p><strong>${escapeHtml(senderName || 'A hiring reviewer')}</strong> invited you to submit work for <strong>${escapeHtml(taskTitle)}</strong> on WorkMark.</p>
+        <p><strong>${escapeHtml(senderName || 'A hiring reviewer')}</strong> invited you to complete <strong>${escapeHtml(taskTitle)}</strong>${escapeHtml(platformSuffix)}.</p>
         ${note ? `<p style="background:#F7F6F2;padding:12px;border-radius:8px;">${escapeHtml(note)}</p>` : ''}
         <p style="margin:24px 0;">
           <a href="${escapeHtml(inviteUrl)}" style="background:#0F4C81;color:#FFFFFF;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:600;display:inline-block;">Open assessment</a>
         </p>
-        <p style="font-size:12px;color:#525C68;">This link is single-purpose and expires on ${escapeHtml(expiryLabel)}.</p>
+        <p style="font-size:12px;color:#525C68;">This invite link expires on ${escapeHtml(expiryLabel)}.</p>
       </div>
     `,
   };

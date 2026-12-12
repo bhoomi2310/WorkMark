@@ -3,7 +3,10 @@ import SkillVerification from '../models/SkillVerification.js';
 import Submission from '../models/Submission.js';
 import CategoryScore from '../models/CategoryScore.js';
 import ConnectedProfile from '../models/ConnectedProfile.js';
-import { recomputeAndSaveCategoryScores } from '../services/categoryScoringService.js';
+import {
+  recomputeAndSaveCategoryScores,
+  getDsaMethodologyMetadata,
+} from '../services/categoryScoringService.js';
 
 // @desc    Search students by verified skills & score thresholds
 // @route   GET /api/recruiter/search
@@ -98,7 +101,7 @@ export const getStudentProfile = async (req, res, next) => {
 
     const [verifications, submissions, connectedProfiles, existingCategoryScore] = await Promise.all([
       SkillVerification.find({ studentId: student._id })
-        .populate('taskId', 'title description requiredSkills difficulty')
+        .populate('taskId', 'title description requiredSkills difficulty providerId')
         .populate('submissionId', 'submissionType githubRepo fileUpload')
         .sort({ verifiedAt: -1 }),
       Submission.find({ studentId: student._id })
@@ -145,6 +148,7 @@ export const getStudentProfile = async (req, res, next) => {
       submissions,
       connectedProfiles,
       categoryScore,
+      dsaMethodology: getDsaMethodologyMetadata(),
     });
   } catch (error) {
     next(error);

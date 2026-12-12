@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 import { recruiterService } from '../services/api';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
@@ -7,16 +8,18 @@ import { Badge } from '../components/ui/Badge';
 import CategoryScoreDonut from '../components/CategoryScoreDonut';
 import ConnectedProfilesSection from '../components/ConnectedProfilesSection';
 import { ScheduleInterviewModal, SendAssessmentInviteModal } from '../components/SchedulingInviteModals';
+import { HeadlineWipe, ScoreCountUp, TiltCard } from '../components/MotionPrimitives';
 import { getScoreBand } from '../lib/scoreBands';
 import { ArrowLeft, Mail, Download, Calendar, Send } from 'lucide-react';
 import { toast } from 'sonner';
 
 const StudentProfile = () => {
   const { id } = useParams();
+  const { user } = useAuth();
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [scheduleOpen, setScheduleOpen] = useState(false);
-  const [inviteOpen, setInviteOpen] = useState(false);
+  const [interviewOpen, setInterviewOpen] = useState(false);
+  const [assessmentOpen, setAssessmentOpen] = useState(false);
 
   useEffect(() => {
     const fetchProfile = async () => {
@@ -91,9 +94,9 @@ const StudentProfile = () => {
             <span className="text-xs font-mono text-muted-foreground block">
               {student.profile?.institution || 'Independent candidate'}
             </span>
-            <h1 className="text-3xl sm:text-4xl font-bold font-display text-foreground">
+            <HeadlineWipe as="h1" className="text-3xl sm:text-4xl font-bold font-display text-foreground">
               {student.name}
-            </h1>
+            </HeadlineWipe>
             <p className="text-xs font-mono text-muted-foreground flex items-center gap-2">
               <Mail className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{student.email}</span>
@@ -101,6 +104,26 @@ const StudentProfile = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            {(user?.role === 'evaluator' || user?.role === 'admin') && (
+              <>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => setInterviewOpen(true)}
+                  icon={<Calendar className="w-3.5 h-3.5" />}
+                >
+                  Invite to interview
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setAssessmentOpen(true)}
+                  icon={<Send className="w-3.5 h-3.5" />}
+                >
+                  Send assessment invite
+                </Button>
+              </>
+            )}
             <Button
               variant="outline"
               size="sm"
@@ -108,22 +131,6 @@ const StudentProfile = () => {
               icon={<Download className="w-3.5 h-3.5" />}
             >
               Export JSON summary
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setInviteOpen(true)}
-              icon={<Send className="w-3.5 h-3.5" />}
-            >
-              Send assessment link
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => setScheduleOpen(true)}
-              icon={<Calendar className="w-3.5 h-3.5" />}
-            >
-              Schedule interview
             </Button>
           </div>
         </div>
@@ -154,7 +161,7 @@ const StudentProfile = () => {
                       {s.skill}
                     </span>
                     <span className={`text-2xl font-bold font-mono tabular-nums block ${band.textClass}`}>
-                      {avg}%
+                      <ScoreCountUp value={avg} suffix="%" />
                     </span>
                     <span className="text-[11px] font-mono text-muted-foreground block">
                       {band.label} · {s.verificationCount} task(s)
@@ -169,12 +176,12 @@ const StudentProfile = () => {
 
       {/* Category Score Donut & Connected Profiles */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-6">
+        <TiltCard maxTilt={2.0} className="lg:col-span-6">
           <CategoryScoreDonut
             categoryScore={categoryScore}
             title="Category Breakdown & Cumulative Score"
           />
-        </div>
+        </TiltCard>
         <div className="lg:col-span-6">
           <ConnectedProfilesSection
             connectedProfiles={connectedProfiles || []}
@@ -195,6 +202,8 @@ const StudentProfile = () => {
           <div className="space-y-4">
             {verifications.map((v) => {
               const band = getScoreBand(v.overallScore);
+              const canViewSubmissions = v.taskId?._id &&
+                (user?.role === 'admin' || (user?.role === 'evaluator' && v.taskId.providerId === user._id));
               return (
                 <Card key={v._id} className="p-6 space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -209,10 +218,19 @@ const StudentProfile = () => {
                     </div>
                     <div className="flex items-center gap-2">
                       <Badge variant={band.badgeVariant}>
-                        {band.label} ({v.overallScore}/100)
+                        {band.label} (<ScoreCountUp value={v.overallScore} suffix="/100" />)
                       </Badge>
                     </div>
                   </div>
+
+                  {canViewSubmissions && (
+                    <Link
+                      to={`/evaluator/tasks/${v.taskId._id}/submissions`}
+                      className="inline-flex min-h-[44px] items-center text-sm font-medium text-accent-text hover:underline"
+                    >
+                      View challenge submissions
+                    </Link>
+                  )}
 
                   {v.resumeBullet && (
                     <blockquote className="p-3.5 rounded-lg bg-surface-secondary border-l-2 border-accent text-sm font-serif text-foreground">
@@ -247,18 +265,22 @@ const StudentProfile = () => {
         )}
       </div>
 
-      <ScheduleInterviewModal
-        open={scheduleOpen}
-        onClose={() => setScheduleOpen(false)}
-        candidate={student}
-      />
 
-      <SendAssessmentInviteModal
-        open={inviteOpen}
-        onClose={() => setInviteOpen(false)}
-        defaultEmail={student.email}
-        defaultName={student.name}
-      />
+      {(user?.role === 'evaluator' || user?.role === 'admin') && (
+        <>
+          <ScheduleInterviewModal
+            open={interviewOpen}
+            onClose={() => setInterviewOpen(false)}
+            candidate={student}
+          />
+          <SendAssessmentInviteModal
+            open={assessmentOpen}
+            onClose={() => setAssessmentOpen(false)}
+            defaultEmail={student.email || ''}
+            defaultName={student.name || ''}
+          />
+        </>
+      )}
     </div>
   );
 };

@@ -1,9 +1,8 @@
-import { Navigate, useLocation } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 const PrivateRoute = ({ children, allowedRoles = [], requireOnboarding = true }) => {
   const { user, loading } = useAuth();
-  const location = useLocation();
 
   if (loading) {
     return (
@@ -27,9 +26,8 @@ const PrivateRoute = ({ children, allowedRoles = [], requireOnboarding = true })
     return <Navigate to={fallback} replace />;
   }
 
-  // Check onboarding status (skip for onboarding page itself)
-  if (requireOnboarding && !user.onboardingCompleted && location.pathname !== '/onboarding') {
-    return <Navigate to="/onboarding" replace />;
+  if (requireOnboarding && !user.onboardingCompleted) {
+    return <Navigate to="/account/settings" replace />;
   }
 
   return children;

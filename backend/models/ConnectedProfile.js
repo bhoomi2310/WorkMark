@@ -9,7 +9,17 @@ const connectedProfileSchema = new mongoose.Schema(
     },
     platform: {
       type: String,
-      enum: ['github', 'codeforces', 'leetcode', 'codechef', 'codolio', 'linkedin'],
+      enum: [
+        'github',
+        'codeforces',
+        'leetcode',
+        'codechef',
+        'geeksforgeeks',
+        'hackerrank',
+        'neetcode',
+        'codolio',
+        'linkedin',
+      ],
       required: true,
     },
     tier: {

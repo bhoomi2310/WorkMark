@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { schedulingService, inviteService } from '../services/api';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
@@ -6,44 +7,30 @@ import { Button } from '../components/ui/Button';
 import { SendAssessmentInviteModal } from '../components/SchedulingInviteModals';
 import {
   Calendar,
-  Clock,
   Mail,
-  Plus,
-  Send,
-  Trash2,
   AlertTriangle,
   CheckCircle2,
   Bell,
+  Send,
+  ExternalLink,
+  Clock,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
 function getDeliveryBadge(delivery) {
-  if (!delivery) return <Badge>No email</Badge>;
+  if (!delivery) return <Badge>In-app</Badge>;
   if (delivery.status === 'sent') return <Badge variant="success">Email sent</Badge>;
   if (delivery.status === 'failed') return <Badge variant="danger">Email failed</Badge>;
-  return <Badge variant="warning">SMTP not configured</Badge>;
+  return <Badge variant="warning">In-app only (no SMTP)</Badge>;
 }
 
 const SchedulingWorkspace = () => {
-  const [activeTab, setActiveTab] = useState('slots');
-  const [slots, setSlots] = useState([]);
+  const [activeTab, setActiveTab] = useState('interviews');
   const [interviews, setInterviews] = useState([]);
   const [invites, setInvites] = useState([]);
   const [smtpConfigured, setSmtpConfigured] = useState(false);
   const [loading, setLoading] = useState(true);
-
-  const [slotTitle, setSlotTitle] = useState('Technical Interview');
-  const [startTime, setStartTime] = useState(() => {
-    const d = new Date(Date.now() + 24 * 60 * 60 * 1000);
-    d.setMinutes(0, 0, 0);
-    const pad = (n) => String(n).padStart(2, '0');
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  });
-  const [durationMins, setDurationMins] = useState('30');
-  const [slotNotes, setSlotNotes] = useState('');
-  const [creatingSlot, setCreatingSlot] = useState(false);
-
-  const [inviteModalOpen, setInviteModalOpen] = useState(false);
+  const [assessmentModalOpen, setAssessmentModalOpen] = useState(false);
 
   const loadAll = async () => {
     try {
@@ -53,12 +40,11 @@ const SchedulingWorkspace = () => {
         schedulingService.getInterviews(),
         inviteService.listInvites(),
       ]);
-      setSlots(slotsRes.slots || []);
-      setSmtpConfigured(Boolean(slotsRes.smtpConfigured ?? invitesRes.smtpConfigured));
+      setSmtpConfigured(Boolean(slotsRes?.smtpConfigured ?? invitesRes?.smtpConfigured));
       setInterviews(Array.isArray(interviewsRes) ? interviewsRes : []);
-      setInvites(invitesRes.invites || []);
+      setInvites(invitesRes?.invites || []);
     } catch {
-      toast.error('Failed to load scheduling & invite workspace');
+      toast.error('Failed to load interviews & assessment invites');
     } finally {
       setLoading(false);
     }
@@ -67,42 +53,6 @@ const SchedulingWorkspace = () => {
   useEffect(() => {
     loadAll();
   }, []);
-
-  const handleAddSlot = async (e) => {
-    e.preventDefault();
-    const start = new Date(startTime);
-    if (Number.isNaN(start.getTime())) {
-      toast.error('Enter a valid start date and time');
-      return;
-    }
-    const end = new Date(start.getTime() + (Number(durationMins) || 30) * 60 * 1000);
-    try {
-      setCreatingSlot(true);
-      await schedulingService.createSlots({
-        title: slotTitle.trim() || 'Technical Interview',
-        startTime: start.toISOString(),
-        endTime: end.toISOString(),
-        notes: slotNotes.trim(),
-      });
-      toast.success('Open interview slot published');
-      setSlotNotes('');
-      await loadAll();
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to add interview slot');
-    } finally {
-      setCreatingSlot(false);
-    }
-  };
-
-  const handleCancelSlot = async (slotId) => {
-    try {
-      await schedulingService.cancelSlot(slotId);
-      toast.success('Interview slot cancelled');
-      await loadAll();
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to cancel slot');
-    }
-  };
 
   const handleInterviewStatus = async (interviewId, status) => {
     try {
@@ -120,7 +70,7 @@ const SchedulingWorkspace = () => {
       if (res.emailDelivery?.status === 'sent') {
         toast.success('Reminder email sent');
       } else if (res.emailDelivery?.status === 'not_configured') {
-        toast.warning('SMTP is not configured — reminder email not sent');
+        toast.warning('SMTP is not configured — reminder recorded in-app only');
       } else {
         toast.warning(`Reminder failed: ${res.emailDelivery?.detail}`);
       }
@@ -138,38 +88,43 @@ const SchedulingWorkspace = () => {
             Interviews &amp; Invites
           </h1>
           <p className="text-sm text-muted-foreground">
-            Publish available interview time windows, track candidate bookings, and monitor assessment link delivery.
+            Manage interview invitations sent to promising candidates and track assessment invites.
           </p>
         </div>
-        <Button
-          variant="primary"
-          size="sm"
-          icon={<Send className="w-3.5 h-3.5" />}
-          onClick={() => setInviteModalOpen(true)}
-        >
-          Send assessment link
-        </Button>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link to="/recruiter/search">
+            <Button variant="outline" size="sm">
+              Browse Talent Search
+            </Button>
+          </Link>
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => setAssessmentModalOpen(true)}
+            icon={<Send className="w-3.5 h-3.5" />}
+          >
+            Send assessment invite
+          </Button>
+        </div>
       </div>
 
       {!loading && !smtpConfigured && (
         <div
           role="status"
-          className="p-4 rounded-xl bg-[#9A5804]/10 border border-[#9A5804]/30 flex items-start gap-3 text-xs text-[#854D0E] dark:text-[#FBBF24]"
+          className="p-3.5 rounded-xl bg-[#9A5804]/10 border border-[#9A5804]/30 flex items-start gap-3 text-xs text-[#854D0E] dark:text-[#FBBF24]"
         >
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
           <span>
-            <strong>SMTP not configured:</strong> Configure <code>SMTP_HOST</code>, <code>SMTP_PORT</code>,{' '}
-            <code>SMTP_USER</code>, <code>SMTP_PASS</code>, and <code>SMTP_FROM</code> in{' '}
-            <code>backend/.env</code> to send real notification emails. Records below always show real delivery state.
+            Email delivery is inactive because SMTP is not configured on the server. Interview invites still appear on candidate dashboards, and assessment invite links can be copied directly.
           </span>
         </div>
       )}
 
-      {/* Tabs */}
+      {/* Clean 2-tab view: Interview Invites & Assessment Invites */}
       <div className="inline-flex flex-wrap gap-1 p-1 rounded-xl bg-surface-secondary border border-border" role="tablist">
         {[
-          { id: 'slots', label: `Available Slots (${slots.filter((s) => s.status === 'open').length})` },
-          { id: 'interviews', label: `Interviews (${interviews.length})` },
+          { id: 'interviews', label: `Interview Invites (${interviews.length})` },
           { id: 'invites', label: `Assessment Invites (${invites.length})` },
         ].map((tab) => (
           <button
@@ -191,197 +146,140 @@ const SchedulingWorkspace = () => {
 
       {loading ? (
         <div className="h-64 rounded-xl bg-surface border border-border animate-pulse" />
-      ) : activeTab === 'slots' ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <Card className="lg:col-span-5 p-6 space-y-4">
-            <h2 className="text-lg font-bold font-display text-foreground">Add open slot</h2>
-            <form onSubmit={handleAddSlot} className="space-y-3.5">
-              <div className="space-y-1">
-                <label htmlFor="slot-title" className="text-xs font-semibold text-foreground block">
-                  Session title
-                </label>
-                <input
-                  id="slot-title"
-                  type="text"
-                  required
-                  value={slotTitle}
-                  onChange={(e) => setSlotTitle(e.target.value)}
-                  className="w-full min-h-[44px] px-3 rounded-lg bg-surface-secondary border border-border text-sm text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-text"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label htmlFor="slot-start" className="text-xs font-semibold text-foreground block">
-                  Start date &amp; time
-                </label>
-                <input
-                  id="slot-start"
-                  type="datetime-local"
-                  required
-                  value={startTime}
-                  onChange={(e) => setStartTime(e.target.value)}
-                  className="w-full min-h-[44px] px-3 rounded-lg bg-surface-secondary border border-border text-sm text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-text"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label htmlFor="slot-duration" className="text-xs font-semibold text-foreground block">
-                  Duration
-                </label>
-                <select
-                  id="slot-duration"
-                  value={durationMins}
-                  onChange={(e) => setDurationMins(e.target.value)}
-                  className="w-full min-h-[44px] px-3 rounded-lg bg-surface-secondary border border-border text-sm text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-text"
-                >
-                  <option value="20">20 minutes</option>
-                  <option value="30">30 minutes</option>
-                  <option value="45">45 minutes</option>
-                  <option value="60">60 minutes</option>
-                </select>
-              </div>
-
-              <div className="space-y-1">
-                <label htmlFor="slot-notes" className="text-xs font-semibold text-foreground block">
-                  Notes / meeting link <span className="text-muted-foreground font-normal">(optional)</span>
-                </label>
-                <input
-                  id="slot-notes"
-                  type="text"
-                  placeholder="Optional video link or preparation note"
-                  value={slotNotes}
-                  onChange={(e) => setSlotNotes(e.target.value)}
-                  className="w-full min-h-[44px] px-3 rounded-lg bg-surface-secondary border border-border text-sm text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-text"
-                />
-              </div>
-
-              <Button type="submit" variant="primary" size="sm" loading={creatingSlot} icon={<Plus className="w-3.5 h-3.5" />}>
-                Publish slot
-              </Button>
-            </form>
-          </Card>
-
-          <Card className="lg:col-span-7 p-6 space-y-4">
-            <h2 className="text-lg font-bold font-display text-foreground">Published slots</h2>
-            {slots.length === 0 ? (
-              <div className="py-12 text-center space-y-2">
-                <Calendar className="w-8 h-8 text-muted-foreground mx-auto" aria-hidden="true" />
-                <p className="text-sm font-medium text-foreground">No interview slots published yet</p>
-                <p className="text-xs text-muted-foreground">Add open time windows so invited candidates can book one.</p>
-              </div>
-            ) : (
-              <div className="divide-y divide-border">
-                {slots.map((slot) => (
-                  <div key={slot._id} className="py-3.5 first:pt-0 last:pb-0 flex flex-wrap items-center justify-between gap-3">
-                    <div className="space-y-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold text-sm text-foreground">{slot.title}</span>
-                        <Badge
-                          variant={
-                            slot.status === 'booked'
-                              ? 'success'
-                              : slot.status === 'cancelled'
-                              ? 'danger'
-                              : 'accent'
-                          }
-                        >
-                          {slot.status}
-                        </Badge>
-                      </div>
-                      <p className="text-xs font-mono text-muted-foreground">
-                        {new Date(slot.startTime).toLocaleString()} – {new Date(slot.endTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                      </p>
-                    </div>
-                    {slot.status !== 'cancelled' && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        aria-label={`Cancel slot ${slot.title}`}
-                        onClick={() => handleCancelSlot(slot._id)}
-                        icon={<Trash2 className="w-3.5 h-3.5" />}
-                      >
-                        Cancel
-                      </Button>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </Card>
-        </div>
       ) : activeTab === 'interviews' ? (
         <Card className="p-6 space-y-4">
-          <h2 className="text-lg font-bold font-display text-foreground">Scheduled &amp; requested interviews</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-border">
+            <h2 className="text-lg font-bold font-display text-foreground">
+              Sent interview invitations
+            </h2>
+            <span className="text-xs text-muted-foreground">
+              Send directly from any candidate’s submission, scorecard, or audit profile.
+            </span>
+          </div>
+
           {interviews.length === 0 ? (
-            <div className="py-12 text-center space-y-2">
-              <Clock className="w-8 h-8 text-muted-foreground mx-auto" aria-hidden="true" />
-              <p className="text-sm font-medium text-foreground">No interview requests yet</p>
-              <p className="text-xs text-muted-foreground">Schedule an interview from Talent Search, a candidate profile, or task submissions.</p>
+            <div className="py-12 text-center space-y-3">
+              <Calendar className="w-8 h-8 text-muted-foreground mx-auto" aria-hidden="true" />
+              <div className="space-y-1">
+                <p className="text-sm font-medium text-foreground">No interview invites sent yet</p>
+                <p className="text-xs text-muted-foreground max-w-md mx-auto">
+                  Review evaluated student tasks or browse Talent Search to invite top performers straight to an interview.
+                </p>
+              </div>
+              <Link to="/recruiter/search" className="inline-block">
+                <Button size="sm" variant="outline">
+                  Inspect candidates
+                </Button>
+              </Link>
             </div>
           ) : (
             <div className="divide-y divide-border">
-              {interviews.map((iv) => (
-                <div key={iv._id} className="py-4 first:pt-0 last:pb-0 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                  <div className="space-y-1.5 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold text-sm text-foreground">
-                        {iv.candidateId?.name || 'Candidate'}
-                      </span>
-                      <span className="text-xs font-mono text-muted-foreground">{iv.candidateId?.email}</span>
-                      <Badge
-                        variant={
-                          iv.status === 'confirmed'
-                            ? 'success'
-                            : iv.status === 'completed'
-                            ? 'accent'
-                            : iv.status === 'cancelled'
-                            ? 'danger'
-                            : 'warning'
-                        }
-                      >
-                        {iv.status}
-                      </Badge>
-                      {getDeliveryBadge(iv.confirmationEmailDelivery || iv.inviteEmailDelivery)}
-                    </div>
-                    {iv.slotId ? (
-                      <p className="text-xs font-mono text-foreground flex items-center gap-1.5">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-verified" aria-hidden="true" />
-                        <span>
-                          {new Date(iv.slotId.startTime).toLocaleString()} – {new Date(iv.slotId.endTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+              {interviews.map((iv) => {
+                const proposed = (iv.proposedSlotIds || []).filter((s) => s && s.status !== 'cancelled');
+                return (
+                  <div key={iv._id} className="py-4 first:pt-0 last:pb-0 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div className="space-y-1.5 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-sm text-foreground">
+                          {iv.candidateId?.name || 'Candidate'}
                         </span>
-                      </p>
-                    ) : (
-                      <p className="text-xs text-muted-foreground">Awaiting candidate slot selection</p>
-                    )}
-                    {iv.taskId?.title && (
-                      <p className="text-xs text-muted-foreground">Challenge: {iv.taskId.title}</p>
+                        <span className="text-xs font-mono text-muted-foreground">{iv.candidateId?.email}</span>
+                        <Badge
+                          variant={
+                            iv.status === 'confirmed'
+                              ? 'success'
+                              : iv.status === 'completed'
+                              ? 'accent'
+                              : iv.status === 'cancelled'
+                              ? 'danger'
+                              : 'warning'
+                          }
+                        >
+                          {iv.status === 'requested' ? 'Awaiting confirmation' : iv.status}
+                        </Badge>
+                        {getDeliveryBadge(iv.confirmationEmailDelivery || iv.inviteEmailDelivery)}
+                      </div>
+
+                      {iv.slotId ? (
+                        <p className="text-xs font-mono text-foreground flex items-center gap-1.5">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-verified shrink-0" aria-hidden="true" />
+                          <span>
+                            Confirmed: {new Date(iv.slotId.startTime).toLocaleString()} –{' '}
+                            {new Date(iv.slotId.endTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </span>
+                        </p>
+                      ) : proposed.length > 0 ? (
+                        <div className="text-xs font-mono text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1">
+                          <span className="inline-flex items-center gap-1">
+                            <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            Proposed:
+                          </span>
+                          {proposed.map((s) => (
+                            <span key={s._id} className="text-foreground">
+                              {new Date(s.startTime).toLocaleString([], {
+                                month: 'short',
+                                day: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                            </span>
+                          ))}
+                        </div>
+                      ) : null}
+
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                        {iv.taskId?.title && <span>Task: {iv.taskId.title}</span>}
+                        {iv.meetingLink && (
+                          <a
+                            href={iv.meetingLink}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 text-accent-text hover:underline"
+                          >
+                            <span>Meeting link</span>
+                            <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                          </a>
+                        )}
+                      </div>
+                      {iv.notes && <p className="text-xs text-muted-foreground">{iv.notes}</p>}
+                    </div>
+
+                    {['requested', 'confirmed'].includes(iv.status) && (
+                      <div className="flex items-center gap-2 shrink-0">
+                        {iv.status === 'confirmed' && (
+                          <Button size="sm" variant="outline" onClick={() => handleInterviewStatus(iv._id, 'completed')}>
+                            Mark completed
+                          </Button>
+                        )}
+                        <Button size="sm" variant="danger" onClick={() => handleInterviewStatus(iv._id, 'cancelled')}>
+                          Cancel
+                        </Button>
+                      </div>
                     )}
                   </div>
-
-                  {['requested', 'confirmed'].includes(iv.status) && (
-                    <div className="flex items-center gap-2 shrink-0">
-                      {iv.status === 'confirmed' && (
-                        <Button size="sm" variant="outline" onClick={() => handleInterviewStatus(iv._id, 'completed')}>
-                          Mark completed
-                        </Button>
-                      )}
-                      <Button size="sm" variant="danger" onClick={() => handleInterviewStatus(iv._id, 'cancelled')}>
-                        Cancel
-                      </Button>
-                    </div>
-                  )}
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </Card>
       ) : (
         <Card className="p-6 overflow-hidden space-y-4">
-          <h2 className="text-lg font-bold font-display text-foreground">Assessment invite tracking</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-border">
+            <h2 className="text-lg font-bold font-display text-foreground">Assessment invite tracking</h2>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setAssessmentModalOpen(true)}
+              icon={<Send className="w-3.5 h-3.5" />}
+            >
+              New assessment invite
+            </Button>
+          </div>
           {invites.length === 0 ? (
             <div className="py-12 text-center space-y-2">
               <Mail className="w-8 h-8 text-muted-foreground mx-auto" aria-hidden="true" />
               <p className="text-sm font-medium text-foreground">No assessment invites sent yet</p>
+              <p className="text-xs text-muted-foreground">Send an assessment link directly to evaluate any candidate on a task.</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -389,7 +287,7 @@ const SchedulingWorkspace = () => {
                 <thead>
                   <tr className="border-b border-border text-muted-foreground font-mono">
                     <th className="pb-3 px-3 font-medium">Candidate</th>
-                    <th className="pb-3 px-3 font-medium">Challenge</th>
+                    <th className="pb-3 px-3 font-medium">Assessment</th>
                     <th className="pb-3 px-3 font-medium">Invite Status</th>
                     <th className="pb-3 px-3 font-medium">Email Delivery</th>
                     <th className="pb-3 px-3 font-medium">Expires</th>
@@ -403,7 +301,25 @@ const SchedulingWorkspace = () => {
                         <span className="font-medium text-foreground block">{inv.candidateName || inv.candidateEmail}</span>
                         <span className="font-mono text-[11px] text-muted-foreground">{inv.candidateEmail}</span>
                       </td>
-                      <td className="py-3.5 px-3 text-foreground">{inv.taskId?.title || 'Challenge'}</td>
+                      <td className="py-3.5 px-3 text-foreground space-y-0.5">
+                        <span className="font-medium block">
+                          {inv.assessmentTitle || inv.taskId?.title || 'Online Assessment'}
+                        </span>
+                        <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-muted-foreground">
+                          <span>{inv.assessmentPlatform || (inv.externalUrl ? 'External OA' : 'WorkMark Challenge')}</span>
+                          {inv.externalUrl && (
+                            <a
+                              href={inv.externalUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 text-accent-text hover:underline"
+                            >
+                              <span>OA Link</span>
+                              <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                            </a>
+                          )}
+                        </div>
+                      </td>
                       <td className="py-3.5 px-3">
                         <Badge
                           variant={
@@ -445,13 +361,12 @@ const SchedulingWorkspace = () => {
       )}
 
       <SendAssessmentInviteModal
-        open={inviteModalOpen}
-        onClose={() => setInviteModalOpen(false)}
-        onSent={loadAll}
+        open={assessmentModalOpen}
+        onClose={() => setAssessmentModalOpen(false)}
+        onSent={() => loadAll()}
       />
     </div>
   );
 };
 
 export default SchedulingWorkspace;
-

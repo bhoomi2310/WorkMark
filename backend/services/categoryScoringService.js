@@ -130,65 +130,180 @@ function scoreLeetCodeMetrics(m) {
   return clampScore(volumePoints + contestPoints);
 }
 
-export function computeDsaScore(codeforcesProfile, leetcodeProfile) {
-  const cfValid = Boolean(
-    codeforcesProfile && codeforcesProfile.status === 'connected' && codeforcesProfile.rawMetrics
-  );
-  const lcValid = Boolean(
-    leetcodeProfile && leetcodeProfile.status === 'connected' && leetcodeProfile.rawMetrics
-  );
+function scoreCodeChefMetrics(m) {
+  const peakRating = Number(m.highestRating || m.rating || 0);
+  const ratingPoints = 55 * Math.min(1, Math.max(0, peakRating - 1000) / 1200);
+  const starPoints = 25 * Math.min(1, (Number(m.stars) || 0) / 6);
+  const solvedPoints = 20 * Math.min(1, (Number(m.totalSolved) || 0) / 400);
+  return clampScore(ratingPoints + starPoints + solvedPoints);
+}
 
-  if (!cfValid && !lcValid) {
+function scoreGeeksforGeeksMetrics(m) {
+  const scorePoints = 55 * Math.min(1, (Number(m.codingScore) || 0) / 1500);
+  const solvedPoints = 35 * Math.min(1, (Number(m.totalProblemsSolved) || 0) / 450);
+  const streakPoints = 10 * Math.min(1, (Number(m.podLongestStreak) || 0) / 30);
+  return clampScore(scorePoints + solvedPoints + streakPoints);
+}
+
+function scoreHackerRankMetrics(m) {
+  const starPoints = 45 * Math.min(1, (Number(m.problemSolvingStars) || 0) / 6);
+  const psSolvedPoints = 35 * Math.min(1, (Number(m.problemSolvingSolved) || 0) / 150);
+  const totalSolvedPoints = 20 * Math.min(1, (Number(m.totalBadgeSolved) || 0) / 300);
+  return clampScore(starPoints + psSolvedPoints + totalSolvedPoints);
+}
+
+export const DSA_FORMULA_SPECS = [
+  {
+    platform: 'codeforces',
+    label: 'Codeforces',
+    tier: 'A',
+    nominalWeight: 0.3,
+    nominalWeightPercent: 30,
+    ceiling: 100,
+    formula:
+      'MIN(100, 60 * MIN(1, MAX(0, MAX(rating, maxRating) - 600) / 1400) + 40 * MIN(1, (under1200 * 0.5 + d1200_1599 * 1.2 + d1600_1999 * 2.0 + d2000_plus * 3.0 + unrated * 0.7) / 250))',
+    description:
+      'Rewards competitive Codeforces rating and harder problem brackets (1600–2000+) over unrated warmups.',
+    scorer: scoreCodeforcesMetrics,
+    formatSummary: (m) =>
+      `Rating ${m.rating ?? 'unrated'} (max ${m.maxRating ?? '—'}), ${m.uniqueSolvedCount ?? 0} solved`,
+  },
+  {
+    platform: 'leetcode',
+    label: 'LeetCode',
+    tier: 'B',
+    nominalWeight: 0.3,
+    nominalWeightPercent: 30,
+    ceiling: 100,
+    formula:
+      'MIN(100, 75 * MIN(1, (easySolved * 0.5 + mediumSolved * 1.5 + hardSolved * 3.0) / 350) + (contestRating > 0 ? 25 * MIN(1, MAX(0, contestRating - 1200) / 900) : 10 * MIN(1, totalSolved / 300)))',
+    description:
+      'Weighs Medium and Hard algorithmic depth alongside contest rating over high-volume Easy solves.',
+    scorer: scoreLeetCodeMetrics,
+    formatSummary: (m) =>
+      `${m.totalSolved ?? 0} solved (${m.easySolved ?? 0}E / ${m.mediumSolved ?? 0}M / ${m.hardSolved ?? 0}H)${
+        m.contestRating ? `, contest ${m.contestRating}` : ''
+      }`,
+  },
+  {
+    platform: 'codechef',
+    label: 'CodeChef',
+    tier: 'B',
+    nominalWeight: 0.15,
+    nominalWeightPercent: 15,
+    ceiling: 100,
+    formula:
+      'MIN(100, 55 * MIN(1, MAX(0, MAX(rating, highestRating) - 1000) / 1200) + 25 * MIN(1, stars / 6) + 20 * MIN(1, totalSolved / 400))',
+    description:
+      'Combines CodeChef contest rating, star tier (1–7 stars), and total verified problems solved.',
+    scorer: scoreCodeChefMetrics,
+    formatSummary: (m) =>
+      `Rating ${m.rating ?? '—'} (max ${m.highestRating ?? '—'}), ${m.stars ?? 0}★, ${m.totalSolved ?? 0} solved`,
+  },
+  {
+    platform: 'geeksforgeeks',
+    label: 'GeeksforGeeks',
+    tier: 'B',
+    nominalWeight: 0.15,
+    nominalWeightPercent: 15,
+    ceiling: 100,
+    formula:
+      'MIN(100, 55 * MIN(1, codingScore / 1500) + 35 * MIN(1, totalProblemsSolved / 450) + 10 * MIN(1, podLongestStreak / 30))',
+    description:
+      'Balances GeeksforGeeks coding score, total problems solved, and problem-of-the-day consistency.',
+    scorer: scoreGeeksforGeeksMetrics,
+    formatSummary: (m) =>
+      `Coding score ${m.codingScore ?? 0}, ${m.totalProblemsSolved ?? 0} solved, ${m.podLongestStreak ?? 0}d longest streak`,
+  },
+  {
+    platform: 'hackerrank',
+    label: 'HackerRank',
+    tier: 'B',
+    nominalWeight: 0.1,
+    nominalWeightPercent: 10,
+    ceiling: 100,
+    formula:
+      'MIN(100, 45 * MIN(1, problemSolvingStars / 6) + 35 * MIN(1, problemSolvingSolved / 150) + 20 * MIN(1, totalBadgeSolved / 300))',
+    description:
+      'Weights Problem Solving star rank and algorithmic challenges solved across public skill badges.',
+    scorer: scoreHackerRankMetrics,
+    formatSummary: (m) =>
+      `Problem Solving ${m.problemSolvingStars ?? 0}★ (${m.problemSolvingSolved ?? 0} solved), ${m.totalBadgeSolved ?? 0} badge solves`,
+  },
+];
+
+export function getDsaMethodologyMetadata() {
+  return DSA_FORMULA_SPECS.map(({ scorer, formatSummary, ...spec }) => spec);
+}
+
+export function computeDsaScore(dsaProfilesInput, maybeLeetcode) {
+  // Support both computeDsaScore(byPlatformMap) and legacy computeDsaScore(cfProfile, lcProfile)
+  const byPlatform =
+    dsaProfilesInput &&
+    !Array.isArray(dsaProfilesInput) &&
+    ('codeforces' in dsaProfilesInput ||
+      'leetcode' in dsaProfilesInput ||
+      'codechef' in dsaProfilesInput ||
+      'geeksforgeeks' in dsaProfilesInput ||
+      'hackerrank' in dsaProfilesInput)
+      ? dsaProfilesInput
+      : { codeforces: dsaProfilesInput, leetcode: maybeLeetcode };
+
+  const activeEntries = [];
+  for (const spec of DSA_FORMULA_SPECS) {
+    const profile = byPlatform[spec.platform];
+    if (profile && profile.status === 'connected' && profile.rawMetrics) {
+      const subScore = spec.scorer(profile.rawMetrics);
+      activeEntries.push({ spec, profile, subScore });
+    }
+  }
+
+  if (activeEntries.length === 0) {
     return {
       score: null,
       status: 'insufficient_data',
       contributingSources: [],
-      details: null,
+      details: { platformBreakdown: [] },
     };
   }
 
-  const cfScore = cfValid ? scoreCodeforcesMetrics(codeforcesProfile.rawMetrics) : null;
-  const lcScore = lcValid ? scoreLeetCodeMetrics(leetcodeProfile.rawMetrics) : null;
+  const connectedWeightSum = activeEntries.reduce((sum, e) => sum + e.spec.nominalWeight, 0);
 
+  let weightedScoreSum = 0;
   const contributingSources = [];
-  let finalScore;
-  if (cfValid && lcValid) {
-    finalScore = clampScore(cfScore * 0.55 + lcScore * 0.45);
+  const platformBreakdown = [];
+
+  for (const { spec, profile, subScore } of activeEntries) {
+    const normalizedShare = connectedWeightSum > 0 ? spec.nominalWeight / connectedWeightSum : 0;
+    const normalizedPercent = Math.round(normalizedShare * 1000) / 10;
+    weightedScoreSum += subScore * normalizedShare;
+
     contributingSources.push({
-      source: 'codeforces',
-      label: `Codeforces (${codeforcesProfile.handle})`,
-      detail: `Rating ${codeforcesProfile.rawMetrics.rating ?? 'unrated'} (max ${codeforcesProfile.rawMetrics.maxRating ?? '—'}), ${codeforcesProfile.rawMetrics.uniqueSolvedCount} solved (sub-score ${cfScore}/100)`,
-      weightShare: 0.55,
+      source: spec.platform,
+      label: `${spec.label} (${profile.handle}${spec.tier === 'B' ? ', best-effort' : ''})`,
+      detail: `${spec.formatSummary(profile.rawMetrics)} — sub-score ${subScore}/100 (${normalizedPercent}% normalized DSA weight)`,
+      weightShare: Number(normalizedShare.toFixed(4)),
     });
-    contributingSources.push({
-      source: 'leetcode',
-      label: `LeetCode (${leetcodeProfile.handle}, best-effort)`,
-      detail: `${leetcodeProfile.rawMetrics.totalSolved} solved (${leetcodeProfile.rawMetrics.mediumSolved}M / ${leetcodeProfile.rawMetrics.hardSolved}H) (sub-score ${lcScore}/100)`,
-      weightShare: 0.45,
-    });
-  } else if (cfValid) {
-    finalScore = cfScore;
-    contributingSources.push({
-      source: 'codeforces',
-      label: `Codeforces (${codeforcesProfile.handle})`,
-      detail: `Rating ${codeforcesProfile.rawMetrics.rating ?? 'unrated'} (max ${codeforcesProfile.rawMetrics.maxRating ?? '—'}), ${codeforcesProfile.rawMetrics.uniqueSolvedCount} solved`,
-      weightShare: 1,
-    });
-  } else {
-    finalScore = lcScore;
-    contributingSources.push({
-      source: 'leetcode',
-      label: `LeetCode (${leetcodeProfile.handle}, best-effort)`,
-      detail: `${leetcodeProfile.rawMetrics.totalSolved} solved (${leetcodeProfile.rawMetrics.easySolved}E / ${leetcodeProfile.rawMetrics.mediumSolved}M / ${leetcodeProfile.rawMetrics.hardSolved}H)`,
-      weightShare: 1,
+
+    platformBreakdown.push({
+      platform: spec.platform,
+      label: spec.label,
+      tier: spec.tier,
+      subScore,
+      nominalWeightPercent: spec.nominalWeightPercent,
+      normalizedWeightPercent: normalizedPercent,
     });
   }
 
   return {
-    score: finalScore,
+    score: clampScore(weightedScoreSum),
     status: 'sufficient',
     contributingSources,
-    details: { codeforcesSubScore: cfScore, leetcodeSubScore: lcScore },
+    details: {
+      platformBreakdown,
+      connectedCount: activeEntries.length,
+      totalDsaPlatforms: DSA_FORMULA_SPECS.length,
+    },
   };
 }
 
@@ -326,7 +441,7 @@ export function calculateCategoryScores({ profiles = [], verifications = [], wei
 
   const categories = {
     dev: computeDevScore(byPlatform.github),
-    dsa: computeDsaScore(byPlatform.codeforces, byPlatform.leetcode),
+    dsa: computeDsaScore(byPlatform),
     verified_work: computeVerifiedWorkScore(verifications),
     ml_ai: computeMlAiScore(verifications, byPlatform.github),
   };
@@ -379,6 +494,8 @@ export async function recomputeAndSaveCategoryScores(userId) {
 
 export default {
   getConfiguredWeights,
+  getDsaMethodologyMetadata,
+  DSA_FORMULA_SPECS,
   computeDevScore,
   computeDsaScore,
   computeVerifiedWorkScore,

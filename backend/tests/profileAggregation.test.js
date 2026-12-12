@@ -12,7 +12,8 @@ import CategoryScore from '../models/CategoryScore.js';
 import SkillVerification from '../models/SkillVerification.js';
 import { ConnectorError } from '../services/connectors/profileConnectorBase.js';
 import { setConnectorOverrides } from '../services/connectors/profileConnectorRegistry.js';
-import { calculateCategoryScores } from '../services/categoryScoringService.js';
+import { calculateCategoryScores, computeDsaScore } from '../services/categoryScoringService.js';
+import { runScheduledProfileSyncBatch } from '../services/profileSyncService.js';
 
 function invokeApp(method, path, { headers = {}, body = null } = {}) {
   return new Promise((resolve, reject) => {
@@ -330,20 +331,76 @@ describe('Phase 8 Multi-Platform Aggregation & Category Scoring', () => {
     assert.equal(cfRes.body.profile.rawMetrics, null);
     assert.equal(cfRes.body.categoryScore.categories.dsa.status, 'insufficient_data');
 
-    // Connect Tier C CodeChef + Codolio + LinkedIn -> link_only, zero score weight
+    // Connect Tier C NeetCode -> link_only, zero score weight
+    const ncRes = await invokeApp('PUT', '/api/profiles/me/neetcode', {
+      headers: { Authorization: `Bearer ${studentToken}` },
+      body: { handleOrUrl: 'https://neetcode.io/' },
+    });
+    assert.equal(ncRes.status, 200);
+    assert.equal(ncRes.body.profile.status, 'link_only');
+    assert.equal(ncRes.body.profile.tier, 'C');
+
+    // Connect Tier B CodeChef with live mocked metrics -> contributes to DSA
+    setConnectorOverrides({
+      github: {
+        fetchMetrics: async (handle) => ({
+          login: handle,
+          profileUrl: `https://github.com/${handle}`,
+          publicRepos: 12,
+          totalStars: 18,
+          activeReposLast90d: 3,
+          recentPushEvents90d: 14,
+          topLanguages: [{ language: 'JavaScript' }, { language: 'Python' }],
+          mlProjectSignals: { repoCount: 0, totalStars: 0, matchedRepos: [] },
+        }),
+      },
+      codechef: {
+        fetchMetrics: async (handle) => ({
+          handle,
+          profileUrl: `https://www.codechef.com/users/${handle}`,
+          rating: 1900,
+          highestRating: 1950,
+          stars: 4,
+          totalSolved: 240,
+        }),
+      },
+      geeksforgeeks: {
+        fetchMetrics: async (handle) => ({
+          handle,
+          profileUrl: `https://www.geeksforgeeks.org/user/${handle}/`,
+          codingScore: 900,
+          totalProblemsSolved: 300,
+          podLongestStreak: 15,
+        }),
+      },
+      hackerrank: {
+        fetchMetrics: async (handle) => ({
+          username: handle,
+          profileUrl: `https://www.hackerrank.com/profile/${handle}`,
+          problemSolvingStars: 5,
+          problemSolvingSolved: 120,
+          totalBadgeSolved: 210,
+        }),
+      },
+    });
+
     const ccRes = await invokeApp('PUT', '/api/profiles/me/codechef', {
       headers: { Authorization: `Bearer ${studentToken}` },
-      body: { handleOrUrl: 'https://www.codechef.com/users/alice' },
+      body: { handleOrUrl: 'alice_cc' },
     });
     assert.equal(ccRes.status, 200);
-    assert.equal(ccRes.body.profile.status, 'link_only');
-    assert.equal(ccRes.body.profile.tier, 'C');
+    assert.equal(ccRes.body.profile.status, 'connected');
+    assert.equal(ccRes.body.profile.tier, 'B');
+    assert.ok(ccRes.body.categoryScore.categories.dsa.score > 0);
+    assert.equal(ccRes.body.categoryScore.categories.dsa.details.platformBreakdown[0].normalizedWeightPercent, 100);
 
-    // Immediate manual refresh on GitHub triggers 5-min cooldown (429)
+    // Immediate manual refresh on GitHub triggers 5-min cooldown (429 + retryAfterMs + nextSyncAt)
     const cooldownRes = await invokeApp('POST', '/api/profiles/me/github/refresh', {
       headers: { Authorization: `Bearer ${studentToken}` },
     });
     assert.equal(cooldownRes.status, 429);
+    assert.ok(cooldownRes.body.retryAfterMs > 0);
+    assert.ok(cooldownRes.body.nextSyncAt);
 
     // Student cannot inspect another student via evaluator endpoint; evaluator can
     const studentDenied = await invokeApp('GET', `/api/profiles/student/${studentId}`, {
@@ -355,7 +412,97 @@ describe('Phase 8 Multi-Platform Aggregation & Category Scoring', () => {
       headers: { Authorization: `Bearer ${evalToken}` },
     });
     assert.equal(evalAllowed.status, 200);
-    assert.equal(evalAllowed.body.connectedProfiles.length, 3);
+    assert.equal(evalAllowed.body.connectedProfiles.length, 4);
+    assert.ok(Array.isArray(evalAllowed.body.dsaMethodology));
+    assert.equal(evalAllowed.body.dsaMethodology.length, 5);
+  });
+
+  it('gives a single connected Codeforces profile its full DSA sub-score', () => {
+    const dsa = computeDsaScore({
+      codeforces: {
+        status: 'connected',
+        handle: 'cf_user',
+        rawMetrics: { rating: 1300, maxRating: 1300, solvedByDifficulty: {} },
+      },
+      leetcode: { status: 'unavailable', rawMetrics: { totalSolved: 100 } },
+    });
+
+    assert.equal(dsa.status, 'sufficient');
+    assert.equal(dsa.score, 30);
+    assert.equal(dsa.details.platformBreakdown.length, 1);
+    assert.equal(dsa.details.platformBreakdown[0].nominalWeightPercent, 30);
+    assert.equal(dsa.details.platformBreakdown[0].normalizedWeightPercent, 100);
+    assert.equal(dsa.details.platformBreakdown[0].subScore, dsa.score);
+  });
+
+  it('normalizes DSA sub-weights to 100% across any 2-of-5 connected DSA platforms and runs hourly sync batch', async () => {
+    // 2-of-5 test: only LeetCode (30% nominal) and CodeChef (15% nominal) connected
+    const dsaTwoOfFive = computeDsaScore({
+      leetcode: {
+        status: 'connected',
+        handle: 'lc_user',
+        rawMetrics: { easySolved: 100, mediumSolved: 120, hardSolved: 30, totalSolved: 250, contestRating: 1850 },
+      },
+      codechef: {
+        status: 'connected',
+        handle: 'cc_user',
+        rawMetrics: { rating: 1850, highestRating: 1920, stars: 4, totalSolved: 220 },
+      },
+      neetcode: { status: 'link_only', handle: 'nc_user', rawMetrics: null },
+    });
+
+    assert.equal(dsaTwoOfFive.status, 'sufficient');
+    assert.equal(dsaTwoOfFive.details.connectedCount, 2);
+    const totalPct = dsaTwoOfFive.details.platformBreakdown.reduce(
+      (sum, p) => sum + p.normalizedWeightPercent,
+      0
+    );
+    assert.equal(Math.round(totalPct), 100);
+    assert.equal(dsaTwoOfFive.details.platformBreakdown[0].platform, 'leetcode');
+    assert.equal(dsaTwoOfFive.details.platformBreakdown[0].normalizedWeightPercent, 66.7);
+    assert.equal(dsaTwoOfFive.details.platformBreakdown[1].platform, 'codechef');
+    assert.equal(dsaTwoOfFive.details.platformBreakdown[1].normalizedWeightPercent, 33.3);
+
+    // Verify hourly scheduled sync batch picks up stale Tier A/B profiles
+    const staleDate = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    await ConnectedProfile.findOneAndUpdate(
+      { userId: studentId, platform: 'hackerrank' },
+      {
+        userId: studentId,
+        platform: 'hackerrank',
+        tier: 'B',
+        handle: 'hr_stale',
+        profileUrl: 'https://www.hackerrank.com/profile/hr_stale',
+        status: 'connected',
+        lastCheckedAt: staleDate,
+        rawMetrics: { problemSolvingStars: 3, problemSolvingSolved: 40, totalBadgeSolved: 60 },
+      }
+    );
+
+    setConnectorOverrides({
+      hackerrank: {
+        fetchMetrics: async (handle) => ({
+          username: handle,
+          profileUrl: `https://www.hackerrank.com/profile/${handle}`,
+          problemSolvingStars: 6,
+          problemSolvingSolved: 180,
+          totalBadgeSolved: 260,
+        }),
+      },
+    });
+
+    const origFind = ConnectedProfile.find;
+    ConnectedProfile.find = (q = {}) => {
+      if (q.tier) {
+        const list = [...connectedProfiles.values()].filter((p) => p.tier === 'A' || p.tier === 'B');
+        return makeChain(list);
+      }
+      return origFind(q);
+    };
+
+    const syncSummary = await runScheduledProfileSyncBatch();
+    assert.equal(syncSummary.synced, 1);
+    assert.equal(syncSummary.unavailable, 0);
   });
 });
 

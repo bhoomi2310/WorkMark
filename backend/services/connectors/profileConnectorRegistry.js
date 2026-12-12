@@ -1,12 +1,18 @@
 import githubConnector from './githubConnector.js';
 import codeforcesConnector from './codeforcesConnector.js';
 import leetcodeConnector from './leetcodeConnector.js';
+import codechefConnector from './codechefConnector.js';
+import geeksforgeeksConnector from './geeksforgeeksConnector.js';
+import hackerrankConnector from './hackerrankConnector.js';
 import { PLATFORM_SPECS, ConnectorError } from './profileConnectorBase.js';
 
 const connectors = {
   github: githubConnector,
   codeforces: codeforcesConnector,
   leetcode: leetcodeConnector,
+  codechef: codechefConnector,
+  geeksforgeeks: geeksforgeeksConnector,
+  hackerrank: hackerrankConnector,
 };
 
 let overrideConnectors = null;

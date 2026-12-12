@@ -1,16 +1,33 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import {
+  AnimatePresence,
+  motion,
+  useMotionValueEvent,
+  useReducedMotion,
+  useScroll,
+  useTransform,
+} from 'framer-motion';
 import {
   PieChart,
   Pie,
   Cell,
   ResponsiveContainer,
-  Tooltip as RechartsTooltip,
 } from 'recharts';
 import { useAuth } from '../context/AuthContext';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
+import CategoryScoreDonut from '../components/CategoryScoreDonut';
+import {
+  ChartDrawIn,
+  HeadlineWipe,
+  MagneticButtonWrap,
+  PlatformMarquee,
+  ScoreCountUp,
+  SpotlightSurface,
+  TiltCard,
+} from '../components/MotionPrimitives';
+import { SAMPLE_CATEGORY_META, SAMPLE_CATEGORY_SCORE } from '../lib/sampleCategoryScore';
 import { RUBRIC_DIMENSIONS } from '../lib/scoreBands';
 import {
   EASE_OUT_QUINT,
@@ -28,9 +45,11 @@ import {
   Pause,
   Play,
   RotateCcw,
-  ChevronDown,
   ClipboardCheck,
   Award,
+  CalendarDays,
+  Send,
+  ChevronDown,
 } from 'lucide-react';
 
 const SAMPLE_RECORD_LINES = [
@@ -46,6 +65,35 @@ const SAMPLE_RECORD_LINES = [
   { label: '  ✓', value: 'Automated tests simulate 2,000 live requests', tone: 'verified' },
   { label: 'Outcome', value: 'Verified · Distinction (Grade A)', tone: 'verified' },
 ];
+
+const HERO_SCENES = [
+  {
+    id: 'evaluation',
+    step: '01 / Verified Project Credential',
+    label: 'Evaluation',
+    headline: 'Verify coding skills through real work.',
+    caption:
+      'WorkMark grades real projects against clear engineering criteria and issues shareable proof backed by file-level evidence.',
+  },
+  {
+    id: 'profile',
+    step: '02 / Multi-Platform Profile Score',
+    label: 'Profile Score',
+    headline: 'One score built from everywhere you prove it.',
+    caption:
+      'Activity across GitHub, Codeforces, LeetCode, and peer platforms combines cleanly into one score without penalizing unconnected profiles.',
+  },
+  {
+    id: 'interview',
+    step: '03 / Direct Assessment & Interviews',
+    label: 'Interview',
+    headline: 'Turn verified proof into real interviews.',
+    caption:
+      'Hiring teams inspect code evidence, send single-use challenge invites, and schedule candidate interviews from one workspace.',
+  },
+];
+
+const SCENE_SCROLL_RATIOS = [0, 0.5, 0.88];
 
 const WORKFLOW_STAGES = [
   {
@@ -80,25 +128,6 @@ const WORKFLOW_STAGES = [
   },
 ];
 
-const FAQS = [
-  {
-    q: 'How are scores kept fair and consistent?',
-    a: 'Every evaluation follows a structured seven-part checklist rather than loose AI opinions, backing each grade with concrete examples observed directly in the candidate’s files.',
-  },
-  {
-    q: 'What happens if an AI grading service is temporarily busy?',
-    a: 'WorkMark automatically switches to a backup grading service so evaluations finish reliably without double-grading or lost submissions.',
-  },
-  {
-    q: 'How does WorkMark keep grading safe from tampering?',
-    a: 'Submitted project files and notes are checked inside a protected review space that ignores hidden instructions attempting to influence scores.',
-  },
-  {
-    q: 'How can hiring teams confirm a certificate is genuine?',
-    a: 'Every completed submission includes a permanent public verification link and printable PDF displaying the project, grade band, and supporting evidence.',
-  },
-];
-
 const LINE_TONES = {
   accent: 'text-[#7CC0FF]',
   neutral: 'text-[#E6EDF5]',
@@ -110,30 +139,521 @@ const LINE_TONES = {
 const RUBRIC_PIE_DATA = RUBRIC_DIMENSIONS.map((dim) => ({
   key: dim.key,
   name: dim.label,
-  weight: dim.weight,
-  value: parseFloat(dim.weight) || 0,
+  value: 1,
   colorVar: dim.colorVar,
 }));
 
+const FAQS = [
+  {
+    q: 'How are scores kept consistent and evidence-based?',
+    a: 'Every evaluation enforces a strict JSON Schema validated server-side with Zod. Scores must cite concrete files, functions, or patterns present in the inspected code across seven weighted rubric dimensions.',
+  },
+  {
+    q: 'What happens if the primary AI provider is unavailable or rate-limited?',
+    a: 'Evaluations run sequentially through a configured provider chain (Azure OpenAI → Gemini → NVIDIA Nemotron) with a circuit-breaker cooldown so jobs stay reliable without running duplicate evaluations in parallel.',
+  },
+  {
+    q: 'How does WorkMark defend against prompt injection in candidate code?',
+    a: 'Candidate code and READMEs are sanitized and enclosed inside <UNTRUSTED_SUBMISSION_CODE> delimiters with explicit instructions forbidding submitted text from altering scoring rules.',
+  },
+  {
+    q: 'How can employers or evaluators verify a candidate credential?',
+    a: 'Every evaluated submission receives an immutable public URL (/verify/:id) displaying the task specification, overall band score, cited evidence, and audit metadata, alongside a printable PDF export.',
+  },
+];
+
+/**
+ * Shared Evaluation Terminal Scene Card with staggered line-by-line reveal
+ * and optional blinking cursor on completion.
+ */
+const EvaluationPreviewCard = ({ prefersReducedMotion, visibleLines, isPlaying, setIsPlaying, handleReplay }) => {
+  const isComplete = visibleLines >= SAMPLE_RECORD_LINES.length;
+
+  return (
+    <div className="flex flex-col h-full bg-surface">
+      <div className="px-4 py-3 bg-surface-secondary border-b border-border flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <Award className="w-4 h-4 text-accent-text shrink-0" aria-hidden="true" />
+          <span className="text-xs font-serif font-semibold text-foreground truncate">
+            Sample Verified Credential
+          </span>
+        </div>
+        {!prefersReducedMotion && (
+          <button
+            type="button"
+            onClick={() => (isComplete ? handleReplay() : setIsPlaying((p) => !p))}
+            aria-label={isComplete ? 'Replay sample credential preview' : isPlaying ? 'Pause animation' : 'Play animation'}
+            className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text"
+          >
+            {isComplete ? (
+              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+            ) : isPlaying ? (
+              <Pause className="w-3.5 h-3.5" aria-hidden="true" />
+            ) : (
+              <Play className="w-3.5 h-3.5" aria-hidden="true" />
+            )}
+          </button>
+        )}
+      </div>
+
+      <div className="p-4 sm:p-5 bg-[#11161D] text-[#E6EDF5] font-mono text-xs leading-relaxed overflow-x-auto flex-1 min-h-[275px]">
+        <ul className="space-y-1.5" aria-live="off">
+          {SAMPLE_RECORD_LINES.slice(0, visibleLines).map((line, i) => (
+            <motion.li
+              key={i}
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: prefersReducedMotion ? 0 : 0.16, ease: EASE_OUT_QUINT }}
+              className={`flex items-baseline justify-between gap-3 ${LINE_TONES[line.tone] || 'text-[#E6EDF5]'}`}
+            >
+              <span className="shrink-0 opacity-85">{line.label}</span>
+              {line.value && <span className="min-w-0 break-words text-right font-medium">{line.value}</span>}
+            </motion.li>
+          ))}
+        </ul>
+        {!prefersReducedMotion && (
+          <div className="mt-2 flex items-center gap-1 text-[#7CC0FF]/80" aria-hidden="true">
+            <span>&gt;</span>
+            <span className="inline-block w-2 h-3.5 bg-[#7CC0FF] animate-pulse" />
+          </div>
+        )}
+      </div>
+
+      <div className="px-4 py-3.5 bg-verified-bg/60 dark:bg-verified-bg/40 border-t border-border flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span className="font-serif text-xl font-bold tabular-nums text-foreground">
+            {isComplete ? (
+              <>
+                <ScoreCountUp value={94} /> / 100
+              </>
+            ) : (
+              'Checking…'
+            )}
+          </span>
+          {isComplete && <Badge variant="success">Distinction (A)</Badge>}
+        </div>
+        <span className="text-xs font-medium text-verified">
+          {isComplete ? 'Format & evidence verified' : 'Reviewing submission'}
+        </span>
+      </div>
+    </div>
+  );
+};
+
+const ProfileScorePreviewCard = () => (
+  <div className="h-full bg-surface">
+    <CategoryScoreDonut
+      categoryScore={SAMPLE_CATEGORY_SCORE}
+      categoryMeta={SAMPLE_CATEGORY_META}
+      title="Sample candidate scorecard"
+      preview
+    />
+  </div>
+);
+
+const InterviewPreviewCard = () => (
+  <div className="p-4 sm:p-5 space-y-4 h-full bg-surface flex flex-col justify-between">
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-2 pb-3 border-b border-border">
+        <div className="flex items-center gap-2">
+          <CalendarDays className="w-4 h-4 text-accent-text shrink-0" aria-hidden="true" />
+          <h3 className="font-display font-semibold text-base text-foreground">
+            Assessment & Interview Actions
+          </h3>
+        </div>
+        <Badge variant="info">Hiring workflow</Badge>
+      </div>
+
+      <div className="overflow-hidden rounded-lg border border-border">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-secondary p-3.5">
+          <div>
+            <span className="text-sm font-semibold text-foreground block">
+              Traffic-Limit API Service
+            </span>
+            <span className="text-[11px] font-mono text-muted-foreground">
+              Direct single-use assessment invite
+            </span>
+          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-foreground">
+            <Send className="size-3.5" aria-hidden="true" />
+            Send assessment link
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 p-3.5 bg-surface">
+          <div className="space-y-1">
+            <p className="text-sm font-semibold text-foreground">Alex Rivera</p>
+            <p className="text-xs text-verified font-medium">
+              Verified scorecard · 94 / 100
+            </p>
+          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-secondary px-3 py-2 text-xs font-medium text-foreground">
+            <CalendarDays className="size-3.5" aria-hidden="true" />
+            Schedule interview
+          </span>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2.5 text-xs">
+        <div className="p-3 rounded-lg bg-surface-secondary border border-border">
+          <span className="text-[11px] font-mono text-muted-foreground block">Invite status</span>
+          <span className="font-semibold text-foreground">Opened · Started</span>
+        </div>
+        <div className="p-3 rounded-lg bg-surface-secondary border border-border">
+          <span className="text-[11px] font-mono text-muted-foreground block">Next interview</span>
+          <span className="font-semibold text-foreground">Thu · 10:30 AM</span>
+        </div>
+      </div>
+    </div>
+
+    <div className="pt-3 border-t border-border flex items-center justify-between text-xs text-muted-foreground">
+      <span>Email updates via real SMTP</span>
+      <span className="font-mono text-accent-text font-semibold">Ready to book</span>
+    </div>
+  </div>
+);
+
+/**
+ * Desktop/Tablet Pinned-Scroll Hero Reveal:
+ * Each scene has its own eyebrow + clip-path wiped headline + supporting copy,
+ * synchronized with the sticky morphing preview card on the right.
+ */
+const PinnedHeroDesktop = ({
+  user,
+  dashboardRoute,
+  terminalProps,
+}) => {
+  const scrollContainerRef = useRef(null);
+  const [activeScene, setActiveScene] = useState(0);
+
+  const { scrollYProgress } = useScroll({
+    target: scrollContainerRef,
+    offset: ['start start', 'end end'],
+  });
+
+  useMotionValueEvent(scrollYProgress, 'change', (latest) => {
+    const next = latest < 0.34 ? 0 : latest < 0.68 ? 1 : 2;
+    setActiveScene((prev) => (prev === next ? prev : next));
+  });
+
+  const scrollToScene = (idx) => {
+    if (!scrollContainerRef.current) return;
+    const rect = scrollContainerRef.current.getBoundingClientRect();
+    const docTop = window.scrollY + rect.top;
+    const scrollableSpan = Math.max(0, scrollContainerRef.current.offsetHeight - window.innerHeight);
+    const ratio = SCENE_SCROLL_RATIOS[idx] ?? 0;
+    window.scrollTo({
+      top: Math.round(docTop + scrollableSpan * ratio),
+      behavior: 'smooth',
+    });
+  };
+
+  // Pure transform + opacity cross-dissolves across scroll progress [0..1]
+  const scene1Opacity = useTransform(scrollYProgress, [0, 0.26, 0.36], [1, 1, 0]);
+  const scene1Y = useTransform(scrollYProgress, [0, 0.26, 0.36], [0, 0, -14]);
+  const scene1Scale = useTransform(scrollYProgress, [0, 0.26, 0.36], [1, 1, 0.98]);
+
+  const scene2Opacity = useTransform(scrollYProgress, [0.28, 0.38, 0.62, 0.72], [0, 1, 1, 0]);
+  const scene2Y = useTransform(scrollYProgress, [0.28, 0.38, 0.62, 0.72], [14, 0, 0, -14]);
+  const scene2Scale = useTransform(scrollYProgress, [0.28, 0.38, 0.62, 0.72], [0.98, 1, 1, 0.98]);
+
+  const scene3Opacity = useTransform(scrollYProgress, [0.64, 0.74, 1], [0, 1, 1]);
+  const scene3Y = useTransform(scrollYProgress, [0.64, 0.74, 1], [14, 0, 0]);
+  const scene3Scale = useTransform(scrollYProgress, [0.64, 0.74, 1], [0.98, 1, 1]);
+
+  const progressScaleX = useTransform(scrollYProgress, [0, 1], [0.06, 1]);
+
+  const sceneStyles = [
+    { opacity: scene1Opacity, y: scene1Y, scale: scene1Scale },
+    { opacity: scene2Opacity, y: scene2Y, scale: scene2Scale },
+    { opacity: scene3Opacity, y: scene3Y, scale: scene3Scale },
+  ];
+
+  const currentSceneMeta = HERO_SCENES[activeScene];
+
+  return (
+    <section
+      ref={scrollContainerRef}
+      aria-labelledby="hero-heading"
+      className="relative h-[265vh]"
+    >
+      <div className="sticky top-20 min-h-[calc(100vh-5.5rem)] flex items-center py-6">
+        <div className="w-full grid grid-cols-12 gap-12 items-center">
+          {/* Left Narrative Column — balanced vertically with active headline per scene */}
+          <div className="col-span-6 space-y-6">
+            <div className="min-h-[250px] flex flex-col justify-center">
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={currentSceneMeta.id}
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.2, ease: EASE_OUT_QUINT }}
+                  className="space-y-4"
+                >
+                  <span className="inline-block font-mono text-xs font-semibold text-accent-text uppercase tracking-wider">
+                    {currentSceneMeta.step}
+                  </span>
+
+                  <HeadlineWipe
+                    as="h1"
+                    id="hero-heading"
+                    immediate
+                    className="font-display font-bold text-5xl xl:text-[3.35rem] tracking-tight text-foreground leading-[1.08] text-balance"
+                  >
+                    {currentSceneMeta.headline}
+                  </HeadlineWipe>
+
+                  <p className="text-lg text-muted-foreground max-w-xl leading-relaxed">
+                    {currentSceneMeta.caption}
+                  </p>
+                </motion.div>
+              </AnimatePresence>
+            </div>
+
+            {/* Persistent Primary CTA with Magnetic hover response */}
+            <div className="flex flex-wrap items-center gap-3">
+              {user ? (
+                <MagneticButtonWrap>
+                  <Link to={dashboardRoute}>
+                    <Button size="lg" variant="primary" icon={<ArrowRight className="w-4 h-4" />}>
+                      Open your workspace
+                    </Button>
+                  </Link>
+                </MagneticButtonWrap>
+              ) : (
+                <>
+                  <MagneticButtonWrap>
+                    <Link to="/tasks">
+                      <Button size="lg" variant="primary" icon={<ArrowRight className="w-4 h-4" />}>
+                        Browse challenges
+                      </Button>
+                    </Link>
+                  </MagneticButtonWrap>
+                  <Link to="/register">
+                    <Button size="lg" variant="outline">
+                      Create account
+                    </Button>
+                  </Link>
+                </>
+              )}
+            </div>
+
+            {/* Clickable Scene Progress Dots */}
+            <nav aria-label="Hero showcase scenes" className="pt-3 max-w-md space-y-2">
+              <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
+                {HERO_SCENES.map((s, idx) => {
+                  const isCurrent = activeScene === idx;
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => scrollToScene(idx)}
+                      aria-current={isCurrent ? 'step' : undefined}
+                      className={`min-h-[36px] inline-flex items-center gap-1.5 px-1.5 rounded transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text ${
+                        isCurrent
+                          ? 'text-accent-text font-semibold'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full transition-transform duration-150 ${
+                          isCurrent ? 'bg-accent scale-125' : 'bg-border'
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <span>0{idx + 1} · {s.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="h-1 w-full rounded-full bg-surface-secondary overflow-hidden" aria-hidden="true">
+                <motion.div
+                  className="h-full w-full bg-accent origin-left rounded-full"
+                  style={{ scaleX: progressScaleX }}
+                />
+              </div>
+            </nav>
+          </div>
+
+          {/* Right Pinned Morphing Card */}
+          <div className="col-span-6">
+            <TiltCard maxTilt={3.0}>
+              <div className="rounded-xl bg-surface border border-border border-t-4 border-t-accent shadow-elevated overflow-hidden">
+                <div className="px-4 py-2.5 bg-surface-secondary border-b border-border flex items-center justify-between">
+                  <span className="font-mono text-[11px] font-semibold text-foreground">
+                    {currentSceneMeta.step}
+                  </span>
+                  <span className="font-mono text-[11px] text-muted-foreground">
+                    Scroll or click steps ({activeScene + 1}/3)
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 min-h-[410px]">
+                  {[0, 1, 2].map((sceneIndex) => {
+                    const isActive = activeScene === sceneIndex;
+                    return (
+                      <motion.div
+                        key={HERO_SCENES[sceneIndex].id}
+                        aria-hidden={!isActive}
+                        inert={isActive ? undefined : ''}
+                        style={sceneStyles[sceneIndex]}
+                        className={`col-start-1 row-start-1 min-w-0 h-full ${
+                          isActive ? 'z-10' : 'pointer-events-none'
+                        }`}
+                      >
+                        {sceneIndex === 0 && <EvaluationPreviewCard {...terminalProps} />}
+                        {sceneIndex === 1 && <ProfileScorePreviewCard />}
+                        {sceneIndex === 2 && <InterviewPreviewCard />}
+                      </motion.div>
+                    );
+                  })}
+                </div>
+              </div>
+            </TiltCard>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+};
+
+/**
+ * Mobile & Reduced-Motion Hero Fallback:
+ * Standard non-sticky header followed by all three cards stacked sequentially.
+ */
+const StackedHeroFallback = ({
+  user,
+  dashboardRoute,
+  terminalProps,
+  prefersReducedMotion,
+}) => {
+  const cardVariant = prefersReducedMotion ? reducedSectionReveal : sectionReveal;
+
+  return (
+    <section aria-labelledby="hero-heading" className="space-y-10 pt-2 pb-4">
+      <div className="space-y-5 max-w-2xl">
+        <HeadlineWipe
+          as="h1"
+          id="hero-heading"
+          immediate
+          className="font-display font-bold text-4xl sm:text-5xl tracking-tight text-foreground leading-[1.08] text-balance"
+        >
+          Verify coding skills through real work.
+        </HeadlineWipe>
+
+        <p className="text-base sm:text-lg text-muted-foreground leading-relaxed">
+          WorkMark grades real projects against clear engineering criteria and gives candidates
+          a credential they can share. Hiring teams can review the evidence, see coding profile
+          activity, and take the next step in one place.
+        </p>
+
+        <div className="flex flex-wrap items-center gap-3 pt-1">
+          {user ? (
+            <MagneticButtonWrap>
+              <Link to={dashboardRoute}>
+                <Button size="lg" variant="primary" icon={<ArrowRight className="w-4 h-4" />}>
+                  Open your workspace
+                </Button>
+              </Link>
+            </MagneticButtonWrap>
+          ) : (
+            <>
+              <MagneticButtonWrap>
+                <Link to="/tasks">
+                  <Button size="lg" variant="primary" icon={<ArrowRight className="w-4 h-4" />}>
+                    Browse challenges
+                  </Button>
+                </Link>
+              </MagneticButtonWrap>
+              <Link to="/register">
+                <Button size="lg" variant="outline">
+                  Create account
+                </Button>
+              </Link>
+            </>
+          )}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
+        <motion.div
+          variants={cardVariant}
+          initial="hidden"
+          whileInView="visible"
+          viewport={VIEWPORT_ONCE}
+        >
+          <TiltCard className="h-full">
+            <div className="h-full rounded-xl bg-surface border border-border border-t-4 border-t-accent shadow-elevated overflow-hidden">
+              <EvaluationPreviewCard {...terminalProps} />
+            </div>
+          </TiltCard>
+        </motion.div>
+
+        <motion.div
+          variants={cardVariant}
+          initial="hidden"
+          whileInView="visible"
+          viewport={VIEWPORT_ONCE}
+        >
+          <TiltCard className="h-full">
+            <div className="h-full rounded-xl bg-surface border border-border border-t-4 border-t-accent shadow-elevated overflow-hidden">
+              <ProfileScorePreviewCard />
+            </div>
+          </TiltCard>
+        </motion.div>
+
+        <motion.div
+          variants={cardVariant}
+          initial="hidden"
+          whileInView="visible"
+          viewport={VIEWPORT_ONCE}
+        >
+          <TiltCard className="h-full">
+            <div className="h-full rounded-xl bg-surface border border-border border-t-4 border-t-accent shadow-elevated overflow-hidden">
+              <InterviewPreviewCard />
+            </div>
+          </TiltCard>
+        </motion.div>
+      </div>
+    </section>
+  );
+};
+
 const Landing = () => {
   const { user } = useAuth();
-  const prefersReducedMotion = useReducedMotion();
+  const prefersReducedMotion = Boolean(useReducedMotion());
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+  );
 
   const [visibleLines, setVisibleLines] = useState(() =>
     prefersReducedMotion ? SAMPLE_RECORD_LINES.length : 0
   );
   const [isPlaying, setIsPlaying] = useState(!prefersReducedMotion);
   const [activeStage, setActiveStage] = useState(0);
-  const [openFaq, setOpenFaq] = useState(0);
   const [activeDimIdx, setActiveDimIdx] = useState(null);
+  const [openFaq, setOpenFaq] = useState(0);
+
+  const { scrollY } = useScroll();
+  const bgParallaxY = useTransform(scrollY, [0, 2200], [0, -68]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return undefined;
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const sync = () => setIsDesktop(Boolean(mq.matches));
+    sync();
+    mq.addEventListener?.('change', sync);
+    return () => mq.removeEventListener?.('change', sync);
+  }, []);
 
   useEffect(() => {
     if (prefersReducedMotion) {
       setVisibleLines(SAMPLE_RECORD_LINES.length);
       setIsPlaying(false);
-      return;
+      return undefined;
     }
-    if (!isPlaying || visibleLines >= SAMPLE_RECORD_LINES.length) return;
+    if (!isPlaying || visibleLines >= SAMPLE_RECORD_LINES.length) return undefined;
 
     const timer = setInterval(() => {
       setVisibleLines((prev) => {
@@ -144,12 +664,10 @@ const Landing = () => {
         }
         return next;
       });
-    }, 130);
+    }, 125);
 
     return () => clearInterval(timer);
   }, [isPlaying, visibleLines, prefersReducedMotion]);
-
-  const isComplete = visibleLines >= SAMPLE_RECORD_LINES.length;
 
   const dashboardRoute =
     user?.role === 'evaluator'
@@ -171,390 +689,375 @@ const Landing = () => {
   const itemVariant = prefersReducedMotion ? reducedStaggerItem : staggerItem;
   const activeStageData = WORKFLOW_STAGES[activeStage];
 
+  const terminalProps = {
+    prefersReducedMotion,
+    visibleLines,
+    isPlaying,
+    setIsPlaying,
+    handleReplay,
+  };
+
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-24 sm:space-y-32 py-12 sm:py-20">
-      {/* Hero: Asymmetric 7 / 5 split */}
-      <section aria-labelledby="hero-heading" className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-center pt-2 pb-4 sm:pb-8">
-        <div className="lg:col-span-7 space-y-6">
-          <h1
-            id="hero-heading"
-            className="font-display font-bold text-4xl sm:text-5xl lg:text-[3.35rem] tracking-tight text-foreground leading-[1.08] text-balance"
-          >
-            Verifiable proof of code, graded on real engineering criteria.
-          </h1>
-
-          <p className="text-base sm:text-lg text-muted-foreground max-w-xl leading-relaxed">
-            Candidates submit real coding projects or ZIP uploads. WorkMark checks the work across
-            seven practical categories and issues a shareable proof link employers can trust.
-          </p>
-
-          <div className="flex flex-wrap items-center gap-3 pt-2">
-            {user ? (
-              <Link to={dashboardRoute}>
-                <Button size="lg" variant="primary" icon={<ArrowRight className="w-4 h-4" />}>
-                  Open your workspace
-                </Button>
-              </Link>
-            ) : (
-              <>
-                <Link to="/tasks">
-                  <Button size="lg" variant="primary" icon={<ArrowRight className="w-4 h-4" />}>
-                    Browse challenges
-                  </Button>
-                </Link>
-                <Link to="/register">
-                  <Button size="lg" variant="outline">
-                    Create account
-                  </Button>
-                </Link>
-              </>
-            )}
-          </div>
-        </div>
-
-        {/* Sample Verified Credential Preview */}
-        <div className="lg:col-span-5">
-          <div className="rounded-xl bg-surface border border-border border-t-4 border-t-accent shadow-elevated overflow-hidden">
-            <div className="px-4 py-3 bg-surface-secondary border-b border-border flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <Award className="w-4 h-4 text-accent-text shrink-0" aria-hidden="true" />
-                <span className="text-xs font-serif font-semibold text-foreground truncate">
-                  Sample Verified Credential
-                </span>
-              </div>
-              {!prefersReducedMotion && (
-                <button
-                  type="button"
-                  onClick={() => (isComplete ? handleReplay() : setIsPlaying((p) => !p))}
-                  aria-label={isComplete ? 'Replay sample credential preview' : isPlaying ? 'Pause animation' : 'Play animation'}
-                  className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer transition-colors duration-150"
-                >
-                  {isComplete ? (
-                    <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                  ) : isPlaying ? (
-                    <Pause className="w-3.5 h-3.5" aria-hidden="true" />
-                  ) : (
-                    <Play className="w-3.5 h-3.5" aria-hidden="true" />
-                  )}
-                </button>
-              )}
-            </div>
-
-            <div className="p-4 sm:p-5 bg-[#11161D] text-[#E6EDF5] font-mono text-xs leading-relaxed overflow-x-auto min-h-[280px]">
-              <ul className="space-y-1.5" aria-live="off">
-                {SAMPLE_RECORD_LINES.slice(0, visibleLines).map((line, i) => (
-                  <motion.li
-                    key={i}
-                    initial={prefersReducedMotion ? false : { opacity: 0, y: 4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: prefersReducedMotion ? 0 : 0.16, ease: EASE_OUT_QUINT }}
-                    className={`flex items-baseline justify-between gap-3 ${LINE_TONES[line.tone] || 'text-[#E6EDF5]'}`}
-                  >
-                    <span className="shrink-0 opacity-85">{line.label}</span>
-                    {line.value && <span className="text-right font-medium">{line.value}</span>}
-                  </motion.li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="px-4 py-3.5 bg-verified-bg/60 dark:bg-verified-bg/40 border-t border-border flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <span className="font-serif text-xl font-bold tabular-nums text-foreground">
-                  {isComplete ? '94 / 100' : 'Checking…'}
-                </span>
-                {isComplete && <Badge variant="success">Distinction (A)</Badge>}
-              </div>
-              <span className="text-xs font-medium text-verified">
-                {isComplete ? 'Format & evidence verified' : 'Reviewing submission'}
-              </span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Workflow Ledger: Interactive 3-step specification */}
-      <motion.section
-        aria-labelledby="workflow-heading"
-        variants={sectionVariant}
-        initial="hidden"
-        whileInView="visible"
-        viewport={VIEWPORT_ONCE}
-        className="pt-12 border-t border-border space-y-10"
+    <SpotlightSurface className="overflow-x-clip">
+      {/* Subtle parallax-drifting dot-grid backdrop (disabled under reduced motion) */}
+      <motion.div
+        style={prefersReducedMotion ? undefined : { y: bgParallaxY }}
+        className="pointer-events-none absolute inset-x-0 -top-8 h-[860px]"
+        aria-hidden="true"
       >
-        <div className="max-w-xl space-y-2">
-          <h2 id="workflow-heading" className="font-display font-bold text-2xl sm:text-3xl text-foreground">
-            From finished work to trusted proof
-          </h2>
-          <p className="text-sm sm:text-base text-muted-foreground">
-            Three clear steps turn a candidate’s project into a credential any hiring team can trust.
-          </p>
-        </div>
+        <div className="wm-ambient-grid h-full w-full opacity-60 [mask-image:radial-gradient(ellipse_at_top,black_30%,transparent_75%)]" />
+      </motion.div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          <div className="lg:col-span-5 divide-y divide-border border-t border-b border-border" role="tablist" aria-label="Verification workflow stages">
-            {WORKFLOW_STAGES.map((stage, idx) => {
-              const selected = activeStage === idx;
-              return (
-                <button
-                  key={stage.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  onClick={() => setActiveStage(idx)}
-                  style={selected ? { borderLeftColor: stage.accentVar } : undefined}
-                  className={`w-full text-left py-4 px-3 border-l-2 transition-colors duration-150 cursor-pointer ${
-                    selected
-                      ? 'bg-surface-secondary/75 text-foreground'
-                      : 'border-l-transparent text-muted-foreground hover:text-foreground hover:bg-surface-secondary/35'
-                  }`}
-                >
-                  <div className="flex items-start gap-3">
-                    <span
-                      style={selected ? { color: stage.accentVar, borderColor: stage.accentVar } : undefined}
-                      className={`font-mono text-xs font-bold px-2 py-0.5 rounded border shrink-0 mt-0.5 tabular-nums ${
-                        selected ? 'bg-surface' : 'bg-surface text-muted-foreground border-border'
-                      }`}
-                    >
-                      0{idx + 1}
-                    </span>
-                    <div className="space-y-1 min-w-0">
-                      <span className="font-display font-semibold text-base text-foreground block">
-                        {stage.title}
-                      </span>
-                      <span className="text-xs text-muted-foreground leading-relaxed block">
-                        {stage.summary}
-                      </span>
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-20 sm:space-y-28 py-8 sm:py-14">
+        {/* Hero: Pinned scroll-morph on desktop (when motion allowed), stacked cards on mobile or reduced-motion */}
+        {isDesktop && !prefersReducedMotion ? (
+          <PinnedHeroDesktop
+            user={user}
+            dashboardRoute={dashboardRoute}
+            terminalProps={terminalProps}
+          />
+        ) : (
+          <StackedHeroFallback
+            user={user}
+            dashboardRoute={dashboardRoute}
+            terminalProps={terminalProps}
+            prefersReducedMotion={prefersReducedMotion}
+          />
+        )}
 
-          <div
-            role="tabpanel"
-            style={{ borderTopColor: activeStageData.accentVar }}
-            className="lg:col-span-7 rounded-xl bg-surface border border-border border-t-4 p-6 sm:p-8 shadow-subtle min-h-[210px]"
-          >
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={activeStageData.id}
-                initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: -4 }}
-                transition={{ duration: prefersReducedMotion ? 0 : 0.18, ease: EASE_OUT_QUINT }}
-                className="space-y-5"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-border">
-                  <div className="flex items-center gap-2 text-sm font-semibold text-foreground min-w-0">
-                    {activeStage === 0 && (
-                      <ClipboardCheck className="w-4 h-4 shrink-0" style={{ color: activeStageData.accentVar }} aria-hidden="true" />
-                    )}
-                    {activeStage === 1 && (
-                      <ShieldCheck className="w-4 h-4 shrink-0" style={{ color: activeStageData.accentVar }} aria-hidden="true" />
-                    )}
-                    {activeStage === 2 && (
-                      <FileCheck2 className="w-4 h-4 shrink-0" style={{ color: activeStageData.accentVar }} aria-hidden="true" />
-                    )}
-                    <span className={activeStage === 2 ? 'font-serif text-base truncate' : 'truncate'}>
-                      {activeStageData.detailTitle}
-                    </span>
-                  </div>
-                  <span className="text-xs font-mono font-medium" style={{ color: activeStageData.accentVar }}>
-                    {activeStageData.detailMeta}
-                  </span>
-                </div>
-
-                <p className="text-sm sm:text-base text-foreground leading-relaxed">
-                  {activeStageData.detailBody}
-                </p>
-              </motion.div>
-            </AnimatePresence>
-          </div>
-        </div>
-      </motion.section>
-
-      {/* Weighted Rubric Pie Chart & Breakdown */}
-      <motion.section
-        aria-labelledby="rubric-heading"
-        variants={sectionVariant}
-        initial="hidden"
-        whileInView="visible"
-        viewport={VIEWPORT_ONCE}
-        className="pt-12 border-t border-border grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center"
-      >
-        <div className="lg:col-span-5 space-y-4">
-          <div className="space-y-3">
-            <h2 id="rubric-heading" className="font-display font-bold text-2xl sm:text-3xl text-foreground">
-              Seven weighted grading dimensions
-            </h2>
-            <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
-              Every submission is graded across seven clear categories—rewarding working solutions,
-              clean structure, and solid tests instead of guesswork.
-            </p>
-          </div>
-
-          <div
-            className="relative h-[260px] w-full max-w-[300px] mx-auto lg:mx-0"
-            role="img"
-            aria-label="Pie chart showing the seven grading weights totaling 100%"
-          >
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={RUBRIC_PIE_DATA}
-                  dataKey="value"
-                  nameKey="name"
-                  cx="50%"
-                  cy="50%"
-                  startAngle={90}
-                  endAngle={-270}
-                  innerRadius={64}
-                  outerRadius={104}
-                  paddingAngle={2}
-                  stroke="var(--background)"
-                  strokeWidth={2}
-                  isAnimationActive={!prefersReducedMotion}
-                  onMouseEnter={(_, idx) => setActiveDimIdx(idx)}
-                  onMouseLeave={() => setActiveDimIdx(null)}
-                >
-                  {RUBRIC_PIE_DATA.map((entry, idx) => (
-                    <Cell
-                      key={entry.key}
-                      fill={entry.colorVar}
-                      opacity={activeDimIdx === null || activeDimIdx === idx ? 1 : 0.45}
-                      className="cursor-pointer transition-opacity duration-150 outline-none"
-                    />
-                  ))}
-                </Pie>
-                <RechartsTooltip
-                  formatter={(value, name) => [`${value}% weight`, name]}
-                  contentStyle={{
-                    backgroundColor: 'var(--surface)',
-                    borderColor: 'var(--border)',
-                    color: 'var(--foreground)',
-                    borderRadius: '8px',
-                    fontFamily: 'JetBrains Mono, monospace',
-                    fontSize: '12px',
-                  }}
-                />
-              </PieChart>
-            </ResponsiveContainer>
-
-            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-6">
-              <span
-                className="font-mono text-2xl font-bold tabular-nums"
-                style={{
-                  color:
-                    activeDimIdx !== null
-                      ? RUBRIC_PIE_DATA[activeDimIdx]?.colorVar
-                      : 'var(--foreground)',
-                }}
-              >
-                {activeDimIdx !== null ? RUBRIC_PIE_DATA[activeDimIdx]?.weight : '100%'}
-              </span>
-              <span className="text-[11px] font-mono text-muted-foreground leading-tight max-w-[110px] truncate">
-                {activeDimIdx !== null
-                  ? RUBRIC_PIE_DATA[activeDimIdx]?.name
-                  : '7 categories'}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <motion.ul
-          variants={staggerContainer}
+        {/* Merged Platform Signal & Ecosystem Section */}
+        <motion.section
+          aria-labelledby="profiles-heading"
+          variants={sectionVariant}
           initial="hidden"
           whileInView="visible"
           viewport={VIEWPORT_ONCE}
-          className="lg:col-span-7 divide-y divide-border border-t border-b border-border"
+          className="pt-12 border-t border-border space-y-8"
         >
-          {RUBRIC_PIE_DATA.map((dim, idx) => {
-            const isHighlighted = activeDimIdx === idx;
-            return (
-              <motion.li
-                key={dim.key}
-                variants={itemVariant}
-                onMouseEnter={() => setActiveDimIdx(idx)}
-                onMouseLeave={() => setActiveDimIdx(null)}
-                onFocus={() => setActiveDimIdx(idx)}
-                onBlur={() => setActiveDimIdx(null)}
-                tabIndex={0}
-                aria-label={`${dim.name}: ${dim.weight}`}
-                className={`py-3.5 px-3 flex items-center justify-between gap-4 rounded-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text ${
-                  isHighlighted ? 'bg-surface-secondary/70' : ''
-                }`}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-12 items-end">
+            <div className="lg:col-span-6 space-y-2.5">
+              <span className="inline-block font-sans text-xs font-bold text-accent-text uppercase tracking-wider">
+                Multi-platform evidence · Synced hourly
+              </span>
+              <HeadlineWipe
+                as="h2"
+                id="profiles-heading"
+                className="text-balance font-display font-bold text-2xl sm:text-3xl text-foreground"
               >
-                <span className="text-sm font-medium text-foreground inline-flex items-center gap-3 min-w-0">
-                  <span
-                    className="w-3 h-3 rounded-sm shrink-0"
-                    style={{ backgroundColor: dim.colorVar }}
-                    aria-hidden="true"
-                  />
-                  <span className="truncate">{dim.name}</span>
-                </span>
-                <span
-                  className="text-sm font-mono tabular-nums font-bold shrink-0"
-                  style={{ color: dim.colorVar }}
+                Let your coding activity speak for itself
+              </HeadlineWipe>
+            </div>
+            <p className="lg:col-span-6 font-sans text-sm sm:text-base font-medium text-foreground/85 leading-relaxed max-w-prose">
+              WorkMark connects your activity on GitHub, Codeforces, LeetCode, CodeChef,
+              GeeksforGeeks, and HackerRank alongside graded projects. Your score only reflects the
+              accounts you choose to link—leaving a platform unconnected never lowers your rating.
+            </p>
+          </div>
+
+          <PlatformMarquee />
+        </motion.section>
+
+        {/* Workflow Ledger: Interactive 3-step specification */}
+        <motion.section
+          aria-labelledby="workflow-heading"
+          variants={sectionVariant}
+          initial="hidden"
+          whileInView="visible"
+          viewport={VIEWPORT_ONCE}
+          className="pt-12 border-t border-border space-y-10"
+        >
+          <div className="max-w-xl space-y-2">
+            <HeadlineWipe
+              as="h2"
+              id="workflow-heading"
+              className="font-display font-bold text-2xl sm:text-3xl text-foreground"
+            >
+              From finished work to trusted proof
+            </HeadlineWipe>
+            <p className="font-sans text-sm sm:text-base font-medium text-foreground/85 leading-relaxed">
+              Three clear steps turn a candidate’s project into a credential any hiring team can trust.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            <div className="lg:col-span-5 divide-y divide-border border-t border-b border-border" role="tablist" aria-label="Verification workflow stages">
+              {WORKFLOW_STAGES.map((stage, idx) => {
+                const selected = activeStage === idx;
+                return (
+                  <button
+                    key={stage.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    onClick={() => setActiveStage(idx)}
+                    style={selected ? { borderLeftColor: stage.accentVar } : undefined}
+                    className={`w-full text-left py-4 px-3 border-l-2 transition-colors duration-150 cursor-pointer ${
+                      selected
+                        ? 'bg-surface-secondary/75 text-foreground'
+                        : 'border-l-transparent text-muted-foreground hover:text-foreground hover:bg-surface-secondary/35'
+                    }`}
+                  >
+                    <div className="flex items-start gap-3">
+                      <span
+                        style={selected ? { color: stage.accentVar, borderColor: stage.accentVar } : undefined}
+                        className={`font-mono text-xs font-bold px-2 py-0.5 rounded border shrink-0 mt-0.5 tabular-nums ${
+                          selected ? 'bg-surface' : 'bg-surface text-muted-foreground border-border'
+                        }`}
+                      >
+                        0{idx + 1}
+                      </span>
+                      <div className="space-y-1 min-w-0">
+                        <span className="font-display font-bold text-base text-foreground block">
+                          {stage.title}
+                        </span>
+                        <span className="font-sans text-xs font-medium text-foreground/75 leading-relaxed block">
+                          {stage.summary}
+                        </span>
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div
+              role="tabpanel"
+              style={{ borderTopColor: activeStageData.accentVar }}
+              className="lg:col-span-7 rounded-xl bg-surface border border-border border-t-4 p-6 sm:p-8 shadow-subtle min-h-[210px]"
+            >
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={activeStageData.id}
+                  initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: -4 }}
+                  transition={{ duration: prefersReducedMotion ? 0 : 0.18, ease: EASE_OUT_QUINT }}
+                  className="space-y-5"
                 >
-                  {dim.weight}
-                </span>
-              </motion.li>
-            );
-          })}
-        </motion.ul>
-      </motion.section>
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-border">
+                    <div className="flex items-center gap-2 text-sm font-semibold text-foreground min-w-0">
+                      {activeStage === 0 && (
+                        <ClipboardCheck className="w-4 h-4 shrink-0" style={{ color: activeStageData.accentVar }} aria-hidden="true" />
+                      )}
+                      {activeStage === 1 && (
+                        <ShieldCheck className="w-4 h-4 shrink-0" style={{ color: activeStageData.accentVar }} aria-hidden="true" />
+                      )}
+                      {activeStage === 2 && (
+                        <FileCheck2 className="w-4 h-4 shrink-0" style={{ color: activeStageData.accentVar }} aria-hidden="true" />
+                      )}
+                      <span className={activeStage === 2 ? 'font-serif text-base truncate' : 'truncate'}>
+                        {activeStageData.detailTitle}
+                      </span>
+                    </div>
+                    <span className="text-xs font-mono font-medium" style={{ color: activeStageData.accentVar }}>
+                      {activeStageData.detailMeta}
+                    </span>
+                  </div>
 
-      {/* FAQ */}
-      <motion.section
-        aria-labelledby="faq-heading"
-        variants={sectionVariant}
-        initial="hidden"
-        whileInView="visible"
-        viewport={VIEWPORT_ONCE}
-        className="pt-12 border-t border-border grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start"
-      >
-        <div className="lg:col-span-4 space-y-2">
-          <h2 id="faq-heading" className="font-display font-bold text-2xl sm:text-3xl text-foreground">
-            Methodology &amp; trust
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Plain answers on grading fairness, safety checks, and employer verification.
-          </p>
-        </div>
+                  <p className="text-sm sm:text-base text-foreground leading-relaxed">
+                    {activeStageData.detailBody}
+                  </p>
+                </motion.div>
+              </AnimatePresence>
+            </div>
+          </div>
+        </motion.section>
 
-        <div className="lg:col-span-8 divide-y divide-border border-t border-b border-border">
-          {FAQS.map((item, idx) => {
-            const expanded = openFaq === idx;
-            return (
-              <div key={item.q}>
-                <button
-                  type="button"
-                  aria-expanded={expanded}
-                  onClick={() => setOpenFaq(expanded ? -1 : idx)}
-                  className={`w-full min-h-[52px] py-4 flex items-center justify-between gap-4 text-left font-display font-semibold text-base transition-colors duration-150 cursor-pointer ${
-                    expanded ? 'text-accent-text' : 'text-foreground hover:text-accent-text'
+        {/* Weighted Rubric Pie Chart & Breakdown */}
+        <motion.section
+          aria-labelledby="rubric-heading"
+          variants={sectionVariant}
+          initial="hidden"
+          whileInView="visible"
+          viewport={VIEWPORT_ONCE}
+          className="pt-12 border-t border-border grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center"
+        >
+          <div className="lg:col-span-5 space-y-4">
+            <div className="space-y-3">
+              <HeadlineWipe
+                as="h2"
+                id="rubric-heading"
+                className="font-display font-bold text-2xl sm:text-3xl text-foreground"
+              >
+                Seven grading dimensions
+              </HeadlineWipe>
+              <p className="font-sans text-sm sm:text-base font-medium text-foreground/85 leading-relaxed">
+                Every submission is graded across seven clear categories—rewarding working solutions,
+                clean structure, and solid tests instead of guesswork.
+              </p>
+            </div>
+
+            <ChartDrawIn className="relative h-[260px] w-full max-w-[300px] mx-auto lg:mx-0">
+              {({ isInView }) => (
+                <div
+                  className="relative h-full w-full"
+                  role="img"
+                  aria-label="Seven grading categories"
+                >
+                  {isInView ? (
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie
+                          data={RUBRIC_PIE_DATA}
+                          dataKey="value"
+                          nameKey="name"
+                          cx="50%"
+                          cy="50%"
+                          startAngle={90}
+                          endAngle={-270}
+                          innerRadius={64}
+                          outerRadius={104}
+                          paddingAngle={2}
+                          stroke="var(--background)"
+                          strokeWidth={2}
+                          isAnimationActive={!prefersReducedMotion}
+                          onMouseEnter={(_, idx) => setActiveDimIdx(idx)}
+                          onMouseLeave={() => setActiveDimIdx(null)}
+                        >
+                          {RUBRIC_PIE_DATA.map((entry, idx) => (
+                            <Cell
+                              key={entry.key}
+                              fill={entry.colorVar}
+                              opacity={activeDimIdx === null || activeDimIdx === idx ? 1 : 0.45}
+                              className="cursor-pointer transition-opacity duration-150 outline-none"
+                            />
+                          ))}
+                        </Pie>
+                      </PieChart>
+                    </ResponsiveContainer>
+                  ) : (
+                    <div className="h-full flex items-center justify-center">
+                      <div className="w-52 h-52 rounded-full border-[16px] border-muted" />
+                    </div>
+                  )}
+
+                  <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-6">
+                    <span
+                      className="font-mono text-2xl font-bold tabular-nums"
+                      style={{
+                        color:
+                          activeDimIdx !== null
+                            ? RUBRIC_PIE_DATA[activeDimIdx]?.colorVar
+                            : 'var(--foreground)',
+                      }}
+                    >
+                      {activeDimIdx === null ? <ScoreCountUp value={7} /> : ''}
+                    </span>
+                    <span className="text-[11px] font-mono text-muted-foreground leading-tight max-w-[110px] truncate">
+                      {activeDimIdx !== null
+                        ? RUBRIC_PIE_DATA[activeDimIdx]?.name
+                        : 'categories'}
+                    </span>
+                  </div>
+                </div>
+              )}
+            </ChartDrawIn>
+          </div>
+
+          <motion.ul
+            variants={staggerContainer}
+            initial="hidden"
+            whileInView="visible"
+            viewport={VIEWPORT_ONCE}
+            className="lg:col-span-7 divide-y divide-border border-t border-b border-border"
+          >
+            {RUBRIC_PIE_DATA.map((dim, idx) => {
+              const isHighlighted = activeDimIdx === idx;
+              return (
+                <motion.li
+                  key={dim.key}
+                  variants={itemVariant}
+                  onMouseEnter={() => setActiveDimIdx(idx)}
+                  onMouseLeave={() => setActiveDimIdx(null)}
+                  onFocus={() => setActiveDimIdx(idx)}
+                  onBlur={() => setActiveDimIdx(null)}
+                  tabIndex={0}
+                  className={`py-3.5 px-3 flex items-center justify-between gap-4 rounded-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text ${
+                    isHighlighted ? 'bg-surface-secondary/70' : ''
                   }`}
                 >
-                  <span>{item.q}</span>
-                  <ChevronDown
-                    className={`w-4 h-4 shrink-0 transition-transform duration-150 ${
-                      expanded ? 'rotate-180 text-accent-text' : 'text-muted-foreground'
-                    }`}
-                    aria-hidden="true"
-                  />
-                </button>
-                {expanded && (
-                  <p className="pb-4 text-sm text-muted-foreground leading-relaxed">
-                    {item.a}
-                  </p>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </motion.section>
-    </div>
+                  <span className="text-sm font-medium text-foreground inline-flex items-center gap-3 min-w-0">
+                    <span
+                      className="w-3 h-3 rounded-sm shrink-0"
+                      style={{ backgroundColor: dim.colorVar }}
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">{dim.name}</span>
+                  </span>
+                </motion.li>
+              );
+            })}
+          </motion.ul>
+        </motion.section>
+
+        {/* Restored FAQ Section (Methodology & Trust) */}
+        <motion.section
+          aria-labelledby="faq-heading"
+          variants={sectionVariant}
+          initial="hidden"
+          whileInView="visible"
+          viewport={VIEWPORT_ONCE}
+          className="pt-12 border-t border-border grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start"
+        >
+          <div className="lg:col-span-4 space-y-2.5">
+            <HeadlineWipe
+              as="h2"
+              id="faq-heading"
+              className="font-display font-bold text-2xl sm:text-3xl text-foreground"
+            >
+              Questions &amp; methodology
+            </HeadlineWipe>
+            <p className="font-sans text-sm sm:text-base font-medium text-foreground/85 leading-relaxed">
+              How code inspection, multi-provider resilience, and public certificates work.
+            </p>
+          </div>
+
+          <div className="lg:col-span-8 space-y-3">
+            {FAQS.map((item, idx) => {
+              const expanded = openFaq === idx;
+              const panelId = `faq-panel-${idx}`;
+              const triggerId = `faq-trigger-${idx}`;
+              return (
+                <div key={item.q} className="rounded-xl bg-surface border border-border overflow-hidden">
+                  <button
+                    id={triggerId}
+                    type="button"
+                    aria-expanded={expanded}
+                    aria-controls={panelId}
+                    onClick={() => setOpenFaq(expanded ? -1 : idx)}
+                    className="w-full min-h-[52px] px-5 py-4 flex items-center justify-between gap-4 text-left font-display font-semibold text-base text-foreground hover:bg-surface-secondary/50 transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-text"
+                  >
+                    <span>{item.q}</span>
+                    <ChevronDown
+                      className={`w-4 h-4 text-muted-foreground shrink-0 transition-transform duration-150 ${
+                        expanded ? 'rotate-180 text-accent-text' : ''
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                  <AnimatePresence initial={false}>
+                    {expanded && (
+                      <motion.div
+                        id={panelId}
+                        role="region"
+                        aria-labelledby={triggerId}
+                        initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: -4 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
+                        transition={{ duration: prefersReducedMotion ? 0 : 0.16, ease: EASE_OUT_QUINT }}
+                        className="px-5 pb-4 pt-3 text-sm text-muted-foreground leading-relaxed border-t border-border/60"
+                      >
+                        {item.a}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              );
+            })}
+          </div>
+        </motion.section>
+      </div>
+    </SpotlightSurface>
   );
 };
 

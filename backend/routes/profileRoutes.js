@@ -4,6 +4,7 @@ import {
   getMyProfilesAndScores,
   upsertMyProfile,
   refreshMyProfile,
+  refreshAllMyProfiles,
   removeMyProfile,
   getStudentConnectedProfiles,
 } from '../controllers/profileIntegrationController.js';
@@ -25,6 +26,7 @@ router.use(protect);
 
 router.get('/me', authorize('student'), getMyProfilesAndScores);
 router.put('/me/:platform', authorize('student'), profileSyncLimiter, upsertMyProfile);
+router.post('/me/refresh-all', authorize('student'), profileSyncLimiter, refreshAllMyProfiles);
 router.post('/me/:platform/refresh', authorize('student'), profileSyncLimiter, refreshMyProfile);
 router.delete('/me/:platform', authorize('student'), removeMyProfile);
 

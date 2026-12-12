@@ -10,7 +10,7 @@ import {
 import { recomputeAndSaveCategoryScores } from './categoryScoringService.js';
 
 const MANUAL_REFRESH_COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes per platform per user
-const DEFAULT_SYNC_INTERVAL_HOURS = 12;
+const DEFAULT_SYNC_INTERVAL_HOURS = 1; // Hourly background re-sync (Phase 11.2)
 
 export async function connectOrUpdateProfile(userId, platform, handleOrUrl) {
   const spec = getPlatformSpec(platform);
@@ -99,12 +99,16 @@ export async function refreshConnectedProfile(userId, platform, { bypassCooldown
   if (!bypassCooldown && profile.lastCheckedAt) {
     const elapsed = Date.now() - new Date(profile.lastCheckedAt).getTime();
     if (elapsed < MANUAL_REFRESH_COOLDOWN_MS) {
-      const waitMinutes = Math.ceil((MANUAL_REFRESH_COOLDOWN_MS - elapsed) / 60000);
-      throw new ConnectorError(
+      const remainingMs = MANUAL_REFRESH_COOLDOWN_MS - elapsed;
+      const waitMinutes = Math.ceil(remainingMs / 60000);
+      const err = new ConnectorError(
         'RATE_LIMITED',
-        `Please wait ${waitMinutes} minute(s) before refreshing ${spec.label} again.`,
+        `Available again in ${waitMinutes}m — ${spec.label} can only be synced once every 5 minutes.`,
         429
       );
+      err.retryAfterMs = remainingMs;
+      err.nextSyncAt = new Date(Date.now() + remainingMs).toISOString();
+      throw err;
     }
   }
 
@@ -142,6 +146,31 @@ export async function disconnectProfile(userId, platform) {
   return { categoryScore };
 }
 
+export async function refreshAllConnectedProfiles(userId) {
+  const profiles = await ConnectedProfile.find({ userId, tier: { $in: ['A', 'B'] } });
+  const results = [];
+  for (const profile of profiles) {
+    try {
+      const res = await refreshConnectedProfile(userId, profile.platform);
+      results.push({
+        platform: profile.platform,
+        status: res.profile.status,
+        error: res.profile.lastSyncError || null,
+      });
+    } catch (err) {
+      results.push({
+        platform: profile.platform,
+        status: err.code === 'RATE_LIMITED' ? 'cooldown' : 'unavailable',
+        error: err.message,
+        retryAfterMs: err.retryAfterMs || null,
+        nextSyncAt: err.nextSyncAt || null,
+      });
+    }
+  }
+  const categoryScore = await recomputeAndSaveCategoryScores(userId);
+  return { results, categoryScore };
+}
+
 export async function runScheduledProfileSyncBatch() {
   const hours = Math.max(1, Number(process.env.PROFILE_SYNC_INTERVAL_HOURS) || DEFAULT_SYNC_INTERVAL_HOURS);
   const cutoff = new Date(Date.now() - hours * 60 * 60 * 1000);
@@ -149,15 +178,25 @@ export async function runScheduledProfileSyncBatch() {
   const staleProfiles = await ConnectedProfile.find({
     tier: { $in: ['A', 'B'] },
     $or: [{ lastCheckedAt: null }, { lastCheckedAt: { $lte: cutoff } }],
-  }).limit(25);
+  }).limit(50);
+
+  console.log(`[ProfileSync] Hourly sync started (interval=${hours}h, queued=${staleProfiles.length})`);
+  let synced = 0;
+  let unavailable = 0;
 
   for (const profile of staleProfiles) {
     try {
-      await refreshConnectedProfile(profile.userId, profile.platform, { bypassCooldown: true });
+      const res = await refreshConnectedProfile(profile.userId, profile.platform, { bypassCooldown: true });
+      if (res.profile.status === 'connected') synced++;
+      else unavailable++;
     } catch (err) {
+      unavailable++;
       console.warn(`[ProfileSync] Background sync failed for ${profile.platform}/${profile.handle}: ${err.message}`);
     }
   }
+
+  console.log(`[ProfileSync] Hourly sync complete (synced=${synced}, unavailable=${unavailable})`);
+  return { queued: staleProfiles.length, synced, unavailable };
 }
 
 let syncTimer = null;
@@ -168,7 +207,8 @@ export function startScheduledProfileSync() {
     1,
     Number(process.env.PROFILE_SYNC_INTERVAL_HOURS) || DEFAULT_SYNC_INTERVAL_HOURS
   );
-  const checkMs = Math.min(intervalHours * 60 * 60 * 1000, 6 * 60 * 60 * 1000);
+  const checkMs = intervalHours * 60 * 60 * 1000;
+  console.log(`[ProfileSync] Scheduled hourly background sync every ${intervalHours}h`);
   syncTimer = setInterval(() => {
     runScheduledProfileSyncBatch().catch((err) =>
       console.error('[ProfileSync] Scheduled batch error:', err.message)
@@ -178,8 +218,10 @@ export function startScheduledProfileSync() {
 }
 
 export default {
+  MANUAL_REFRESH_COOLDOWN_MS,
   connectOrUpdateProfile,
   refreshConnectedProfile,
+  refreshAllConnectedProfiles,
   disconnectProfile,
   runScheduledProfileSyncBatch,
   startScheduledProfileSync,

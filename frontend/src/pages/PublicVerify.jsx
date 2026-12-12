@@ -4,6 +4,7 @@ import { submissionService } from '../services/api';
 import Logo from '../components/Logo';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
+import { HeadlineWipe, ScoreCountUp, TiltCard } from '../components/MotionPrimitives';
 import { getScoreBand, RUBRIC_DIMENSIONS } from '../lib/scoreBands';
 import { Printer, ArrowRight, CheckCircle2 } from 'lucide-react';
 
@@ -75,39 +76,40 @@ const PublicVerify = () => {
       </div>
 
       {/* Archival Credential Certificate */}
-      <article
-        aria-label="Verified WorkMark Credential Certificate"
-        className="rounded-xl bg-surface border-2 border-foreground/20 p-2 shadow-elevated"
-      >
-        <div className="rounded-lg border border-border p-6 sm:p-10 space-y-8">
-          {/* Certificate Masthead */}
-          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-6 pb-6 border-b border-border">
-            <div className="space-y-2">
-              <h1 className="font-serif font-bold text-3xl sm:text-4xl text-foreground leading-tight">
-                {submission.taskId?.title || 'Verified Engineering Assessment'}
-              </h1>
-              <p className="text-sm text-muted-foreground">
-                Issued to{' '}
-                <strong className="text-foreground font-semibold">
-                  {submission.studentId?.name}
-                </strong>
-                {submission.studentId?.profile?.institution
-                  ? ` · ${submission.studentId.profile.institution}`
-                  : ''}
-              </p>
-            </div>
-
-            <div className="p-4 rounded-xl bg-surface-secondary border border-border text-right shrink-0 space-y-1">
-              <span className="text-xs font-mono text-muted-foreground block">Composite score</span>
-              <div className="font-mono text-4xl font-bold tabular-nums text-foreground">
-                {evalResult.overallScore ?? '—'}
-                <span className="text-sm font-normal text-muted-foreground"> / 100</span>
+      <TiltCard maxTilt={1.8}>
+        <article
+          aria-label="Verified WorkMark Credential Certificate"
+          className="rounded-xl bg-surface border-2 border-foreground/20 p-2 shadow-elevated"
+        >
+          <div className="rounded-lg border border-border p-6 sm:p-10 space-y-8">
+            {/* Certificate Masthead */}
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-6 pb-6 border-b border-border">
+              <div className="space-y-2">
+                <HeadlineWipe as="h1" className="font-serif font-bold text-3xl sm:text-4xl text-foreground leading-tight">
+                  {submission.taskId?.title || 'Verified Engineering Assessment'}
+                </HeadlineWipe>
+                <p className="text-sm text-muted-foreground">
+                  Issued to{' '}
+                  <strong className="text-foreground font-semibold">
+                    {submission.studentId?.name}
+                  </strong>
+                  {submission.studentId?.profile?.institution
+                    ? ` · ${submission.studentId.profile.institution}`
+                    : ''}
+                </p>
               </div>
-              <Badge variant={band.badgeVariant}>
-                {band.label} ({band.code})
-              </Badge>
+
+              <div className="p-4 rounded-xl bg-surface-secondary border border-border text-right shrink-0 space-y-1">
+                <span className="text-xs font-mono text-muted-foreground block">Composite score</span>
+                <div className="font-mono text-4xl font-bold tabular-nums text-foreground">
+                  <ScoreCountUp value={evalResult.overallScore} />
+                  <span className="text-sm font-normal text-muted-foreground"> / 100</span>
+                </div>
+                <Badge variant={band.badgeVariant}>
+                  {band.label} ({band.code})
+                </Badge>
+              </div>
             </div>
-          </div>
 
           {/* Factual Resume Citation */}
           {evalResult.resumeBullet && (
@@ -141,7 +143,7 @@ const PublicVerify = () => {
                         <span>{dim.label}</span>
                       </span>
                       <span className={`font-mono font-bold tabular-nums ${dimBand.textClass}`}>
-                        {score}/100 ({dimBand.label})
+                        <ScoreCountUp value={score} suffix="/100" /> ({dimBand.label})
                       </span>
                     </div>
                   );
@@ -161,7 +163,9 @@ const PublicVerify = () => {
                     <Badge key={idx} variant={skBand.badgeVariant}>
                       <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
                       <span>{skill}</span>
-                      <span className="font-mono tabular-nums font-bold">{score}%</span>
+                      <span className="font-mono tabular-nums font-bold">
+                        <ScoreCountUp value={score} suffix="%" />
+                      </span>
                     </Badge>
                   );
                 })}
@@ -190,6 +194,7 @@ const PublicVerify = () => {
           </dl>
         </div>
       </article>
+      </TiltCard>
 
       <div className="text-center pt-2 no-print">
         <Link to="/register" className="inline-block">

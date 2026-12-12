@@ -121,11 +121,15 @@ describe('Phase 9 Scheduling & Assessment Invites', () => {
     const owner = users.get(String(doc.ownerId)) || { _id: doc.ownerId, name: 'Evaluator', email: 'eval@demo.com' };
     const slot = doc.slotId ? slots.get(String(doc.slotId)) || doc.slotId : null;
     const task = doc.taskId ? tasks.get(String(doc.taskId)) || null : null;
+    const proposedSlotsHydrated = Array.isArray(doc.proposedSlotIds)
+      ? doc.proposedSlotIds.map((sid) => slots.get(String(sid)) || sid)
+      : [];
     const obj = {
       ...doc,
       ownerId: owner,
       candidateId: doc.candidateId,
       slotId: slot,
+      proposedSlotIds: proposedSlotsHydrated,
       taskId: task,
       save: async function () {
         interviews.set(String(this._id), { ...doc, ...this, ownerId: doc.ownerId, candidateId: doc.candidateId, slotId: this.slotId?._id || this.slotId, taskId: doc.taskId?._id || doc.taskId });
@@ -151,16 +155,19 @@ describe('Phase 9 Scheduling & Assessment Invites', () => {
 
   function hydrateInvite(doc) {
     if (!doc) return null;
-    const task = tasks.get(String(doc.taskId)) || { _id: doc.taskId, title: 'Rate Limiter' };
+    const task = doc.taskId ? (tasks.get(String(doc.taskId)) || null) : null;
     const cand = doc.candidateId ? users.get(String(doc.candidateId)) || null : null;
+    const sender = doc.createdBy ? users.get(String(doc.createdBy)) || null : null;
     return {
       ...doc,
+      createdBy: sender || doc.createdBy,
       taskId: task,
       candidateId: cand,
       save: async function () {
         invites.set(String(this._id), {
           ...doc,
           ...this,
+          createdBy: doc.createdBy,
           taskId: doc.taskId,
           candidateId: this.candidateId?._id || this.candidateId || null,
         });
@@ -216,6 +223,7 @@ describe('Phase 9 Scheduling & Assessment Invites', () => {
         findById: InterviewSlot.findById,
         countDocuments: InterviewSlot.countDocuments,
         findOneAndUpdate: InterviewSlot.findOneAndUpdate,
+        updateMany: InterviewSlot.updateMany,
       },
       Interview: {
         create: Interview.create,
@@ -256,6 +264,7 @@ describe('Phase 9 Scheduling & Assessment Invites', () => {
     };
     InterviewSlot.find = (q = {}) => {
       let list = [...slots.values()].filter((s) => {
+        if (q._id?.$in && !q._id.$in.some((id) => String(id?._id || id) === String(s._id))) return false;
         if (q.ownerId && String(s.ownerId) !== String(q.ownerId)) return false;
         if (q.status && s.status !== q.status) return false;
         if (q.startTime?.$gt && !(new Date(s.startTime) > q.startTime.$gt)) return false;
@@ -263,6 +272,17 @@ describe('Phase 9 Scheduling & Assessment Invites', () => {
       });
       list.sort((a, b) => new Date(a.startTime) - new Date(b.startTime));
       return makeChain(list);
+    };
+    InterviewSlot.updateMany = async (q = {}, update = {}) => {
+      let modifiedCount = 0;
+      for (const [id, s] of slots.entries()) {
+        if (q._id?.$in && !q._id.$in.some((x) => String(x) === String(s._id))) continue;
+        if (q._id?.$ne && String(s._id) === String(q._id.$ne)) continue;
+        if (q.status && s.status !== q.status) continue;
+        slots.set(id, { ...s, ...(update.$set || {}) });
+        modifiedCount++;
+      }
+      return { modifiedCount };
     };
     InterviewSlot.findById = (id) => {
       const s = slots.get(String(id));
@@ -304,6 +324,9 @@ describe('Phase 9 Scheduling & Assessment Invites', () => {
           ownerId: users.get(String(iv.ownerId)) || iv.ownerId,
           candidateId: users.get(String(iv.candidateId)) || iv.candidateId,
           slotId: iv.slotId ? slots.get(String(iv.slotId)) || iv.slotId : null,
+          proposedSlotIds: Array.isArray(iv.proposedSlotIds)
+            ? iv.proposedSlotIds.map((sid) => slots.get(String(sid)) || sid)
+            : [],
           taskId: iv.taskId ? tasks.get(String(iv.taskId)) || null : null,
         }));
       return makeChain(list);
@@ -321,7 +344,18 @@ describe('Phase 9 Scheduling & Assessment Invites', () => {
     };
     AssessmentInvite.find = (q = {}) => {
       const list = [...invites.values()]
-        .filter((inv) => (!q.createdBy || String(inv.createdBy) === String(q.createdBy)))
+        .filter((inv) => {
+          if (q.createdBy && String(inv.createdBy) !== String(q.createdBy)) return false;
+          if (Array.isArray(q.$or)) {
+            const matched = q.$or.some((cond) => {
+              if (cond.candidateId && String(inv.candidateId) === String(cond.candidateId)) return true;
+              if (cond.candidateEmail && inv.candidateEmail?.toLowerCase() === cond.candidateEmail.toLowerCase()) return true;
+              return false;
+            });
+            if (!matched) return false;
+          }
+          return true;
+        })
         .map(hydrateInvite);
       return makeChain(list);
     };
@@ -517,5 +551,86 @@ describe('Phase 9 Scheduling & Assessment Invites', () => {
 
     const storedInvite = invites.get(String(createRes.body.invite._id));
     assert.equal(storedInvite.status, 'started');
+  });
+
+  it('sends a direct interview invite with inline proposed times without pre-publishing slots', async () => {
+    const evalToken = jwt.sign({ id: evaluatorId }, process.env.JWT_SECRET);
+    const studentToken = jwt.sign({ id: studentId }, process.env.JWT_SECRET);
+    const opt1Start = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
+    const opt1End = new Date(Date.now() + 24.5 * 3600 * 1000).toISOString();
+    const opt2Start = new Date(Date.now() + 48 * 3600 * 1000).toISOString();
+    const opt2End = new Date(Date.now() + 48.5 * 3600 * 1000).toISOString();
+
+    const directRes = await invokeApp('POST', '/api/scheduling/interviews', {
+      headers: { Authorization: `Bearer ${evalToken}` },
+      body: {
+        candidateId: String(studentId),
+        taskId: String(taskId),
+        title: 'Task Walkthrough & Follow-up',
+        meetingLink: 'https://meet.workmark.test/demo',
+        notes: 'Liked your Redis limiter implementation.',
+        proposedSlots: [
+          { startTime: opt1Start, endTime: opt1End },
+          { startTime: opt2Start, endTime: opt2End },
+        ],
+      },
+    });
+    assert.equal(directRes.status, 201);
+    assert.equal(directRes.body.interview.proposedSlotIds.length, 2);
+
+    const availRes = await invokeApp(
+      'GET',
+      `/api/scheduling/interviews/${directRes.body.interview._id}/slots`,
+      { headers: { Authorization: `Bearer ${studentToken}` } }
+    );
+    assert.equal(availRes.status, 200);
+    assert.equal(availRes.body.slots.length, 2);
+  });
+
+  it('creates external OA invite (e.g. HackerRank link), tracks opens, exposes on /my, and rejects invalid protocols', async () => {
+    const evalToken = jwt.sign({ id: evaluatorId }, process.env.JWT_SECRET);
+    const studentToken = jwt.sign({ id: studentId }, process.env.JWT_SECRET);
+
+    const badUrlRes = await invokeApp('POST', '/api/invites', {
+      headers: { Authorization: `Bearer ${evalToken}` },
+      body: {
+        inviteType: 'external_oa',
+        assessmentPlatform: 'HackerRank',
+        assessmentTitle: 'HackerRank Backend OA',
+        externalUrl: 'javascript:alert(1)',
+        candidateEmail: 'student@workmark.test',
+      },
+    });
+    assert.equal(badUrlRes.status, 400);
+
+    const oaRes = await invokeApp('POST', '/api/invites', {
+      headers: { Authorization: `Bearer ${evalToken}` },
+      body: {
+        inviteType: 'external_oa',
+        assessmentPlatform: 'HackerRank',
+        assessmentTitle: 'HackerRank Backend OA',
+        externalUrl: 'https://www.hackerrank.com/tests/workmark-oa-123',
+        candidateEmail: 'student@workmark.test',
+        candidateName: 'Candidate Student',
+      },
+    });
+    assert.equal(oaRes.status, 201);
+    assert.equal(oaRes.body.invite.inviteType, 'external_oa');
+    assert.equal(oaRes.body.invite.assessmentPlatform, 'HackerRank');
+    assert.equal(oaRes.body.invite.externalUrl, 'https://www.hackerrank.com/tests/workmark-oa-123');
+
+    const myRes = await invokeApp('GET', '/api/invites/my', {
+      headers: { Authorization: `Bearer ${studentToken}` },
+    });
+    assert.equal(myRes.status, 200);
+    assert.equal(myRes.body.invites.length, 1);
+    assert.equal(myRes.body.invites[0].externalUrl, 'https://www.hackerrank.com/tests/workmark-oa-123');
+
+    const oaToken = decodeURIComponent(oaRes.body.inviteUrl.split('/invites/accept/')[1]);
+    const acceptRes = await invokeApp('GET', `/api/invites/accept/${encodeURIComponent(oaToken)}`);
+    assert.equal(acceptRes.status, 200);
+    assert.equal(acceptRes.body.inviteType, 'external_oa');
+    assert.equal(acceptRes.body.externalUrl, 'https://www.hackerrank.com/tests/workmark-oa-123');
+    assert.equal(acceptRes.body.status, 'opened');
   });
 });

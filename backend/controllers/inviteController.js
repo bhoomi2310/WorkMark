@@ -21,7 +21,7 @@ export function signInviteToken({ inviteId, taskId, candidateEmail, jti, expires
     {
       purpose: 'assessment_invite',
       inviteId: String(inviteId),
-      taskId: String(taskId),
+      taskId: taskId ? String(taskId) : null,
       candidateEmail: String(candidateEmail).toLowerCase(),
       jti,
     },
@@ -30,15 +30,37 @@ export function signInviteToken({ inviteId, taskId, candidateEmail, jti, expires
   );
 }
 
-// @desc    Create and email a single-purpose assessment invite
+function normalizeHttpUrl(raw) {
+  const trimmed = String(raw || '').trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (!['http:', 'https:'].includes(parsed.protocol)) return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
+// @desc    Create and email a single-purpose assessment invite (external OA link or WorkMark task)
 // @route   POST /api/invites
 // @access  Private (Evaluator / Admin)
 export const createInvite = async (req, res, next) => {
   try {
-    const { taskId, candidateEmail, candidateName, note, expiresInDays = 7 } = req.body;
+    const {
+      inviteType,
+      taskId,
+      externalUrl,
+      assessmentTitle,
+      assessmentPlatform,
+      candidateEmail,
+      candidateName,
+      note,
+      expiresInDays = 7,
+    } = req.body;
 
-    if (!taskId || !candidateEmail) {
-      return res.status(400).json({ message: 'taskId and candidateEmail are required' });
+    if (!candidateEmail) {
+      return res.status(400).json({ message: 'candidateEmail is required' });
     }
 
     const emailNormalized = String(candidateEmail).trim().toLowerCase();
@@ -46,18 +68,43 @@ export const createInvite = async (req, res, next) => {
       return res.status(400).json({ message: 'Please provide a valid candidate email address' });
     }
 
-    const days = Math.min(30, Math.max(1, Number(expiresInDays) || 7));
-    const task = await Task.findById(taskId);
-    if (!task) {
-      return res.status(404).json({ message: 'Challenge task not found' });
-    }
-    if (task.status !== 'active') {
-      return res.status(400).json({ message: 'Cannot send invite for an inactive challenge' });
-    }
-    if (req.user.role === 'evaluator' && task.providerId.toString() !== req.user._id.toString()) {
-      return res.status(403).json({ message: 'Evaluators can only send invites for their own challenges' });
+    const isExternalOa = inviteType === 'external_oa' || Boolean(externalUrl && String(externalUrl).trim());
+    let validatedExternalUrl = '';
+    let resolvedPlatform = String(assessmentPlatform || '').trim();
+    let resolvedTitle = String(assessmentTitle || '').trim();
+    let task = null;
+
+    if (isExternalOa) {
+      validatedExternalUrl = normalizeHttpUrl(externalUrl) || '';
+      if (!validatedExternalUrl) {
+        return res.status(400).json({
+          message: 'Please provide a valid http(s) external assessment URL (e.g. HackerRank, CodeSignal, Codility).',
+        });
+      }
+      if (!resolvedTitle) {
+        resolvedTitle = resolvedPlatform ? `${resolvedPlatform} Assessment` : 'Online Assessment';
+      }
+    } else {
+      if (!taskId) {
+        return res.status(400).json({
+          message: 'Provide an external assessment link (externalUrl) or a WorkMark taskId.',
+        });
+      }
+      task = await Task.findById(taskId);
+      if (!task) {
+        return res.status(404).json({ message: 'Challenge task not found' });
+      }
+      if (task.status !== 'active') {
+        return res.status(400).json({ message: 'Cannot send invite for an inactive challenge' });
+      }
+      if (req.user.role === 'evaluator' && task.providerId.toString() !== req.user._id.toString()) {
+        return res.status(403).json({ message: 'Evaluators can only send invites for their own challenges' });
+      }
+      resolvedTitle = resolvedTitle || task.title;
+      resolvedPlatform = resolvedPlatform || 'WorkMark Challenge';
     }
 
+    const days = Math.min(30, Math.max(1, Number(expiresInDays) || 7));
     const existingCandidate = await User.findOne({ email: emailNormalized }).select('_id name');
     const inviteId = new AssessmentInvite()._id;
     const jti = crypto.randomUUID();
@@ -65,7 +112,7 @@ export const createInvite = async (req, res, next) => {
 
     const token = signInviteToken({
       inviteId,
-      taskId: task._id,
+      taskId: task?._id || null,
       candidateEmail: emailNormalized,
       jti,
       expiresInDays: days,
@@ -76,7 +123,8 @@ export const createInvite = async (req, res, next) => {
     const mail = buildAssessmentInviteEmail({
       candidateName: candidateName || existingCandidate?.name,
       senderName: req.user.name,
-      taskTitle: task.title,
+      taskTitle: resolvedTitle,
+      assessmentPlatform: isExternalOa ? resolvedPlatform : '',
       inviteUrl,
       expiresAt,
       note,
@@ -101,7 +149,11 @@ export const createInvite = async (req, res, next) => {
     const invite = await AssessmentInvite.create({
       _id: inviteId,
       createdBy: req.user._id,
-      taskId: task._id,
+      inviteType: isExternalOa ? 'external_oa' : 'workmark_task',
+      assessmentTitle: resolvedTitle,
+      assessmentPlatform: resolvedPlatform,
+      externalUrl: validatedExternalUrl,
+      taskId: task?._id || null,
       candidateId: existingCandidate?._id || null,
       candidateEmail: emailNormalized,
       candidateName: (candidateName || existingCandidate?.name || '').trim(),
@@ -168,6 +220,61 @@ export const listInvites = async (req, res, next) => {
   }
 };
 
+// @desc    List assessment invites received by the signed-in candidate
+// @route   GET /api/invites/my
+// @access  Private (Student / Admin)
+export const getMyInvites = async (req, res, next) => {
+  try {
+    const emailNormalized = req.user.email.toLowerCase();
+    const filter = {
+      $or: [{ candidateId: req.user._id }, { candidateEmail: emailNormalized }],
+    };
+
+    const invites = await AssessmentInvite.find(filter)
+      .populate('createdBy', 'name email profile.company')
+      .populate('taskId', 'title difficulty deadline')
+      .sort({ createdAt: -1 });
+
+    res.json({ invites });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Mark a received assessment invite as opened/started when launched from candidate dashboard
+// @route   POST /api/invites/:id/launch
+// @access  Private (Student / Admin)
+export const launchMyInvite = async (req, res, next) => {
+  try {
+    const invite = await AssessmentInvite.findById(req.params.id);
+    if (!invite) {
+      return res.status(404).json({ message: 'Assessment invite not found' });
+    }
+    const emailMatches = invite.candidateEmail.toLowerCase() === req.user.email.toLowerCase();
+    const idMatches = invite.candidateId && invite.candidateId.toString() === req.user._id.toString();
+    if (!emailMatches && !idMatches && req.user.role !== 'admin') {
+      return res.status(403).json({ message: 'Not authorized to access this invite' });
+    }
+    if (invite.expiresAt <= new Date() && invite.status !== 'completed') {
+      invite.status = 'expired';
+      await invite.save();
+      return res.status(410).json({ message: 'This assessment invite has expired.' });
+    }
+
+    invite.candidateId = invite.candidateId || req.user._id;
+    if (['created', 'sent', 'failed', 'opened'].includes(invite.status)) {
+      invite.status = 'started';
+      invite.openedAt = invite.openedAt || new Date();
+      invite.startedAt = new Date();
+      await invite.save();
+    }
+
+    res.json({ invite });
+  } catch (error) {
+    next(error);
+  }
+};
+
 // @desc    Send an expiring-soon reminder for an open assessment invite
 // @route   POST /api/invites/:id/remind
 // @access  Private (Evaluator / Admin)
@@ -198,7 +305,7 @@ export const sendInviteReminder = async (req, res, next) => {
       {
         purpose: 'assessment_invite',
         inviteId: String(invite._id),
-        taskId: String(invite.taskId._id),
+        taskId: invite.taskId?._id ? String(invite.taskId._id) : null,
         candidateEmail: invite.candidateEmail,
         jti: invite.jti,
       },
@@ -207,10 +314,11 @@ export const sendInviteReminder = async (req, res, next) => {
     );
     invite.tokenHash = hashInviteToken(reminderJwt);
     const inviteUrl = `${getFrontendBaseUrl()}/invites/accept/${encodeURIComponent(reminderJwt)}`;
+    const resolvedTitle = invite.assessmentTitle || invite.taskId?.title || 'Online Assessment';
 
     const mail = buildInviteExpiringSoonEmail({
       candidateName: invite.candidateName,
-      taskTitle: invite.taskId.title,
+      taskTitle: resolvedTitle,
       inviteUrl,
       expiresAt: invite.expiresAt,
     });
@@ -262,7 +370,9 @@ export const acceptInvite = async (req, res, next) => {
       _id: decoded.inviteId,
       jti: decoded.jti,
       tokenHash,
-    }).populate('taskId', 'title description difficulty requiredSkills deadline status');
+    })
+      .populate('createdBy', 'name email profile.company')
+      .populate('taskId', 'title description difficulty requiredSkills deadline status');
 
     if (!invite) {
       return res.status(404).json({ message: 'Assessment invite not found' });
@@ -274,7 +384,7 @@ export const acceptInvite = async (req, res, next) => {
       return res.status(410).json({
         message: 'This assessment invite has expired.',
         expired: true,
-        taskTitle: invite.taskId?.title || null,
+        taskTitle: invite.assessmentTitle || invite.taskId?.title || null,
       });
     }
 
@@ -291,6 +401,12 @@ export const acceptInvite = async (req, res, next) => {
 
     res.json({
       inviteId: invite._id,
+      inviteType: invite.inviteType || (invite.externalUrl ? 'external_oa' : 'workmark_task'),
+      assessmentTitle: invite.assessmentTitle || invite.taskId?.title || 'Online Assessment',
+      assessmentPlatform: invite.assessmentPlatform || '',
+      externalUrl: invite.externalUrl || '',
+      note: invite.note || '',
+      senderName: invite.createdBy?.name || 'Hiring Reviewer',
       status: invite.status,
       candidateEmail: invite.candidateEmail,
       candidateName: invite.candidateName,
@@ -348,7 +464,12 @@ export const markInviteStarted = async (req, res, next) => {
     }
     await invite.save();
 
-    res.json({ status: invite.status, taskId: invite.taskId });
+    res.json({
+      status: invite.status,
+      inviteType: invite.inviteType || 'workmark_task',
+      externalUrl: invite.externalUrl || '',
+      taskId: invite.taskId,
+    });
   } catch (error) {
     next(error);
   }

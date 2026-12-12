@@ -1,9 +1,17 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 import { submissionService } from '../services/api';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
+import { ScheduleInterviewModal, SendAssessmentInviteModal } from '../components/SchedulingInviteModals';
+import {
+  AnimatedProgressBar,
+  HeadlineWipe,
+  ScoreCountUp,
+  TiltCard,
+} from '../components/MotionPrimitives';
 import { getScoreBand, RUBRIC_DIMENSIONS } from '../lib/scoreBands';
 import {
   CheckCircle2,
@@ -13,6 +21,8 @@ import {
   Download,
   ArrowLeft,
   AlertCircle,
+  Calendar,
+  Send,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import confetti from 'canvas-confetti';
@@ -21,10 +31,13 @@ import html2canvas from 'html2canvas';
 
 const EvaluationResult = () => {
   const { id } = useParams();
+  const { user } = useAuth();
   const [submission, setSubmission] = useState(null);
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
   const [generatingPdf, setGeneratingPdf] = useState(false);
+  const [interviewOpen, setInterviewOpen] = useState(false);
+  const [assessmentOpen, setAssessmentOpen] = useState(false);
   const reportRef = useRef(null);
 
   useEffect(() => {
@@ -149,6 +162,26 @@ const EvaluationResult = () => {
           <span>Back to Dashboard</span>
         </Link>
         <div className="flex flex-wrap items-center gap-2.5">
+          {(user?.role === 'evaluator' || user?.role === 'admin') && submission.studentId && (
+            <>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => setInterviewOpen(true)}
+                icon={<Calendar className="w-3.5 h-3.5" />}
+              >
+                Invite to interview
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setAssessmentOpen(true)}
+                icon={<Send className="w-3.5 h-3.5" />}
+              >
+                Send assessment invite
+              </Button>
+            </>
+          )}
           <Button
             size="sm"
             variant="outline"
@@ -181,24 +214,26 @@ const EvaluationResult = () => {
             <span className="text-xs font-mono text-muted-foreground block">
               Record #{submission._id.slice(-8)}
             </span>
-            <h1 className="text-3xl sm:text-4xl font-bold font-display text-foreground">
+            <HeadlineWipe as="h1" className="text-3xl sm:text-4xl font-bold font-display text-foreground">
               {task?.title || 'Evaluated Challenge'}
-            </h1>
+            </HeadlineWipe>
             <p className="text-sm text-muted-foreground">
               Candidate: <strong className="text-foreground">{submission.studentId?.name || 'Candidate'}</strong>
               {' · '}Verified {new Date(evalResult.verifiedAt || submission.evaluatedAt).toLocaleDateString()}
             </p>
           </div>
 
-          <div className="p-4 rounded-xl bg-surface-secondary border border-border flex items-center gap-4 shrink-0">
-            <div className="text-right">
-              <span className="text-xs font-mono text-muted-foreground block">Composite score</span>
-              <span className="text-4xl font-bold font-mono tabular-nums text-foreground">
-                {evalResult.overallScore}
-              </span>
-              <span className="text-xs font-mono text-muted-foreground"> / 100</span>
+          <TiltCard maxTilt={3.0} className="shrink-0">
+            <div className="p-4 rounded-xl bg-surface-secondary border border-border flex items-center gap-4">
+              <div className="text-right">
+                <span className="text-xs font-mono text-muted-foreground block">Composite score</span>
+                <span className="text-4xl font-bold font-mono tabular-nums text-foreground">
+                  <ScoreCountUp value={evalResult.overallScore} />
+                </span>
+                <span className="text-xs font-mono text-muted-foreground"> / 100</span>
+              </div>
             </div>
-          </div>
+          </TiltCard>
         </div>
 
         {/* Resume bullet */}
@@ -228,7 +263,7 @@ const EvaluationResult = () => {
               7-Dimension Rubric Breakdown
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {RUBRIC_DIMENSIONS.map((dim) => {
+              {RUBRIC_DIMENSIONS.map((dim, idx) => {
                 const rawScore = evalResult.rubricScores[dim.key] ?? 0;
                 const band = getScoreBand(rawScore);
                 return (
@@ -244,19 +279,20 @@ const EvaluationResult = () => {
                           aria-hidden="true"
                         />
                         <span>
-                          {dim.label} <span className="text-muted-foreground font-mono">({dim.weight})</span>
+                          {dim.label}
                         </span>
                       </span>
                       <span className={`font-mono font-bold tabular-nums ${band.textClass}`}>
-                        {rawScore}/100 · {band.label}
+                        <ScoreCountUp value={rawScore} suffix="/100" /> · {band.label}
                       </span>
                     </div>
-                    <div className="h-2 w-full bg-surface rounded-full overflow-hidden border border-border/50">
-                      <div
-                        className={`h-full rounded-full ${band.barClass}`}
-                        style={{ width: `${Math.min(100, Math.max(0, rawScore))}%` }}
-                      />
-                    </div>
+                    <AnimatedProgressBar
+                      value={rawScore}
+                      barClassName={band.barClass}
+                      trackClassName="bg-surface border border-border/50"
+                      delay={idx * 0.04}
+                      className="h-2 w-full rounded-full overflow-hidden"
+                    />
                   </div>
                 );
               })}
@@ -344,6 +380,25 @@ const EvaluationResult = () => {
           <span>WorkMark Audit Record</span>
         </div>
       </div>
+
+      {(user?.role === 'evaluator' || user?.role === 'admin') && submission.studentId && (
+        <>
+          <ScheduleInterviewModal
+            open={interviewOpen}
+            onClose={() => setInterviewOpen(false)}
+            candidate={submission.studentId}
+            taskId={task?._id}
+            taskTitle={task?.title}
+            submissionId={submission._id}
+          />
+          <SendAssessmentInviteModal
+            open={assessmentOpen}
+            onClose={() => setAssessmentOpen(false)}
+            defaultEmail={submission.studentId.email || ''}
+            defaultName={submission.studentId.name || ''}
+          />
+        </>
+      )}
     </div>
   );
 };
