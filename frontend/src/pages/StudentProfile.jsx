@@ -4,14 +4,17 @@ import { recruiterService } from '../services/api';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
+import { ScheduleInterviewModal, SendAssessmentInviteModal } from '../components/SchedulingInviteModals';
 import { getScoreBand } from '../lib/scoreBands';
-import { ArrowLeft, Mail, Download } from 'lucide-react';
+import { ArrowLeft, Mail, Download, Calendar, Send } from 'lucide-react';
 import { toast } from 'sonner';
 
 const StudentProfile = () => {
   const { id } = useParams();
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
 
   useEffect(() => {
     const fetchProfile = async () => {
@@ -104,11 +107,22 @@ const StudentProfile = () => {
             >
               Export JSON summary
             </Button>
-            <a href={`mailto:${student.email}`}>
-              <Button variant="primary" size="sm" icon={<Mail className="w-3.5 h-3.5" />}>
-                Contact candidate
-              </Button>
-            </a>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setInviteOpen(true)}
+              icon={<Send className="w-3.5 h-3.5" />}
+            >
+              Send assessment link
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => setScheduleOpen(true)}
+              icon={<Calendar className="w-3.5 h-3.5" />}
+            >
+              Schedule interview
+            </Button>
           </div>
         </div>
 
@@ -214,6 +228,19 @@ const StudentProfile = () => {
           </div>
         )}
       </div>
+
+      <ScheduleInterviewModal
+        open={scheduleOpen}
+        onClose={() => setScheduleOpen(false)}
+        candidate={student}
+      />
+
+      <SendAssessmentInviteModal
+        open={inviteOpen}
+        onClose={() => setInviteOpen(false)}
+        defaultEmail={student.email}
+        defaultName={student.name}
+      />
     </div>
   );
 };

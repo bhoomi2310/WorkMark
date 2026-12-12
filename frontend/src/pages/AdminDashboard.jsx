@@ -16,6 +16,7 @@ import {
   X,
   ExternalLink,
   RefreshCw,
+  Calendar,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -192,9 +193,16 @@ const AdminDashboard = () => {
             User governance, challenge moderation, submission oversight, and AI evaluation chain health.
           </p>
         </div>
-        <Button variant="outline" size="sm" icon={<RotateCw className="w-3.5 h-3.5" />} onClick={fetchDashboardData}>
-          Refresh data
-        </Button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link to="/scheduling">
+            <Button variant="outline" size="sm" icon={<Calendar className="w-3.5 h-3.5" />}>
+              Interviews &amp; Invites
+            </Button>
+          </Link>
+          <Button variant="outline" size="sm" icon={<RotateCw className="w-3.5 h-3.5" />} onClick={fetchDashboardData}>
+            Refresh data
+          </Button>
+        </div>
       </div>
 
       {/* KPI Strip */}

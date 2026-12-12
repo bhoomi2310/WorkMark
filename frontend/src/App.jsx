@@ -27,6 +27,8 @@ import EvaluatorSubmissions from './pages/EvaluatorSubmissions';
 import RecruiterSearch from './pages/RecruiterSearch';
 import StudentProfile from './pages/StudentProfile';
 import AdminDashboard from './pages/AdminDashboard';
+import AcceptInvite from './pages/AcceptInvite';
+import SchedulingWorkspace from './pages/SchedulingWorkspace';
 
 const LegacyRecruiterDashboardRedirect = () => {
   const { user, loading } = useAuth();
@@ -56,6 +58,7 @@ function App() {
               <Route path="/tasks" element={<TaskMarketplace />} />
               <Route path="/tasks/:id" element={<TaskDetail />} />
               <Route path="/verify/:id" element={<PublicVerify />} />
+              <Route path="/invites/accept/:token" element={<AcceptInvite />} />
 
               {/* Onboarding */}
               <Route
@@ -147,6 +150,14 @@ function App() {
                 element={
                   <PrivateRoute allowedRoles={['evaluator', 'admin']}>
                     <StudentProfile />
+                  </PrivateRoute>
+                }
+              />
+              <Route
+                path="/scheduling"
+                element={
+                  <PrivateRoute allowedRoles={['evaluator', 'admin']}>
+                    <SchedulingWorkspace />
                   </PrivateRoute>
                 }
               />

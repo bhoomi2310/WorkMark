@@ -2,6 +2,7 @@ import { validationResult } from 'express-validator';
 import Submission from '../models/Submission.js';
 import Task from '../models/Task.js';
 import SkillVerification from '../models/SkillVerification.js';
+import AssessmentInvite from '../models/AssessmentInvite.js';
 import githubService from '../services/githubService.js';
 import evaluationQueue from '../services/evaluationQueue.js';
 
@@ -108,6 +109,26 @@ export const createSubmission = async (req, res, next) => {
     await Task.findByIdAndUpdate(taskId, {
       $inc: { currentSubmissions: 1 },
     });
+
+    // Mark matching active assessment invite as completed
+    if (req.user?.email) {
+      await AssessmentInvite.updateMany(
+        {
+          taskId,
+          candidateEmail: req.user.email.toLowerCase(),
+          status: { $in: ['created', 'sent', 'failed', 'opened', 'started'] },
+          expiresAt: { $gt: new Date() },
+        },
+        {
+          $set: {
+            candidateId: req.user._id,
+            status: 'completed',
+            completedAt: new Date(),
+            submissionId: submission._id,
+          },
+        }
+      );
+    }
 
     // Enqueue for async evaluation with retry and idempotency protection
     evaluationQueue.enqueue(submission._id);

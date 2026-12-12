@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
-import { submissionService, authService } from '../services/api';
+import { submissionService, authService, schedulingService } from '../services/api';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
@@ -27,6 +27,7 @@ import {
   AlertCircle,
   ArrowRight,
   ShieldCheck,
+  Calendar,
 } from 'lucide-react';
 import { Github } from '../components/ui/GithubIcon';
 import { toast } from 'sonner';
@@ -36,6 +37,11 @@ const StudentDashboard = () => {
   const prefersReducedMotion = useReducedMotion();
   const [submissions, setSubmissions] = useState([]);
   const [userData, setUserData] = useState(null);
+  const [interviews, setInterviews] = useState([]);
+  const [slotPickerInterviewId, setSlotPickerInterviewId] = useState(null);
+  const [availableSlots, setAvailableSlots] = useState([]);
+  const [loadingSlots, setLoadingSlots] = useState(false);
+  const [bookingSlotId, setBookingSlotId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
@@ -44,12 +50,14 @@ const StudentDashboard = () => {
     try {
       if (!silent) setLoading(true);
       setError('');
-      const [submissionsData, userProfile] = await Promise.all([
+      const [submissionsData, userProfile, interviewList] = await Promise.all([
         submissionService.getMySubmissions(),
         authService.getMe(),
+        schedulingService.getInterviews().catch(() => []),
       ]);
       setSubmissions(Array.isArray(submissionsData) ? submissionsData : []);
       setUserData(userProfile);
+      setInterviews(Array.isArray(interviewList) ? interviewList : []);
     } catch (err) {
       const msg = err.response?.data?.message || 'Failed to load student dashboard';
       if (!silent) {
@@ -79,6 +87,41 @@ const StudentDashboard = () => {
     }, 4000);
     return () => clearInterval(interval);
   }, [activeStatusKey, fetchData, submissions]);
+
+  const handleOpenSlotPicker = async (interviewId) => {
+    if (slotPickerInterviewId === interviewId) {
+      setSlotPickerInterviewId(null);
+      return;
+    }
+    try {
+      setSlotPickerInterviewId(interviewId);
+      setLoadingSlots(true);
+      const data = await schedulingService.getAvailableSlotsForInterview(interviewId);
+      setAvailableSlots(data.slots || []);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to load open interview times');
+    } finally {
+      setLoadingSlots(false);
+    }
+  };
+
+  const handleBookSlot = async (interviewId, slotId) => {
+    try {
+      setBookingSlotId(slotId);
+      const res = await schedulingService.bookInterviewSlot(interviewId, slotId);
+      setSlotPickerInterviewId(null);
+      if (res.emailDelivery?.candidate?.status === 'sent') {
+        toast.success('Interview time booked and confirmation emailed');
+      } else {
+        toast.success('Interview time booked');
+      }
+      await fetchData(true);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to book slot');
+    } finally {
+      setBookingSlotId(null);
+    }
+  };
 
   const handleRetry = async (submissionId) => {
     try {
@@ -209,6 +252,120 @@ const StudentDashboard = () => {
           </div>
           <Badge variant="accent">Live polling</Badge>
         </div>
+      )}
+
+      {/* Candidate Interview Requests & Schedule */}
+      {interviews.length > 0 && (
+        <Card className="p-6 space-y-4 border-l-4 border-l-accent">
+          <div className="flex items-center justify-between gap-2 pb-3 border-b border-border">
+            <div className="flex items-center gap-2">
+              <Calendar className="w-4 h-4 text-accent-text" aria-hidden="true" />
+              <h2 className="font-bold font-display text-lg text-foreground">Interviews</h2>
+            </div>
+            <span className="text-xs font-mono text-muted-foreground">
+              {interviews.filter((iv) => iv.status === 'requested').length} awaiting selection
+            </span>
+          </div>
+
+          <div className="divide-y divide-border">
+            {interviews.map((iv) => (
+              <div key={iv._id} className="py-3.5 first:pt-0 last:pb-0 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-sm text-foreground">
+                        Interview with {iv.ownerId?.name || 'Hiring Reviewer'}
+                      </span>
+                      <Badge
+                        variant={
+                          iv.status === 'confirmed'
+                            ? 'success'
+                            : iv.status === 'requested'
+                            ? 'warning'
+                            : iv.status === 'cancelled'
+                            ? 'danger'
+                            : 'accent'
+                        }
+                      >
+                        {iv.status === 'requested' ? 'Pick a time' : iv.status}
+                      </Badge>
+                    </div>
+                    {iv.taskId?.title && (
+                      <p className="text-xs text-muted-foreground">Challenge: {iv.taskId.title}</p>
+                    )}
+                    {iv.slotId && (
+                      <p className="text-xs font-mono text-foreground">
+                        {new Date(iv.slotId.startTime).toLocaleString()} –{' '}
+                        {new Date(iv.slotId.endTime).toLocaleTimeString([], {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </p>
+                    )}
+                    {iv.notes && <p className="text-xs text-muted-foreground">{iv.notes}</p>}
+                  </div>
+
+                  {iv.status === 'requested' && (
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      onClick={() => handleOpenSlotPicker(iv._id)}
+                      icon={<Calendar className="w-3.5 h-3.5" />}
+                    >
+                      {slotPickerInterviewId === iv._id ? 'Hide available times' : 'Choose a time'}
+                    </Button>
+                  )}
+                </div>
+
+                {slotPickerInterviewId === iv._id && (
+                  <div className="p-4 rounded-lg bg-surface-secondary border border-border space-y-3">
+                    <p className="text-xs font-semibold text-foreground">
+                      Available open slots
+                    </p>
+                    {loadingSlots ? (
+                      <div className="h-12 rounded bg-muted animate-pulse" />
+                    ) : availableSlots.length === 0 ? (
+                      <p className="text-xs text-muted-foreground">
+                        No open future slots available right now. Check back shortly or contact the reviewer.
+                      </p>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        {availableSlots.map((slot) => (
+                          <div
+                            key={slot._id}
+                            className="p-3 rounded-lg bg-surface border border-border flex items-center justify-between gap-2"
+                          >
+                            <div className="min-w-0">
+                              <span className="text-xs font-semibold text-foreground block truncate">
+                                {slot.title}
+                              </span>
+                              <span className="text-[11px] font-mono text-muted-foreground block">
+                                {new Date(slot.startTime).toLocaleString([], {
+                                  month: 'short',
+                                  day: 'numeric',
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })}
+                              </span>
+                            </div>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              loading={bookingSlotId === slot._id}
+                              onClick={() => handleBookSlot(iv._id, slot._id)}
+                            >
+                              Book
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </Card>
       )}
 
       {/* Real Computed Summary Strip */}

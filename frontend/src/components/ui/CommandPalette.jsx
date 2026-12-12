@@ -16,6 +16,7 @@ import {
   CheckCircle2,
   X,
   UserCheck,
+  Calendar,
 } from 'lucide-react';
 
 export const CommandPalette = () => {
@@ -36,6 +37,7 @@ export const CommandPalette = () => {
     if (pathname.startsWith('/evaluator/')) return 'Evaluator Dashboard';
     if (pathname.startsWith('/admin')) return 'Admin Console';
     if (pathname.startsWith('/recruiter/')) return 'Talent Search';
+    if (pathname.startsWith('/scheduling')) return 'Interviews & Invites';
     return 'Home';
   };
 
@@ -187,6 +189,17 @@ export const CommandPalette = () => {
                       <span className="ml-auto text-[11px] font-mono text-accent-text">Current</span>
                     )}
                   </Command.Item>
+                  <Command.Item
+                    value="Interviews & Invites"
+                    onSelect={() => runCommand(() => navigate('/scheduling'))}
+                    className="flex items-center gap-3 min-h-[44px] px-3 rounded-lg text-sm text-foreground aria-selected:bg-surface-secondary cursor-pointer"
+                  >
+                    <Calendar className="w-4 h-4 text-accent-text shrink-0" aria-hidden="true" />
+                    <span>Interviews &amp; Invites</span>
+                    {activeRouteValue === 'Interviews & Invites' && (
+                      <span className="ml-auto text-[11px] font-mono text-accent-text">Current</span>
+                    )}
+                  </Command.Item>
                 </>
               )}
 
@@ -211,6 +224,17 @@ export const CommandPalette = () => {
                     <Users className="w-4 h-4 text-accent-text shrink-0" aria-hidden="true" />
                     <span>Talent Search</span>
                     {activeRouteValue === 'Talent Search' && (
+                      <span className="ml-auto text-[11px] font-mono text-accent-text">Current</span>
+                    )}
+                  </Command.Item>
+                  <Command.Item
+                    value="Interviews & Invites"
+                    onSelect={() => runCommand(() => navigate('/scheduling'))}
+                    className="flex items-center gap-3 min-h-[44px] px-3 rounded-lg text-sm text-foreground aria-selected:bg-surface-secondary cursor-pointer"
+                  >
+                    <Calendar className="w-4 h-4 text-accent-text shrink-0" aria-hidden="true" />
+                    <span>Interviews &amp; Invites</span>
+                    {activeRouteValue === 'Interviews & Invites' && (
                       <span className="ml-auto text-[11px] font-mono text-accent-text">Current</span>
                     )}
                   </Command.Item>

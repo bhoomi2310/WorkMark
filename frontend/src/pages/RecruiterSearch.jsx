@@ -4,6 +4,7 @@ import { recruiterService } from '../services/api';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
+import { ScheduleInterviewModal, SendAssessmentInviteModal } from '../components/SchedulingInviteModals';
 import { getScoreBand } from '../lib/scoreBands';
 import {
   Search,
@@ -15,6 +16,8 @@ import {
   ArrowUpDown,
   FileSpreadsheet,
   Star,
+  Calendar,
+  Send,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -29,6 +32,8 @@ const RecruiterSearch = () => {
 
   const [selectedForCompare, setSelectedForCompare] = useState([]);
   const [compareModalOpen, setCompareModalOpen] = useState(false);
+  const [scheduleCandidate, setScheduleCandidate] = useState(null);
+  const [inviteCandidate, setInviteCandidate] = useState(null);
   const [shortlist, setShortlist] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem('workmark_shortlist') || localStorage.getItem('skillguard_shortlist') || '[]');
@@ -350,6 +355,25 @@ const RecruiterSearch = () => {
                       Inspect audit profile
                     </Button>
                   </Link>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setScheduleCandidate(candidate)}
+                      icon={<Calendar className="w-3.5 h-3.5" />}
+                    >
+                      Schedule
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setInviteCandidate(candidate)}
+                      icon={<Send className="w-3.5 h-3.5" />}
+                    >
+                      Send test
+                    </Button>
+                  </div>
                 </div>
               </Card>
             );
@@ -443,6 +467,19 @@ const RecruiterSearch = () => {
           </Card>
         </div>
       )}
+
+      <ScheduleInterviewModal
+        open={Boolean(scheduleCandidate)}
+        onClose={() => setScheduleCandidate(null)}
+        candidate={scheduleCandidate}
+      />
+
+      <SendAssessmentInviteModal
+        open={Boolean(inviteCandidate)}
+        onClose={() => setInviteCandidate(null)}
+        defaultEmail={inviteCandidate?.email || ''}
+        defaultName={inviteCandidate?.name || ''}
+      />
     </div>
   );
 };

@@ -131,4 +131,38 @@ export const adminService = {
     api.get('/admin/ai-provider-status').then((res) => res.data),
 };
 
+// Scheduling Service (Phase 9)
+export const schedulingService = {
+  createSlots: (payload) =>
+    api.post('/scheduling/slots', payload).then((res) => res.data),
+  getMySlots: (params) =>
+    api.get('/scheduling/slots', { params }).then((res) => res.data),
+  cancelSlot: (slotId) =>
+    api.delete(`/scheduling/slots/${slotId}`).then((res) => res.data),
+  createInterviewRequest: (payload) =>
+    api.post('/scheduling/interviews', payload).then((res) => res.data),
+  getInterviews: (params) =>
+    api.get('/scheduling/interviews', { params }).then((res) => res.data),
+  getAvailableSlotsForInterview: (interviewId) =>
+    api.get(`/scheduling/interviews/${interviewId}/slots`).then((res) => res.data),
+  bookInterviewSlot: (interviewId, slotId) =>
+    api.post(`/scheduling/interviews/${interviewId}/book`, { slotId }).then((res) => res.data),
+  updateInterviewStatus: (interviewId, status) =>
+    api.put(`/scheduling/interviews/${interviewId}/status`, { status }).then((res) => res.data),
+};
+
+// Assessment Invite Service (Phase 9)
+export const inviteService = {
+  createInvite: (payload) =>
+    api.post('/invites', payload).then((res) => res.data),
+  listInvites: (params) =>
+    api.get('/invites', { params }).then((res) => res.data),
+  sendInviteReminder: (inviteId) =>
+    api.post(`/invites/${inviteId}/remind`).then((res) => res.data),
+  acceptInvite: (token) =>
+    api.get(`/invites/accept/${encodeURIComponent(token)}`).then((res) => res.data),
+  markInviteStarted: (token) =>
+    api.post(`/invites/accept/${encodeURIComponent(token)}/start`).then((res) => res.data),
+};
+
 export default api;

@@ -4,8 +4,9 @@ import { submissionService, taskService } from '../services/api';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
+import { ScheduleInterviewModal, SendAssessmentInviteModal } from '../components/SchedulingInviteModals';
 import { getScoreBand } from '../lib/scoreBands';
-import { ArrowLeft, Users, ExternalLink, FileCode } from 'lucide-react';
+import { ArrowLeft, Users, ExternalLink, FileCode, Calendar, Send } from 'lucide-react';
 import { Github } from '../components/ui/GithubIcon';
 import { toast } from 'sonner';
 
@@ -14,6 +15,8 @@ const EvaluatorSubmissions = () => {
   const [task, setTask] = useState(null);
   const [submissions, setSubmissions] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [scheduleTarget, setScheduleTarget] = useState(null);
+  const [inviteOpen, setInviteOpen] = useState(false);
 
   useEffect(() => {
     const loadData = async () => {
@@ -53,19 +56,29 @@ const EvaluatorSubmissions = () => {
         <span>Back to Evaluator Workspace</span>
       </Link>
 
-      <div className="space-y-2 pb-6 border-b border-border">
-        <div className="flex items-center gap-2.5">
-          {task?.difficulty && <Badge difficulty={task.difficulty}>{task.difficulty}</Badge>}
-          <span className="text-xs font-mono text-muted-foreground">
-            {submissions.length} {submissions.length === 1 ? 'submission' : 'submissions'}
-          </span>
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-border">
+        <div className="space-y-2">
+          <div className="flex items-center gap-2.5">
+            {task?.difficulty && <Badge difficulty={task.difficulty}>{task.difficulty}</Badge>}
+            <span className="text-xs font-mono text-muted-foreground">
+              {submissions.length} {submissions.length === 1 ? 'submission' : 'submissions'}
+            </span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-bold font-display text-foreground">
+            Submissions: {task?.title}
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Review candidate solutions and inspect full rubric scorecards.
+          </p>
         </div>
-        <h1 className="text-2xl sm:text-3xl font-bold font-display text-foreground">
-          Submissions: {task?.title}
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Review candidate solutions and inspect full rubric scorecards.
-        </p>
+        <Button
+          variant="primary"
+          size="sm"
+          icon={<Send className="w-3.5 h-3.5" />}
+          onClick={() => setInviteOpen(true)}
+        >
+          Send assessment link
+        </Button>
       </div>
 
       <Card className="p-6 overflow-hidden">
@@ -151,15 +164,32 @@ const EvaluatorSubmissions = () => {
                       </td>
 
                       <td className="py-4 px-3 text-right">
-                        {isEvaluated ? (
-                          <Link to={`/evaluation/${sub._id}`}>
-                            <Button size="sm" variant="outline" icon={<ExternalLink className="w-3.5 h-3.5" />}>
-                              View scorecard
+                        <div className="inline-flex items-center justify-end gap-2">
+                          {sub.studentId && (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() =>
+                                setScheduleTarget({
+                                  candidate: sub.studentId,
+                                  submissionId: sub._id,
+                                })
+                              }
+                              icon={<Calendar className="w-3.5 h-3.5" />}
+                            >
+                              Schedule
                             </Button>
-                          </Link>
-                        ) : (
-                          <span className="text-muted-foreground font-mono">In queue</span>
-                        )}
+                          )}
+                          {isEvaluated ? (
+                            <Link to={`/evaluation/${sub._id}`}>
+                              <Button size="sm" variant="outline" icon={<ExternalLink className="w-3.5 h-3.5" />}>
+                                View scorecard
+                              </Button>
+                            </Link>
+                          ) : (
+                            <span className="text-muted-foreground font-mono">In queue</span>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -169,6 +199,20 @@ const EvaluatorSubmissions = () => {
           </div>
         )}
       </Card>
+
+      <ScheduleInterviewModal
+        open={Boolean(scheduleTarget)}
+        onClose={() => setScheduleTarget(null)}
+        candidate={scheduleTarget?.candidate}
+        taskId={id}
+        submissionId={scheduleTarget?.submissionId}
+      />
+
+      <SendAssessmentInviteModal
+        open={inviteOpen}
+        onClose={() => setInviteOpen(false)}
+        defaultTaskId={id}
+      />
     </div>
   );
 };

@@ -109,3 +109,4 @@ assessmentInviteSchema.index({ expiresAt: 1 });
 const AssessmentInvite = mongoose.model('AssessmentInvite', assessmentInviteSchema);
 
 export default AssessmentInvite;
+

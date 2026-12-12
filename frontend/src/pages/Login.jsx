@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import Logo from '../components/Logo';
 import OAuthButtons from '../components/OAuthButtons';
@@ -9,13 +9,20 @@ import { Mail, Lock, GraduationCap, ClipboardCheck, Shield } from 'lucide-react'
 import { toast } from 'sonner';
 
 const Login = () => {
-  const [formData, setFormData] = useState({ email: '', password: '' });
+  const [searchParams] = useSearchParams();
+  const redirectParam = searchParams.get('redirect') || '';
+  const prefilledEmail = searchParams.get('email') || '';
+  const [formData, setFormData] = useState({ email: prefilledEmail, password: '' });
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const { login } = useAuth();
   const navigate = useNavigate();
 
   const navigateByRole = (userRole) => {
+    if (redirectParam && redirectParam.startsWith('/')) {
+      navigate(redirectParam);
+      return;
+    }
     if (userRole === 'evaluator') navigate('/evaluator/dashboard');
     else if (userRole === 'admin') navigate('/admin/dashboard');
     else navigate('/dashboard');

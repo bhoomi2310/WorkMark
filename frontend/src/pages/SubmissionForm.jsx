@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
-import { taskService, submissionService } from '../services/api';
+import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom';
+import { taskService, submissionService, inviteService } from '../services/api';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import {
@@ -17,6 +17,8 @@ import { toast } from 'sonner';
 const SubmissionForm = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const inviteToken = searchParams.get('invite') || '';
   const fileInputRef = useRef(null);
 
   const [task, setTask] = useState(null);
@@ -30,6 +32,11 @@ const SubmissionForm = () => {
   const [file, setFile] = useState(null);
   const [codeNotes, setCodeNotes] = useState('');
   const [dragActive, setDragActive] = useState(false);
+
+  useEffect(() => {
+    if (!inviteToken) return;
+    inviteService.markInviteStarted(inviteToken).catch(() => {});
+  }, [inviteToken]);
 
   useEffect(() => {
     const fetchTask = async () => {

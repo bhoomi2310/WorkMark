@@ -69,6 +69,7 @@ const Navbar = () => {
         { to: '/evaluator/tasks/new', label: 'New Challenge' },
         { to: '/tasks', label: 'Challenges' },
         { to: '/recruiter/search', label: 'Talent Search' },
+        { to: '/scheduling', label: 'Interviews & Invites' },
       ];
     }
     if (user.role === 'admin') {
@@ -76,6 +77,7 @@ const Navbar = () => {
         { to: '/admin/dashboard', label: 'Admin Console' },
         { to: '/tasks', label: 'Challenges' },
         { to: '/recruiter/search', label: 'Talent Search' },
+        { to: '/scheduling', label: 'Interviews & Invites' },
       ];
     }
     return [];

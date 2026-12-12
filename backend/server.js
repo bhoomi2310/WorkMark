@@ -17,6 +17,8 @@ import recruiterRoutes from './routes/recruiterRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
 import userRoutes from './routes/userRoutes.js';
 import chatRoutes from './routes/chatRoutes.js';
+import schedulingRoutes from './routes/schedulingRoutes.js';
+import inviteRoutes from './routes/inviteRoutes.js';
 
 dotenv.config();
 
@@ -124,6 +126,8 @@ app.use('/api/recruiter', recruiterRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/chat', chatRoutes);
+app.use('/api/scheduling', schedulingRoutes);
+app.use('/api/invites', inviteRoutes);
 
 // Error Handling Middleware
 app.use(notFound);

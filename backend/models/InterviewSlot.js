@@ -48,3 +48,4 @@ interviewSlotSchema.index({ status: 1, startTime: 1 });
 const InterviewSlot = mongoose.model('InterviewSlot', interviewSlotSchema);
 
 export default InterviewSlot;
+

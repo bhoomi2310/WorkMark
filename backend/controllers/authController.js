@@ -3,6 +3,8 @@ import axios from 'axios';
 import { validationResult } from 'express-validator';
 import { OAuth2Client } from 'google-auth-library';
 import User from '../models/User.js';
+import AssessmentInvite from '../models/AssessmentInvite.js';
+import { hashInviteToken } from './inviteController.js';
 
 const ALLOWED_ROLES = ['student', 'evaluator', 'admin'];
 
@@ -31,7 +33,7 @@ export const register = async (req, res) => {
       return res.status(400).json({ errors: errors.array() });
     }
 
-    const { name, email, password, role, profile } = req.body;
+    const { name, email, password, role, profile, inviteToken } = req.body;
 
     const userExists = await User.findOne({ email });
     if (userExists) {
@@ -49,6 +51,31 @@ export const register = async (req, res) => {
       role: sanitizeRole(role),
       profile: profile || {},
     });
+
+    if (inviteToken) {
+      try {
+        const decoded = jwt.verify(inviteToken, process.env.JWT_SECRET);
+        if (decoded?.purpose === 'assessment_invite' && decoded.inviteId) {
+          await AssessmentInvite.findOneAndUpdate(
+            {
+              _id: decoded.inviteId,
+              tokenHash: hashInviteToken(inviteToken),
+              candidateEmail: user.email.toLowerCase(),
+              status: { $in: ['created', 'sent', 'failed', 'opened'] },
+            },
+            {
+              $set: {
+                candidateId: user._id,
+                status: 'started',
+                startedAt: new Date(),
+              },
+            }
+          );
+        }
+      } catch {
+        // Ignore expired/invalid invite tokens during registration rather than blocking signup
+      }
+    }
 
     res.status(201).json({
       _id: user._id,

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import Logo from '../components/Logo';
 import OAuthButtons from '../components/OAuthButtons';
@@ -9,9 +9,15 @@ import { User, Mail, Lock, GraduationCap, ClipboardCheck, Shield } from 'lucide-
 import { toast } from 'sonner';
 
 const Register = () => {
+  const [searchParams] = useSearchParams();
+  const inviteToken = searchParams.get('invite') || '';
+  const inviteTaskId = searchParams.get('taskId') || '';
+  const prefilledEmail = searchParams.get('email') || '';
+  const prefilledName = searchParams.get('name') || '';
+
   const [formData, setFormData] = useState({
-    name: '',
-    email: '',
+    name: prefilledName,
+    email: prefilledEmail,
     password: '',
     role: 'student',
     profile: {
@@ -66,9 +72,14 @@ const Register = () => {
 
     setLoading(true);
     try {
-      const response = await register(formData);
+      const response = await register({
+        ...formData,
+        ...(inviteToken ? { inviteToken } : {}),
+      });
       toast.success('Account created');
-      if (response.role === 'evaluator') navigate('/evaluator/dashboard');
+      if (inviteToken && inviteTaskId && response.role === 'student') {
+        navigate(`/tasks/${inviteTaskId}/submit?invite=${encodeURIComponent(inviteToken)}`);
+      } else if (response.role === 'evaluator') navigate('/evaluator/dashboard');
       else if (response.role === 'admin') navigate('/admin/dashboard');
       else navigate('/dashboard');
     } catch (error) {
@@ -105,7 +116,14 @@ const Register = () => {
             </div>
           )}
 
+          {inviteToken && (
+            <div className="p-3 rounded-lg bg-accent-muted border border-accent/30 text-xs text-accent-text font-medium">
+              Complete quick registration below to jump directly into your invited coding challenge.
+            </div>
+          )}
+
           <form onSubmit={handleSubmit} className="space-y-4">
+            {!inviteToken && (
             <fieldset className="space-y-2">
               <legend className="text-xs font-semibold text-foreground">Account role</legend>
               <div className="grid grid-cols-3 gap-2">
@@ -134,6 +152,7 @@ const Register = () => {
                 })}
               </div>
             </fieldset>
+            )}
 
             <div className="space-y-1.5">
               <label htmlFor="register-name" className="block text-xs font-semibold text-foreground">

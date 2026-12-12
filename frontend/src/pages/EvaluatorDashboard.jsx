@@ -59,6 +59,11 @@ const EvaluatorDashboard = () => {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
+          <Link to="/scheduling">
+            <Button variant="outline" size="sm" icon={<Calendar className="w-3.5 h-3.5" />}>
+              Interviews &amp; Invites
+            </Button>
+          </Link>
           <Link to="/recruiter/search">
             <Button variant="outline" size="sm" icon={<Users className="w-3.5 h-3.5" />}>
               Talent search

@@ -423,3 +423,4 @@ export const updateInterviewStatus = async (req, res, next) => {
     next(error);
   }
 };
+

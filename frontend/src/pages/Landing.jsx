@@ -1,6 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import {
+  PieChart,
+  Pie,
+  Cell,
+  ResponsiveContainer,
+  Tooltip as RechartsTooltip,
+} from 'recharts';
 import { useAuth } from '../context/AuthContext';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
@@ -100,6 +107,14 @@ const LINE_TONES = {
   verified: 'text-[#34D399]',
 };
 
+const RUBRIC_PIE_DATA = RUBRIC_DIMENSIONS.map((dim) => ({
+  key: dim.key,
+  name: dim.label,
+  weight: dim.weight,
+  value: parseFloat(dim.weight) || 0,
+  colorVar: dim.colorVar,
+}));
+
 const Landing = () => {
   const { user } = useAuth();
   const prefersReducedMotion = useReducedMotion();
@@ -110,6 +125,7 @@ const Landing = () => {
   const [isPlaying, setIsPlaying] = useState(!prefersReducedMotion);
   const [activeStage, setActiveStage] = useState(0);
   const [openFaq, setOpenFaq] = useState(0);
+  const [activeDimIdx, setActiveDimIdx] = useState(null);
 
   useEffect(() => {
     if (prefersReducedMotion) {
@@ -358,16 +374,16 @@ const Landing = () => {
         </div>
       </motion.section>
 
-      {/* Weighted Rubric Bar List */}
+      {/* Weighted Rubric Pie Chart & Breakdown */}
       <motion.section
         aria-labelledby="rubric-heading"
         variants={sectionVariant}
         initial="hidden"
         whileInView="visible"
         viewport={VIEWPORT_ONCE}
-        className="pt-12 border-t border-border grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start"
+        className="pt-12 border-t border-border grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center"
       >
-        <div className="lg:col-span-5 space-y-5">
+        <div className="lg:col-span-5 space-y-4">
           <div className="space-y-3">
             <h2 id="rubric-heading" className="font-display font-bold text-2xl sm:text-3xl text-foreground">
               Seven weighted grading dimensions
@@ -378,19 +394,71 @@ const Landing = () => {
             </p>
           </div>
 
-          <div className="space-y-2 pt-1">
-            <div className="h-2.5 w-full rounded-full overflow-hidden flex gap-0.5 bg-surface-secondary" aria-hidden="true">
-              {RUBRIC_DIMENSIONS.map((dim) => (
-                <div
-                  key={dim.key}
-                  style={{ width: dim.weight, backgroundColor: dim.colorVar }}
-                  className="h-full first:rounded-l-full last:rounded-r-full"
+          <div
+            className="relative h-[260px] w-full max-w-[300px] mx-auto lg:mx-0"
+            role="img"
+            aria-label="Pie chart showing the seven grading weights totaling 100%"
+          >
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={RUBRIC_PIE_DATA}
+                  dataKey="value"
+                  nameKey="name"
+                  cx="50%"
+                  cy="50%"
+                  startAngle={90}
+                  endAngle={-270}
+                  innerRadius={64}
+                  outerRadius={104}
+                  paddingAngle={2}
+                  stroke="var(--background)"
+                  strokeWidth={2}
+                  isAnimationActive={!prefersReducedMotion}
+                  onMouseEnter={(_, idx) => setActiveDimIdx(idx)}
+                  onMouseLeave={() => setActiveDimIdx(null)}
+                >
+                  {RUBRIC_PIE_DATA.map((entry, idx) => (
+                    <Cell
+                      key={entry.key}
+                      fill={entry.colorVar}
+                      opacity={activeDimIdx === null || activeDimIdx === idx ? 1 : 0.45}
+                      className="cursor-pointer transition-opacity duration-150 outline-none"
+                    />
+                  ))}
+                </Pie>
+                <RechartsTooltip
+                  formatter={(value, name) => [`${value}% weight`, name]}
+                  contentStyle={{
+                    backgroundColor: 'var(--surface)',
+                    borderColor: 'var(--border)',
+                    color: 'var(--foreground)',
+                    borderRadius: '8px',
+                    fontFamily: 'JetBrains Mono, monospace',
+                    fontSize: '12px',
+                  }}
                 />
-              ))}
+              </PieChart>
+            </ResponsiveContainer>
+
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-6">
+              <span
+                className="font-mono text-2xl font-bold tabular-nums"
+                style={{
+                  color:
+                    activeDimIdx !== null
+                      ? RUBRIC_PIE_DATA[activeDimIdx]?.colorVar
+                      : 'var(--foreground)',
+                }}
+              >
+                {activeDimIdx !== null ? RUBRIC_PIE_DATA[activeDimIdx]?.weight : '100%'}
+              </span>
+              <span className="text-[11px] font-mono text-muted-foreground leading-tight max-w-[110px] truncate">
+                {activeDimIdx !== null
+                  ? RUBRIC_PIE_DATA[activeDimIdx]?.name
+                  : '7 categories'}
+              </span>
             </div>
-            <p className="text-xs font-mono text-muted-foreground">
-              Combined weight: 100% across 7 graded categories
-            </p>
           </div>
         </div>
 
@@ -399,48 +467,38 @@ const Landing = () => {
           initial="hidden"
           whileInView="visible"
           viewport={VIEWPORT_ONCE}
-          className="lg:col-span-7 divide-y divide-border"
+          className="lg:col-span-7 divide-y divide-border border-t border-b border-border"
         >
-          {RUBRIC_DIMENSIONS.map((dim, idx) => {
-            const numericWeight = parseFloat(dim.weight) || 0;
-            const barScale = Math.min(1, numericWeight / 25);
+          {RUBRIC_PIE_DATA.map((dim, idx) => {
+            const isHighlighted = activeDimIdx === idx;
             return (
               <motion.li
                 key={dim.key}
                 variants={itemVariant}
-                aria-label={`${dim.label}: ${dim.weight}`}
-                className="py-3.5 first:pt-0 last:pb-0 space-y-2"
+                onMouseEnter={() => setActiveDimIdx(idx)}
+                onMouseLeave={() => setActiveDimIdx(null)}
+                onFocus={() => setActiveDimIdx(idx)}
+                onBlur={() => setActiveDimIdx(null)}
+                tabIndex={0}
+                aria-label={`${dim.name}: ${dim.weight}`}
+                className={`py-3.5 px-3 flex items-center justify-between gap-4 rounded-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text ${
+                  isHighlighted ? 'bg-surface-secondary/70' : ''
+                }`}
               >
-                <div className="flex items-center justify-between gap-4">
-                  <span className="text-sm font-medium text-foreground inline-flex items-center gap-2.5 min-w-0">
-                    <span
-                      className="w-2.5 h-2.5 rounded-full shrink-0"
-                      style={{ backgroundColor: dim.colorVar }}
-                      aria-hidden="true"
-                    />
-                    <span className="truncate">{dim.label}</span>
-                  </span>
+                <span className="text-sm font-medium text-foreground inline-flex items-center gap-3 min-w-0">
                   <span
-                    className="text-sm font-mono tabular-nums font-bold shrink-0"
-                    style={{ color: dim.colorVar }}
-                  >
-                    {dim.weight}
-                  </span>
-                </div>
-                <div className="h-2 w-full rounded-full bg-surface-secondary overflow-hidden" aria-hidden="true">
-                  <motion.div
-                    className="h-full rounded-full origin-left"
+                    className="w-3 h-3 rounded-sm shrink-0"
                     style={{ backgroundColor: dim.colorVar }}
-                    initial={prefersReducedMotion ? { scaleX: barScale, opacity: 1 } : { scaleX: 0, opacity: 0.35 }}
-                    whileInView={{ scaleX: barScale, opacity: 1 }}
-                    viewport={VIEWPORT_ONCE}
-                    transition={{
-                      duration: prefersReducedMotion ? 0 : 0.48,
-                      delay: prefersReducedMotion ? 0 : idx * 0.04,
-                      ease: EASE_OUT_QUINT,
-                    }}
+                    aria-hidden="true"
                   />
-                </div>
+                  <span className="truncate">{dim.name}</span>
+                </span>
+                <span
+                  className="text-sm font-mono tabular-nums font-bold shrink-0"
+                  style={{ color: dim.colorVar }}
+                >
+                  {dim.weight}
+                </span>
               </motion.li>
             );
           })}
