@@ -14,7 +14,24 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 
-const SKILL_FILTERS = ['All', 'React', 'Node.js', 'TypeScript', 'Python', 'Go', 'Redis', 'Docker'];
+const SKILL_FILTERS = [
+  'All',
+  'HTML',
+  'CSS',
+  'JavaScript',
+  'React',
+  'Node.js',
+  'TypeScript',
+  'Python',
+  'System Design',
+  'Debugging',
+  'Agentic AI',
+  'Machine Learning',
+  'LLM',
+  'Go',
+  'Redis',
+  'Docker',
+];
 
 const TaskMarketplace = () => {
   const [tasks, setTasks] = useState([]);

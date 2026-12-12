@@ -4,6 +4,15 @@ import User from '../models/User.js';
 import Task from '../models/Task.js';
 import Submission from '../models/Submission.js';
 import SkillVerification from '../models/SkillVerification.js';
+import { buildAiMlEasyTasks } from './seedAiMlChallenges.js';
+import { buildHtmlAndSystemDesignTasks } from './seedHtmlSystemDesignChallenges.js';
+import { buildAiDebuggingTasks } from './seedDebuggingChallenges.js';
+import { buildStarterEasyTasks } from './seedStarterChallenges.js';
+import {
+  PARTNER_EVALUATORS,
+  ensurePartnerEvaluators,
+  assignTasksToPartnerCompanies,
+} from './seedPartnerCompanies.js';
 
 dotenv.config();
 
@@ -20,7 +29,7 @@ const seedDatabase = async () => {
       email: { 
         $in: [
           'student@demo.com', 
-          'evaluator@demo.com', 
+          ...PARTNER_EVALUATORS.map((p) => p.email),
           'admin@demo.com',
           'sarah.chen@stanford.edu',
           'marcus.vance@mit.edu',
@@ -31,19 +40,9 @@ const seedDatabase = async () => {
 
     console.log('Creating demo users...');
 
-    // 1. Evaluator (formerly Provider)
-    const evaluator = await User.create({
-      name: 'Elena Rostova',
-      email: 'evaluator@demo.com',
-      password: 'demo123',
-      role: 'evaluator',
-      onboardingCompleted: true,
-      profile: {
-        company: 'Vanguard Cloud Systems',
-        bio: 'Staff Engineer & Micro-Internship Mentor at Vanguard Cloud.',
-        location: 'San Francisco, CA',
-      },
-    });
+    // 1. Partner Evaluators across multiple companies
+    const partnerEvaluatorsByEmail = await ensurePartnerEvaluators();
+    const evaluator = partnerEvaluatorsByEmail['evaluator@demo.com'];
 
     // 2. Admin
     const admin = await User.create({
@@ -164,7 +163,13 @@ const seedDatabase = async () => {
         instructions: `1. Combine doubly linked list and hash map for O(1) operations.\n2. Implement thread safety using read-write mutexes (sync.RWMutex).\n3. Benchmark performance against Go standard library maps.`,
         evaluationCriteria: `1. Algorithmic complexity: Strict O(1) lookup and eviction.\n2. Thread safety under race detector (go test -race).\n3. Benchmark metrics under 100k operations.`,
       },
+      ...buildAiMlEasyTasks(evaluator._id),
+      ...buildHtmlAndSystemDesignTasks(evaluator._id),
+      ...buildAiDebuggingTasks(evaluator._id),
+      ...buildStarterEasyTasks(evaluator._id),
     ]);
+
+    await assignTasksToPartnerCompanies(partnerEvaluatorsByEmail);
 
     console.log('Seeding student submissions & evaluated scorecards...');
 
