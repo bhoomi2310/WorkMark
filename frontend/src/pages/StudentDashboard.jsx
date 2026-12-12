@@ -2,10 +2,12 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
-import { submissionService, authService, schedulingService } from '../services/api';
+import { submissionService, authService, schedulingService, profileService } from '../services/api';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
+import CategoryScoreDonut from '../components/CategoryScoreDonut';
+import ConnectedProfilesSection from '../components/ConnectedProfilesSection';
 import { getScoreBand } from '../lib/scoreBands';
 import { EASE_OUT_QUINT } from '../lib/motion';
 import {
@@ -38,6 +40,11 @@ const StudentDashboard = () => {
   const [submissions, setSubmissions] = useState([]);
   const [userData, setUserData] = useState(null);
   const [interviews, setInterviews] = useState([]);
+  const [profileBundle, setProfileBundle] = useState({
+    platforms: [],
+    connectedProfiles: [],
+    categoryScore: null,
+  });
   const [slotPickerInterviewId, setSlotPickerInterviewId] = useState(null);
   const [availableSlots, setAvailableSlots] = useState([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
@@ -50,14 +57,22 @@ const StudentDashboard = () => {
     try {
       if (!silent) setLoading(true);
       setError('');
-      const [submissionsData, userProfile, interviewList] = await Promise.all([
+      const [submissionsData, userProfile, interviewList, profilesData] = await Promise.all([
         submissionService.getMySubmissions(),
         authService.getMe(),
         schedulingService.getInterviews().catch(() => []),
+        profileService.getMyProfiles().catch(() => null),
       ]);
       setSubmissions(Array.isArray(submissionsData) ? submissionsData : []);
       setUserData(userProfile);
       setInterviews(Array.isArray(interviewList) ? interviewList : []);
+      if (profilesData) {
+        setProfileBundle({
+          platforms: profilesData.platforms || [],
+          connectedProfiles: profilesData.connectedProfiles || [],
+          categoryScore: profilesData.categoryScore || null,
+        });
+      }
     } catch (err) {
       const msg = err.response?.data?.message || 'Failed to load student dashboard';
       if (!silent) {
@@ -679,6 +694,20 @@ const StudentDashboard = () => {
               </div>
             </Card>
           )}
+        </div>
+      </div>
+
+      {/* Multi-Platform Category Breakdown & Connected Profiles */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="lg:col-span-6">
+          <CategoryScoreDonut categoryScore={profileBundle.categoryScore} />
+        </div>
+        <div className="lg:col-span-6">
+          <ConnectedProfilesSection
+            platforms={profileBundle.platforms}
+            connectedProfiles={profileBundle.connectedProfiles}
+            onUpdated={() => fetchData(true)}
+          />
         </div>
       </div>
     </div>

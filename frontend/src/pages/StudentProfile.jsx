@@ -4,6 +4,8 @@ import { recruiterService } from '../services/api';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
+import CategoryScoreDonut from '../components/CategoryScoreDonut';
+import ConnectedProfilesSection from '../components/ConnectedProfilesSection';
 import { ScheduleInterviewModal, SendAssessmentInviteModal } from '../components/SchedulingInviteModals';
 import { getScoreBand } from '../lib/scoreBands';
 import { ArrowLeft, Mail, Download, Calendar, Send } from 'lucide-react';
@@ -71,7 +73,7 @@ const StudentProfile = () => {
     );
   }
 
-  const { student, verifications, skillStatistics } = profile;
+  const { student, verifications, skillStatistics, categoryScore, connectedProfiles } = profile;
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
@@ -164,6 +166,22 @@ const StudentProfile = () => {
           )}
         </div>
       </Card>
+
+      {/* Category Score Donut & Connected Profiles */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="lg:col-span-6">
+          <CategoryScoreDonut
+            categoryScore={categoryScore}
+            title="Category Breakdown & Cumulative Score"
+          />
+        </div>
+        <div className="lg:col-span-6">
+          <ConnectedProfilesSection
+            connectedProfiles={connectedProfiles || []}
+            readOnly={true}
+          />
+        </div>
+      </div>
 
       <div className="space-y-4">
         <h2 className="text-xl font-bold font-display text-foreground">

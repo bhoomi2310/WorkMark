@@ -1,6 +1,9 @@
 import User from '../models/User.js';
 import SkillVerification from '../models/SkillVerification.js';
 import Submission from '../models/Submission.js';
+import CategoryScore from '../models/CategoryScore.js';
+import ConnectedProfile from '../models/ConnectedProfile.js';
+import { recomputeAndSaveCategoryScores } from '../services/categoryScoringService.js';
 
 // @desc    Search students by verified skills & score thresholds
 // @route   GET /api/recruiter/search
@@ -48,15 +51,21 @@ export const searchStudents = async (req, res, next) => {
       User.countDocuments(query),
     ]);
 
-    // Populate recent verifications for top candidates
+    // Populate recent verifications + category score summary for top candidates
     const studentsWithDetails = await Promise.all(
       users.map(async (user) => {
-        const verifications = await SkillVerification.find({
-          studentId: user._id,
-        })
-          .populate('taskId', 'title description')
-          .sort({ verifiedAt: -1 })
-          .limit(5);
+        const [verifications, catScore] = await Promise.all([
+          SkillVerification.find({
+            studentId: user._id,
+          })
+            .populate('taskId', 'title description')
+            .sort({ verifiedAt: -1 })
+            .limit(5),
+          CategoryScore.findOne({ userId: user._id }),
+        ]);
+
+        const resolvedCategoryScore =
+          catScore || (await recomputeAndSaveCategoryScores(user._id).catch(() => null));
 
         return {
           _id: user._id,
@@ -65,6 +74,7 @@ export const searchStudents = async (req, res, next) => {
           profile: user.profile,
           verifiedSkills: user.verifiedSkills,
           recentVerifications: verifications,
+          categoryScore: resolvedCategoryScore,
         };
       })
     );
@@ -86,7 +96,7 @@ export const getStudentProfile = async (req, res, next) => {
       return res.status(404).json({ message: 'Student profile not found' });
     }
 
-    const [verifications, submissions] = await Promise.all([
+    const [verifications, submissions, connectedProfiles, existingCategoryScore] = await Promise.all([
       SkillVerification.find({ studentId: student._id })
         .populate('taskId', 'title description requiredSkills difficulty')
         .populate('submissionId', 'submissionType githubRepo fileUpload')
@@ -95,7 +105,12 @@ export const getStudentProfile = async (req, res, next) => {
         .populate('taskId', 'title description')
         .populate('evaluationResult')
         .sort({ submittedAt: -1 }),
+      ConnectedProfile.find({ userId: student._id }).sort({ createdAt: 1 }),
+      CategoryScore.findOne({ userId: student._id }),
     ]);
+
+    const categoryScore =
+      existingCategoryScore || (await recomputeAndSaveCategoryScores(student._id).catch(() => null));
 
     // Calculate aggregated skill statistics
     const skillStats = {};
@@ -128,6 +143,8 @@ export const getStudentProfile = async (req, res, next) => {
       skillStatistics: Object.values(skillStats),
       verifications,
       submissions,
+      connectedProfiles,
+      categoryScore,
     });
   } catch (error) {
     next(error);

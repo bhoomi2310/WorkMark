@@ -165,4 +165,17 @@ export const inviteService = {
     api.post(`/invites/accept/${encodeURIComponent(token)}/start`).then((res) => res.data),
 };
 
+// Multi-Platform Connected Profiles & Category Scoring (Phase 8)
+export const profileService = {
+  getMyProfiles: () => api.get('/profiles/me').then((res) => res.data),
+  connectProfile: (platform, handleOrUrl) =>
+    api.put(`/profiles/me/${encodeURIComponent(platform)}`, { handleOrUrl }).then((res) => res.data),
+  refreshProfile: (platform) =>
+    api.post(`/profiles/me/${encodeURIComponent(platform)}/refresh`).then((res) => res.data),
+  disconnectProfile: (platform) =>
+    api.delete(`/profiles/me/${encodeURIComponent(platform)}`).then((res) => res.data),
+  getStudentProfiles: (studentId) =>
+    api.get(`/profiles/student/${encodeURIComponent(studentId)}`).then((res) => res.data),
+};
+
 export default api;

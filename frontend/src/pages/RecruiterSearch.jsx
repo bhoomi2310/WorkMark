@@ -304,6 +304,39 @@ const RecruiterSearch = () => {
                     <p className="text-xs text-muted-foreground">No verified skills recorded yet.</p>
                   )}
 
+                  {candidate.categoryScore && (
+                    <div className="p-2.5 rounded-lg bg-surface-secondary border border-border space-y-1.5">
+                      <div className="flex items-center justify-between text-[11px] font-mono">
+                        <span className="text-muted-foreground">Cumulative profile</span>
+                        <span className="font-bold text-foreground">
+                          {candidate.categoryScore.cumulativeScore !== null
+                            ? `${candidate.categoryScore.cumulativeScore}/100`
+                            : 'Insufficient data'}{' '}
+                          <span className="text-muted-foreground font-normal">
+                            ({candidate.categoryScore.coveragePercent ?? 0}% cov)
+                          </span>
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-4 gap-1 text-[10px] font-mono">
+                        {[
+                          { k: 'dev', label: 'Dev' },
+                          { k: 'dsa', label: 'DSA' },
+                          { k: 'verified_work', label: 'Work' },
+                          { k: 'ml_ai', label: 'ML/AI' },
+                        ].map(({ k, label }) => {
+                          const cat = candidate.categoryScore.categories?.[k];
+                          const val = cat?.status === 'sufficient' ? cat.score : '—';
+                          return (
+                            <div key={k} className="rounded bg-surface px-1.5 py-1 text-center border border-border/60">
+                              <span className="text-muted-foreground block">{label}</span>
+                              <span className="font-bold text-foreground tabular-nums">{val}</span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
                   {candidate.profile?.bio && (
                     <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
                       {candidate.profile.bio}

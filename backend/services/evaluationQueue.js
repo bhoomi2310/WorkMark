@@ -3,6 +3,7 @@ import Task from '../models/Task.js';
 import SkillVerification from '../models/SkillVerification.js';
 import User from '../models/User.js';
 import aiProviderOrchestrator from './aiProviderOrchestrator.js';
+import { recomputeAndSaveCategoryScores } from './categoryScoringService.js';
 
 class EvaluationQueue {
   constructor() {
@@ -172,6 +173,11 @@ class EvaluationQueue {
         $push: { verifiedSkills: { $each: verifiedSkillsForUser } },
       });
     }
+
+    // Recompute student's multi-platform + WorkMark category scores
+    await recomputeAndSaveCategoryScores(submission.studentId).catch((err) =>
+      console.warn('[EvaluationQueue] Category score recomputation skipped:', err.message)
+    );
 
     console.log(`[Queue] Successfully evaluated submission ${submissionId}. Score: ${result.overallScore}/100`);
   }

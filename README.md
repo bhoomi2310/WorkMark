@@ -177,3 +177,41 @@ WorkMark/
 3. **Rate Limiting**: Auth endpoints and submissions are protected by `express-rate-limit` against brute-force and spam.
 4. **Security Headers**: Standard HTTP security headers configured via `helmet`.
 5. **Evaluation Recovery**: Unfinished or interrupted evaluations are automatically recovered and processed on server startup.
+
+
+---
+
+## Multi-Platform Profile Aggregation & Category Scoring Formulas (Phase 8)
+
+WorkMark computes four separate category scores (`0–100` each) alongside a normalized **Cumulative Score** and **Score Coverage %**, configured via environment weights:
+
+- Default category weights (`backend/.env`):
+  - `SCORE_WEIGHT_DEV=0.25` (25%)
+  - `SCORE_WEIGHT_DSA=0.25` (25%)
+  - `SCORE_WEIGHT_VERIFIED_WORK=0.40` (40%)
+  - `SCORE_WEIGHT_ML_AI=0.10` (10%)
+
+### Integration Tiers
+- **Tier A (Official REST APIs)**: `github`, `codeforces`
+- **Tier B (Best-Effort Public Read-Only Endpoint, Cached)**: `leetcode` (labeled best-effort in UI; zero cookies/auth)
+- **Tier C (Link-Only, 0% Weight)**: `codechef`, `codolio`, `linkedin`
+
+### Category Formulas (`backend/services/categoryScoringService.js`)
+1. **Development (`dev`, 0–100)** — requires synced **GitHub** metrics (`status === 'connected'`):
+   - Repository breadth (`0–25`): `25 * min(1, log10(1 + publicRepos) / log10(26))`
+   - Recent activity (`0–35`): `20 * min(1, activeReposLast90d / 5) + 15 * min(1, recentPushEvents90d / 30)`
+   - Community validation (`0–20`): `20 * min(1, log10(1 + totalStars) / log10(51))`
+   - Language breadth (`0–20`): `20 * min(1, distinctTopLanguages / 5)`
+2. **DSA (`dsa`, 0–100)** — requires synced **Codeforces** and/or **LeetCode** metrics:
+   - Codeforces (`0–100`): `60 * min(1, max(0, peakRating - 600) / 1400) + 40 * min(1, weightedSolved / 250)`
+   - LeetCode (`0–100`): `75 * min(1, (0.5*easy + 1.5*medium + 3*hard) / 350)` + contest/volume bonus (`0–25`)
+   - Combined (`55% Codeforces + 45% LeetCode` when both synced; `100%` of the single connected source otherwise)
+3. **Verified Work (`verified_work`, 0–100)** — derived strictly from evaluated WorkMark `SkillVerification` scores (`round(mean(overallScore))`).
+4. **ML/AI (`ml_ai`, 0–100)** — **Option 1**:
+   - Primary (`80%` when both signals exist, `100%` when WorkMark-only): mean `overallScore` across evaluated WorkMark challenges tagged with ML/AI skills/topics.
+   - Supplementary (`20%` when WorkMark ML/AI tasks also exist): verifiable GitHub Python/Jupyter non-fork repositories matching ML topics/keywords.
+   - **Cap**: If only GitHub ML/AI repos exist with zero evaluated ML/AI WorkMark tasks, the `ml_ai` category score is capped at `45/100`.
+5. **Insufficient Data & Cumulative Normalization**:
+   - Unconnected or unavailable categories record `score: null` (`status: 'insufficient_data'`) and are never fabricated as `0`.
+   - `coveragePercent = round(sum(weights[c] for sufficient categories) * 100)`.
+   - `cumulativeScore = round(sum(score[c] * weights[c]) / sum(weights[c]))` normalized over sufficient categories (or `null` when `coveragePercent === 0`).

@@ -8,6 +8,7 @@ import connectDB from './config/database.js';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
 import evaluationQueue from './services/evaluationQueue.js';
 import aiProviderOrchestrator from './services/aiProviderOrchestrator.js';
+import { startScheduledProfileSync } from './services/profileSyncService.js';
 
 // Import route modules
 import authRoutes from './routes/authRoutes.js';
@@ -19,6 +20,7 @@ import userRoutes from './routes/userRoutes.js';
 import chatRoutes from './routes/chatRoutes.js';
 import schedulingRoutes from './routes/schedulingRoutes.js';
 import inviteRoutes from './routes/inviteRoutes.js';
+import profileRoutes from './routes/profileRoutes.js';
 
 dotenv.config();
 
@@ -28,6 +30,7 @@ if (process.env.NODE_ENV !== 'test') {
   connectDB().then(() => {
     // On startup, recover any interrupted or orphaned evaluation jobs
     evaluationQueue.recoverOrphanedJobs();
+    startScheduledProfileSync();
   });
 }
 
@@ -128,6 +131,7 @@ app.use('/api/users', userRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/scheduling', schedulingRoutes);
 app.use('/api/invites', inviteRoutes);
+app.use('/api/profiles', profileRoutes);
 
 // Error Handling Middleware
 app.use(notFound);
