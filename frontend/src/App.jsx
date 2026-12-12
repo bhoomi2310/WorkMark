@@ -1,12 +1,13 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
-import { MotionConfig } from 'framer-motion';
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'framer-motion';
 import { Toaster } from 'sonner';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import PrivateRoute from './components/PrivateRoute';
 import Navbar from './components/Navbar';
 import { ScrollProgressBar } from './components/MotionPrimitives';
+import { WorkMarkPageLoader } from './components/WorkMarkLoader';
 import { CommandPalette } from './components/ui/CommandPalette';
 import ChatWidget from './components/ChatWidget';
 
@@ -40,11 +41,53 @@ const LegacyRecruiterDashboardRedirect = () => {
   return <Navigate to="/dashboard" replace />;
 };
 
+const InitialBootSplash = () => {
+  const { loading: authLoading } = useAuth();
+  const prefersReducedMotion = useReducedMotion();
+  const [minElapsed, setMinElapsed] = useState(Boolean(prefersReducedMotion));
+
+  useEffect(() => {
+    if (prefersReducedMotion) {
+      setMinElapsed(true);
+      return;
+    }
+    const timer = setTimeout(() => setMinElapsed(true), 1150);
+    return () => clearTimeout(timer);
+  }, [prefersReducedMotion]);
+
+  const visible = !prefersReducedMotion && (!minElapsed || authLoading);
+
+  return (
+    <AnimatePresence>
+      {visible && (
+        <motion.div
+          key="workmark-boot-splash"
+          initial={{ opacity: 1 }}
+          exit={{
+            opacity: 0,
+            pointerEvents: 'none',
+            transition: { duration: 0.28, ease: [0.16, 1, 0.3, 1] },
+          }}
+          className="fixed inset-0 z-[60] bg-background flex items-center justify-center"
+        >
+          <WorkMarkPageLoader
+            fullScreen
+            showWordmark
+            label="Loading WorkMark…"
+            sublabel="Preparing verified portfolios & challenges"
+          />
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+};
+
 function App() {
   return (
     <MotionConfig reducedMotion="user">
       <ThemeProvider>
         <AuthProvider>
+          <InitialBootSplash />
           <div className="min-h-screen bg-background text-foreground overflow-x-clip">
             <ScrollProgressBar />
             <Navbar />
