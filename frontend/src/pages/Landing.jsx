@@ -347,26 +347,7 @@ const PinnedHeroDesktop = ({
     });
   };
 
-  // Pure transform + opacity cross-dissolves across scroll progress [0..1]
-  const scene1Opacity = useTransform(scrollYProgress, [0, 0.26, 0.36], [1, 1, 0]);
-  const scene1Y = useTransform(scrollYProgress, [0, 0.26, 0.36], [0, 0, -14]);
-  const scene1Scale = useTransform(scrollYProgress, [0, 0.26, 0.36], [1, 1, 0.98]);
-
-  const scene2Opacity = useTransform(scrollYProgress, [0.28, 0.38, 0.62, 0.72], [0, 1, 1, 0]);
-  const scene2Y = useTransform(scrollYProgress, [0.28, 0.38, 0.62, 0.72], [14, 0, 0, -14]);
-  const scene2Scale = useTransform(scrollYProgress, [0.28, 0.38, 0.62, 0.72], [0.98, 1, 1, 0.98]);
-
-  const scene3Opacity = useTransform(scrollYProgress, [0.64, 0.74, 1], [0, 1, 1]);
-  const scene3Y = useTransform(scrollYProgress, [0.64, 0.74, 1], [14, 0, 0]);
-  const scene3Scale = useTransform(scrollYProgress, [0.64, 0.74, 1], [0.98, 1, 1]);
-
   const progressScaleX = useTransform(scrollYProgress, [0, 1], [0.06, 1]);
-
-  const sceneStyles = [
-    { opacity: scene1Opacity, y: scene1Y, scale: scene1Scale },
-    { opacity: scene2Opacity, y: scene2Y, scale: scene2Scale },
-    { opacity: scene3Opacity, y: scene3Y, scale: scene3Scale },
-  ];
 
   const currentSceneMeta = HERO_SCENES[activeScene];
 
@@ -485,25 +466,21 @@ const PinnedHeroDesktop = ({
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 min-h-[410px]">
-                  {[0, 1, 2].map((sceneIndex) => {
-                    const isActive = activeScene === sceneIndex;
-                    return (
-                      <motion.div
-                        key={HERO_SCENES[sceneIndex].id}
-                        aria-hidden={!isActive}
-                        inert={isActive ? undefined : ''}
-                        style={sceneStyles[sceneIndex]}
-                        className={`col-start-1 row-start-1 min-w-0 h-full ${
-                          isActive ? 'z-10' : 'pointer-events-none'
-                        }`}
-                      >
-                        {sceneIndex === 0 && <EvaluationPreviewCard {...terminalProps} />}
-                        {sceneIndex === 1 && <ProfileScorePreviewCard />}
-                        {sceneIndex === 2 && <InterviewPreviewCard />}
-                      </motion.div>
-                    );
-                  })}
+                <div className="min-h-[430px] bg-surface overflow-hidden">
+                  <AnimatePresence mode="wait">
+                    <motion.div
+                      key={HERO_SCENES[activeScene].id}
+                      initial={{ opacity: 0, y: 10, scale: 0.985 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -10, scale: 0.985 }}
+                      transition={{ duration: 0.16, ease: EASE_OUT_QUINT }}
+                      className="min-h-[430px] h-full"
+                    >
+                      {activeScene === 0 && <EvaluationPreviewCard {...terminalProps} />}
+                      {activeScene === 1 && <ProfileScorePreviewCard />}
+                      {activeScene === 2 && <InterviewPreviewCard />}
+                    </motion.div>
+                  </AnimatePresence>
                 </div>
               </div>
             </TiltCard>
