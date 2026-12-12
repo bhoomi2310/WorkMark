@@ -1,19 +1,21 @@
 FROM node:22-alpine
 
 WORKDIR /app
-ENV NODE_ENV=production
 
-COPY package.json package-lock.json ./
+# Copy package descriptors
+COPY package*.json ./
+
+# Install production dependencies
 RUN npm ci --omit=dev
 
-COPY server.js ./
-COPY config/ ./config/
-COPY controllers/ ./controllers/
-COPY middleware/ ./middleware/
-COPY models/ ./models/
-COPY routes/ ./routes/
-COPY scripts/ ./scripts/
-COPY services/ ./services/
+# Copy application source
+COPY . .
 
+# Expose server port
 EXPOSE 5000
+
+ENV NODE_ENV=production
+ENV PORT=5000
+
 CMD ["node", "server.js"]
+
