@@ -2,16 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Command } from 'cmdk';
 import { useAuth } from '../../context/AuthContext';
-import { useTheme } from '../../context/ThemeContext';
 import {
   Search,
   Home,
   Briefcase,
   LayoutDashboard,
   Users,
-  Moon,
-  Sun,
-  LogOut,
   PlusCircle,
   CheckCircle2,
   X,
@@ -20,8 +16,7 @@ import {
 
 export const CommandPalette = () => {
   const [open, setOpen] = useState(false);
-  const { user, logout } = useAuth();
-  const { theme, toggleTheme } = useTheme();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -226,38 +221,6 @@ export const CommandPalette = () => {
                     )}
                   </Command.Item>
                 </>
-              )}
-            </Command.Group>
-
-            <Command.Group
-              heading="Preferences"
-              className="text-xs font-medium text-muted-foreground px-2 py-1.5"
-            >
-              <Command.Item
-                onSelect={() => runCommand(toggleTheme)}
-                className="flex items-center gap-3 min-h-[44px] px-3 rounded-lg text-sm text-foreground aria-selected:bg-surface-secondary cursor-pointer"
-              >
-                {theme === 'dark' ? (
-                  <Sun className="w-4 h-4 text-[#FBBF24] shrink-0" aria-hidden="true" />
-                ) : (
-                  <Moon className="w-4 h-4 text-accent-text shrink-0" aria-hidden="true" />
-                )}
-                <span>Switch to {theme === 'dark' ? 'Light' : 'Dark'} Theme</span>
-              </Command.Item>
-
-              {user && (
-                <Command.Item
-                  onSelect={() =>
-                    runCommand(() => {
-                      logout();
-                      navigate('/');
-                    })
-                  }
-                  className="flex items-center gap-3 min-h-[44px] px-3 rounded-lg text-sm text-[#B42318] dark:text-[#F87171] aria-selected:bg-[#B42318]/10 cursor-pointer"
-                >
-                  <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>Sign out</span>
-                </Command.Item>
               )}
             </Command.Group>
           </Command.List>

@@ -89,7 +89,7 @@ const HERO_SCENES = [
     label: 'Interview',
     headline: 'Turn verified proof into real interviews.',
     caption:
-      'Hiring teams inspect code evidence, send single-use challenge invites, and schedule candidate interviews from one workspace.',
+      'Hiring teams inspect verified work, send HackerRank or CodeSignal OA links, and propose interview times in one click.',
   },
 ];
 
@@ -266,49 +266,49 @@ const InterviewPreviewCard = () => (
 
       <div className="overflow-hidden rounded-lg border border-border">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-secondary p-3.5">
-          <div>
-            <span className="text-sm font-semibold text-foreground block">
-              Traffic-Limit API Service
-            </span>
-            <span className="text-[11px] font-mono text-muted-foreground">
-              Direct single-use assessment invite
-            </span>
-          </div>
-          <span className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-foreground">
-            <Send className="size-3.5" aria-hidden="true" />
-            Send assessment link
-          </span>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 p-3.5 bg-surface">
-          <div className="space-y-1">
+          <div className="space-y-0.5">
             <p className="text-sm font-semibold text-foreground">Alex Rivera</p>
             <p className="text-xs text-verified font-medium">
               Verified scorecard · 94 / 100
             </p>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-secondary px-3 py-2 text-xs font-medium text-foreground">
+          <span className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-foreground">
             <CalendarDays className="size-3.5" aria-hidden="true" />
-            Schedule interview
+            Invite to interview
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 p-3.5 bg-surface">
+          <div>
+            <span className="text-sm font-semibold text-foreground block">
+              HackerRank Backend OA
+            </span>
+            <span className="text-xs text-muted-foreground">
+              External OA link · Expires in 7 days
+            </span>
+          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-secondary px-3 py-2 text-xs font-medium text-foreground">
+            <Send className="size-3.5" aria-hidden="true" />
+            Send assessment
           </span>
         </div>
       </div>
 
       <div className="grid grid-cols-2 gap-2.5 text-xs">
         <div className="p-3 rounded-lg bg-surface-secondary border border-border">
-          <span className="text-[11px] font-mono text-muted-foreground block">Invite status</span>
+          <span className="text-[11px] font-mono text-muted-foreground block">OA invite status</span>
           <span className="font-semibold text-foreground">Opened · Started</span>
         </div>
         <div className="p-3 rounded-lg bg-surface-secondary border border-border">
-          <span className="text-[11px] font-mono text-muted-foreground block">Next interview</span>
+          <span className="text-[11px] font-mono text-muted-foreground block">Interview proposed</span>
           <span className="font-semibold text-foreground">Thu · 10:30 AM</span>
         </div>
       </div>
     </div>
 
     <div className="pt-3 border-t border-border flex items-center justify-between text-xs text-muted-foreground">
-      <span>Email updates via real SMTP</span>
-      <span className="font-mono text-accent-text font-semibold">Ready to book</span>
+      <span>Delivered to inbox &amp; student dashboard</span>
+      <span className="font-mono text-accent-text font-semibold">One-click confirm</span>
     </div>
   </div>
 );
