@@ -9,6 +9,127 @@ const STARTER_PROMPTS = [
   'How do employers verify a certificate?',
 ];
 
+function cleanAssistantArtifacts(text) {
+  return String(text || '')
+    .replace(/\$\\rightarrow\$|\\rightarrow|\$\\to\$|\\to\b/g, '→')
+    .replace(/^(\s*#{1,4}\s*)\*\*(.+?)\*\*\s*$/gm, '$1$2');
+}
+
+function renderInlineMarkdown(text) {
+  const tokens = String(text || '').split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return tokens.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong key={idx} className="font-semibold text-foreground">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
+      return (
+        <code
+          key={idx}
+          className="px-1.5 py-0.5 rounded bg-surface border border-border/80 font-mono text-[11px] text-foreground break-all"
+        >
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
+
+const FormattedAssistantMessage = ({ text }) => {
+  const lines = cleanAssistantArtifacts(text).split(/\r?\n/);
+  const blocks = [];
+  let listBuffer = null;
+
+  const flushList = () => {
+    if (!listBuffer) return;
+    blocks.push(listBuffer);
+    listBuffer = null;
+  };
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) {
+      flushList();
+      continue;
+    }
+
+    const headingMatch = line.match(/^#{1,4}\s+(.+)$/);
+    if (headingMatch) {
+      flushList();
+      blocks.push({ type: 'heading', text: headingMatch[1].replace(/\*\*/g, '') });
+      continue;
+    }
+
+    const bulletMatch = line.match(/^[-*•]\s*(.+)$/);
+    if (bulletMatch) {
+      if (!listBuffer || listBuffer.type !== 'ul') {
+        flushList();
+        listBuffer = { type: 'ul', items: [] };
+      }
+      listBuffer.items.push(bulletMatch[1]);
+      continue;
+    }
+
+    const orderedMatch = line.match(/^\d+[.)]\s+(.+)$/);
+    if (orderedMatch) {
+      if (!listBuffer || listBuffer.type !== 'ol') {
+        flushList();
+        listBuffer = { type: 'ol', items: [] };
+      }
+      listBuffer.items.push(orderedMatch[1]);
+      continue;
+    }
+
+    flushList();
+    blocks.push({ type: 'p', text: line });
+  }
+  flushList();
+
+  return (
+    <div className="space-y-2.5 text-[13px] leading-relaxed text-foreground/90">
+      {blocks.map((block, idx) => {
+        if (block.type === 'heading') {
+          return (
+            <h4
+              key={idx}
+              className="font-display font-bold text-[13px] text-foreground pt-1 first:pt-0"
+            >
+              {block.text}
+            </h4>
+          );
+        }
+        if (block.type === 'ul') {
+          return (
+            <ul key={idx} className="space-y-1.5 pl-4 list-disc marker:text-accent-text">
+              {block.items.map((item, itemIdx) => (
+                <li key={itemIdx} className="pl-0.5">
+                  {renderInlineMarkdown(item)}
+                </li>
+              ))}
+            </ul>
+          );
+        }
+        if (block.type === 'ol') {
+          return (
+            <ol key={idx} className="space-y-1.5 pl-4 list-decimal marker:font-mono marker:text-xs marker:text-accent-text">
+              {block.items.map((item, itemIdx) => (
+                <li key={itemIdx} className="pl-0.5">
+                  {renderInlineMarkdown(item)}
+                </li>
+              ))}
+            </ol>
+          );
+        }
+        return <p key={idx}>{renderInlineMarkdown(block.text)}</p>;
+      })}
+    </div>
+  );
+};
+
 const ChatWidget = () => {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
@@ -78,7 +199,7 @@ const ChatWidget = () => {
           role="dialog"
           aria-modal="false"
           aria-label="WorkMark AI Assistant"
-          className="w-[calc(100vw-2.5rem)] sm:w-96 rounded-xl bg-surface border border-border shadow-elevated flex flex-col overflow-hidden max-h-[75vh]"
+          className="w-[calc(100vw-2.5rem)] sm:w-[420px] rounded-xl bg-surface border border-border shadow-elevated flex flex-col overflow-hidden max-h-[75vh]"
         >
           {/* Header */}
           <div className="px-4 py-3 bg-surface-secondary border-b border-border flex items-center justify-between gap-2">
@@ -119,13 +240,17 @@ const ChatWidget = () => {
                 className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}
               >
                 <div
-                  className={`max-w-[85%] rounded-lg px-3.5 py-2.5 text-xs sm:text-sm leading-relaxed whitespace-pre-wrap ${
+                  className={`max-w-[88%] rounded-xl px-3.5 py-2.5 ${
                     m.role === 'user'
-                      ? 'bg-accent text-accent-foreground'
+                      ? 'bg-accent text-accent-foreground text-[13px] leading-relaxed whitespace-pre-wrap'
                       : 'bg-surface-secondary border border-border text-foreground'
                   }`}
                 >
-                  {m.text}
+                  {m.role === 'user' ? (
+                    m.text
+                  ) : (
+                    <FormattedAssistantMessage text={m.text} />
+                  )}
                 </div>
               </div>
             ))}

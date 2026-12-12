@@ -15,7 +15,7 @@ import {
   ScoreCountUp,
   TiltCard,
 } from '../components/MotionPrimitives';
-import { getScoreBand } from '../lib/scoreBands';
+import { getScoreBand, RUBRIC_DIMENSIONS } from '../lib/scoreBands';
 import {
   Radar,
   RadarChart,
@@ -215,6 +215,7 @@ const StudentDashboard = () => {
     (s) => s.status === 'evaluating' || s.status === 'pending'
   );
   const failedSubmissions = submissions.filter((s) => s.status === 'failed');
+  const latestEvaluated = evaluatedSubmissions.find((s) => s.evaluationResult) || null;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
@@ -598,140 +599,234 @@ const StudentDashboard = () => {
         </div>
       </dl>
 
-      {/* Asymmetric Main Workspace: 8 cols Ledger + 4 cols Skill Profile */}
+      {/* Asymmetric Main Workspace: 8 cols Ledger + Brief Scorecard + 4 cols Skill Profile */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Submission Ledger */}
-        <Card className="lg:col-span-8 p-6 space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-border">
-            <div>
-              <h2 className="font-bold font-display text-xl text-foreground">
-                Submission ledger
-              </h2>
-              <p className="text-xs text-muted-foreground">
-                Each evaluated submission generates a scorecard, resume bullet, and public proof link.
-              </p>
-            </div>
-            <Link to="/tasks">
-              <Button size="sm" variant="outline">
-                New submission
-              </Button>
-            </Link>
-          </div>
-
-          {submissions.length === 0 ? (
-            <div className="py-12 text-center space-y-3">
-              <FileCode className="w-10 h-10 text-muted-foreground mx-auto" aria-hidden="true" />
-              <h3 className="text-base font-bold font-display text-foreground">
-                No submissions yet
-              </h3>
-              <p className="text-sm text-muted-foreground max-w-md mx-auto">
-                Pick a coding challenge from the directory, submit a GitHub repository or source archive, and track its live evaluation here.
-              </p>
-              <div className="pt-2">
-                <Link to="/tasks">
-                  <Button size="sm" variant="primary">
-                    Explore challenges
-                  </Button>
-                </Link>
+        <div className="lg:col-span-8 space-y-6">
+          {/* Submission Ledger */}
+          <Card className="p-6 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-border">
+              <div>
+                <h2 className="font-bold font-display text-xl text-foreground">
+                  Submission ledger
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Each evaluated submission generates a scorecard, resume bullet, and public proof link.
+                </p>
               </div>
+              <Link to="/tasks">
+                <Button size="sm" variant="outline">
+                  New submission
+                </Button>
+              </Link>
             </div>
-          ) : (
-            <div className="divide-y divide-border">
-              {submissions.map((sub) => {
-                const isEvaluated = sub.status === 'evaluated';
-                const isEvaluating = sub.status === 'evaluating' || sub.status === 'pending';
-                const isFailed = sub.status === 'failed';
-                const score = sub.evaluationResult?.overallScore;
-                const band = getScoreBand(score);
 
-                return (
-                  <div
-                    key={sub._id}
-                    className="py-4 first:pt-0 last:pb-0 flex flex-col md:flex-row md:items-center justify-between gap-4"
-                  >
-                    <div className="space-y-1.5 min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="font-bold font-display text-foreground text-base">
-                          {sub.taskId?.title || 'Challenge Task'}
-                        </h3>
-                        {isEvaluated && (
-                          <Badge variant={band.badgeVariant}>
-                            <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
-                            <span>
-                              {band.label} (<ScoreCountUp value={score} suffix="/100" />)
-                            </span>
-                          </Badge>
-                        )}
-                        {isEvaluating && (
-                          <Badge variant="warning">
-                            <Clock className="w-3 h-3" aria-hidden="true" />
-                            <span>{sub.status === 'pending' ? 'Queued' : 'Evaluating'}</span>
-                          </Badge>
-                        )}
-                        {isFailed && (
-                          <Badge variant="danger">
-                            <AlertCircle className="w-3 h-3" aria-hidden="true" />
-                            <span>Evaluation failed</span>
-                          </Badge>
-                        )}
-                      </div>
+            {submissions.length === 0 ? (
+              <div className="py-12 text-center space-y-3">
+                <FileCode className="w-10 h-10 text-muted-foreground mx-auto" aria-hidden="true" />
+                <h3 className="text-base font-bold font-display text-foreground">
+                  No submissions yet
+                </h3>
+                <p className="text-sm text-muted-foreground max-w-md mx-auto">
+                  Pick a coding challenge from the directory, submit a GitHub repository or source archive, and track its live evaluation here.
+                </p>
+                <div className="pt-2">
+                  <Link to="/tasks">
+                    <Button size="sm" variant="primary">
+                      Explore challenges
+                    </Button>
+                  </Link>
+                </div>
+              </div>
+            ) : (
+              <div className="divide-y divide-border">
+                {submissions.map((sub) => {
+                  const isEvaluated = sub.status === 'evaluated';
+                  const isEvaluating = sub.status === 'evaluating' || sub.status === 'pending';
+                  const isFailed = sub.status === 'failed';
+                  const score = sub.evaluationResult?.overallScore;
+                  const band = getScoreBand(score);
 
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground font-mono">
-                        <span>{new Date(sub.submittedAt).toLocaleDateString()}</span>
-                        <span aria-hidden="true">·</span>
-                        <span className="inline-flex items-center gap-1 min-w-0 truncate max-w-xs sm:max-w-md">
-                          {sub.submissionType === 'github' ? (
-                            <Github className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                          ) : (
-                            <FileCode className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  return (
+                    <div
+                      key={sub._id}
+                      className="py-4 first:pt-0 last:pb-0 flex flex-col md:flex-row md:items-center justify-between gap-4"
+                    >
+                      <div className="space-y-1.5 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="font-bold font-display text-foreground text-base">
+                            {sub.taskId?.title || 'Challenge Task'}
+                          </h3>
+                          {isEvaluated && (
+                            <Badge variant={band.badgeVariant}>
+                              <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
+                              <span>
+                                {band.label} (<ScoreCountUp value={score} suffix="/100" />)
+                              </span>
+                            </Badge>
                           )}
-                          <span className="truncate">
-                            {sub.submissionType === 'github'
-                              ? sub.githubRepo?.url
-                              : sub.fileUpload?.originalName}
+                          {isEvaluating && (
+                            <Badge variant="warning">
+                              <Clock className="w-3 h-3" aria-hidden="true" />
+                              <span>{sub.status === 'pending' ? 'Queued' : 'Evaluating'}</span>
+                            </Badge>
+                          )}
+                          {isFailed && (
+                            <Badge variant="danger">
+                              <AlertCircle className="w-3 h-3" aria-hidden="true" />
+                              <span>Evaluation failed</span>
+                            </Badge>
+                          )}
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground font-mono">
+                          <span>{new Date(sub.submittedAt).toLocaleDateString()}</span>
+                          <span aria-hidden="true">·</span>
+                          <span className="inline-flex items-center gap-1 min-w-0 truncate max-w-xs sm:max-w-md">
+                            {sub.submissionType === 'github' ? (
+                              <Github className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            ) : (
+                              <FileCode className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            )}
+                            <span className="truncate">
+                              {sub.submissionType === 'github'
+                                ? sub.githubRepo?.url
+                                : sub.fileUpload?.originalName}
+                            </span>
                           </span>
-                        </span>
+                        </div>
+
+                        {sub.evaluationResult?.resumeBullet && (
+                          <p className="text-xs text-muted-foreground italic pl-3 border-l-2 border-accent mt-2 max-w-2xl">
+                            “{sub.evaluationResult.resumeBullet}”
+                          </p>
+                        )}
+
+                        {isFailed && sub.lastError && (
+                          <p className="text-xs text-[#B42318] dark:text-[#F87171] font-mono">
+                            {sub.lastError}
+                          </p>
+                        )}
                       </div>
 
-                      {sub.evaluationResult?.resumeBullet && (
-                        <p className="text-xs text-muted-foreground italic pl-3 border-l-2 border-accent mt-2 max-w-2xl">
-                          “{sub.evaluationResult.resumeBullet}”
-                        </p>
-                      )}
+                      <div className="flex items-center gap-2 shrink-0">
+                        {isEvaluated && (
+                          <Link to={`/evaluation/${sub._id}`}>
+                            <Button size="sm" variant="outline" icon={<ExternalLink className="w-3.5 h-3.5" />}>
+                              View scorecard
+                            </Button>
+                          </Link>
+                        )}
 
-                      {isFailed && sub.lastError && (
-                        <p className="text-xs text-[#B42318] dark:text-[#F87171] font-mono">
-                          {sub.lastError}
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      {isEvaluated && (
-                        <Link to={`/evaluation/${sub._id}`}>
-                          <Button size="sm" variant="outline" icon={<ExternalLink className="w-3.5 h-3.5" />}>
-                            View scorecard
+                        {isFailed && (
+                          <Button
+                            size="sm"
+                            variant="danger"
+                            onClick={() => handleRetry(sub._id)}
+                            icon={<RotateCw className="w-3.5 h-3.5" />}
+                          >
+                            Retry evaluation
                           </Button>
-                        </Link>
-                      )}
-
-                      {isFailed && (
-                        <Button
-                          size="sm"
-                          variant="danger"
-                          onClick={() => handleRetry(sub._id)}
-                          icon={<RotateCw className="w-3.5 h-3.5" />}
-                        >
-                          Retry evaluation
-                        </Button>
-                      )}
+                        )}
+                      </div>
                     </div>
+                  );
+                })}
+              </div>
+            )}
+          </Card>
+
+          {/* Brief Latest Scorecard Preview */}
+          {latestEvaluated && (() => {
+            const evalRes = latestEvaluated.evaluationResult;
+            const latestBand = getScoreBand(evalRes.overallScore);
+            const rubricScores = evalRes.rubricScores || {};
+            const strengths = (evalRes.strengths || []).slice(0, 2);
+
+            return (
+              <Card className="p-6 space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-border">
+                  <div className="space-y-1 min-w-0">
+                    <span className="text-[11px] font-mono font-semibold text-accent-text uppercase tracking-wider block">
+                      Latest scorecard snapshot
+                    </span>
+                    <h2 className="font-bold font-display text-lg text-foreground truncate">
+                      {latestEvaluated.taskId?.title || 'Evaluated Challenge'}
+                    </h2>
                   </div>
-                );
-              })}
-            </div>
-          )}
-        </Card>
+
+                  <div className="flex items-center gap-3 shrink-0">
+                    <div className="text-right">
+                      <span className={`text-2xl font-bold font-mono tabular-nums ${latestBand.textClass}`}>
+                        <ScoreCountUp value={evalRes.overallScore} suffix="/100" />
+                      </span>
+                    </div>
+                    <Badge variant={latestBand.badgeVariant}>
+                      {latestBand.label} ({latestBand.code})
+                    </Badge>
+                  </div>
+                </div>
+
+                {evalRes.rubricScores && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {RUBRIC_DIMENSIONS.map((dim, idx) => {
+                      const val = rubricScores[dim.key];
+                      if (val === undefined || val === null) return null;
+                      return (
+                        <div key={dim.key} className="p-3 rounded-lg bg-surface-secondary/70 border border-border/80 space-y-1.5">
+                          <div className="flex items-center justify-between gap-2 text-xs">
+                            <span className="font-medium text-foreground inline-flex items-center gap-2 min-w-0">
+                              <span
+                                className="w-2 h-2 rounded-sm shrink-0"
+                                style={{ backgroundColor: dim.colorVar }}
+                                aria-hidden="true"
+                              />
+                              <span className="truncate">{dim.label}</span>
+                            </span>
+                            <span className="font-mono font-bold tabular-nums text-foreground shrink-0">
+                              <ScoreCountUp value={val} suffix="/100" />
+                            </span>
+                          </div>
+                          <AnimatedProgressBar
+                            value={val}
+                            color={dim.colorVar}
+                            trackClassName="bg-surface"
+                            delay={idx * 0.03}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {strengths.length > 0 && (
+                  <div className="space-y-1.5 pt-1">
+                    <span className="text-xs font-semibold text-verified block">Key verified strengths</span>
+                    <ul className="space-y-1 text-xs text-muted-foreground">
+                      {strengths.map((st, idx) => (
+                        <li key={idx} className="flex items-start gap-2">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-verified shrink-0 mt-0.5" aria-hidden="true" />
+                          <span>{st}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                <div className="pt-3 border-t border-border flex flex-wrap items-center justify-between gap-2.5">
+                  <Link to={`/verify/${latestEvaluated._id}`} className="text-xs font-mono text-accent-text hover:underline inline-flex items-center gap-1">
+                    <span>Public verification proof</span>
+                    <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                  </Link>
+                  <Link to={`/evaluation/${latestEvaluated._id}`}>
+                    <Button size="sm" variant="outline" icon={<ArrowRight className="w-3.5 h-3.5" />}>
+                      Open full scorecard
+                    </Button>
+                  </Link>
+                </div>
+              </Card>
+            );
+          })()}
+        </div>
 
         {/* Right Rail: Skill Radar + Accessible Table Fallback + Credential Pins */}
         <div className="lg:col-span-4 space-y-6">

@@ -145,20 +145,24 @@ const RUBRIC_PIE_DATA = RUBRIC_DIMENSIONS.map((dim) => ({
 
 const FAQS = [
   {
-    q: 'How are scores kept consistent and evidence-based?',
-    a: 'Every evaluation enforces a strict JSON Schema validated server-side with Zod. Scores must cite concrete files, functions, or patterns present in the inspected code across seven weighted rubric dimensions.',
+    q: 'How is my code graded, and can I see why I received my score?',
+    a: 'Every submission is evaluated across seven practical engineering areas—such as correctness, code structure, error handling, tests, and security. Your scorecard explains strengths and areas to improve using real examples from your files.',
   },
   {
-    q: 'What happens if the primary AI provider is unavailable or rate-limited?',
-    a: 'Evaluations run sequentially through a configured provider chain (Azure OpenAI → Gemini → NVIDIA Nemotron) with a circuit-breaker cooldown so jobs stay reliable without running duplicate evaluations in parallel.',
+    q: 'What formats can I submit for a challenge?',
+    a: 'You can submit a link to a public GitHub repository (including a specific branch) or upload your project files or archive directly. Progress updates automatically on your dashboard until the scorecard is ready.',
   },
   {
-    q: 'How does WorkMark defend against prompt injection in candidate code?',
-    a: 'Candidate code and READMEs are sanitized and enclosed inside <UNTRUSTED_SUBMISSION_CODE> delimiters with explicit instructions forbidding submitted text from altering scoring rules.',
+    q: 'Do I lose points if I do not link every coding profile?',
+    a: 'No. Linking GitHub, Codeforces, LeetCode, CodeChef, GeeksforGeeks, or HackerRank adds helpful context to your profile score, while leaving any platform unlinked never lowers your rating.',
   },
   {
-    q: 'How can employers or evaluators verify a candidate credential?',
-    a: 'Every evaluated submission receives an immutable public URL (/verify/:id) displaying the task specification, overall band score, cited evidence, and audit metadata, alongside a printable PDF export.',
+    q: 'How do hiring teams review my work and reach out?',
+    a: 'Hiring teams can inspect your verified scorecards in Talent Search, send you an online assessment link (such as HackerRank or CodeSignal), or invite you to an interview with proposed time options.',
+  },
+  {
+    q: 'Can anyone change or fake a WorkMark certificate?',
+    a: 'No. Once a submission is graded, its public verification page locks in the challenge details, final score, evidence summary, and completion date so anyone opening your link sees an authentic record.',
   },
 ];
 
@@ -252,7 +256,7 @@ const ProfileScorePreviewCard = () => (
 );
 
 const InterviewPreviewCard = () => (
-  <div className="p-4 sm:p-5 space-y-4 h-full bg-surface flex flex-col justify-between">
+  <div className="p-4 sm:p-5 space-y-4 h-full bg-surface">
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2 pb-3 border-b border-border">
         <div className="flex items-center gap-2">
@@ -304,11 +308,6 @@ const InterviewPreviewCard = () => (
           <span className="font-semibold text-foreground">Thu · 10:30 AM</span>
         </div>
       </div>
-    </div>
-
-    <div className="pt-3 border-t border-border flex items-center justify-between text-xs text-muted-foreground">
-      <span>Delivered to inbox &amp; student dashboard</span>
-      <span className="font-mono text-accent-text font-semibold">One-click confirm</span>
     </div>
   </div>
 );
@@ -483,9 +482,6 @@ const PinnedHeroDesktop = ({
                 <div className="px-4 py-2.5 bg-surface-secondary border-b border-border flex items-center justify-between">
                   <span className="font-mono text-[11px] font-semibold text-foreground">
                     {currentSceneMeta.step}
-                  </span>
-                  <span className="font-mono text-[11px] text-muted-foreground">
-                    Scroll or click steps ({activeScene + 1}/3)
                   </span>
                 </div>
 
@@ -872,7 +868,8 @@ const Landing = () => {
           viewport={VIEWPORT_ONCE}
           className="pt-12 border-t border-border grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center"
         >
-          <div className="lg:col-span-5 space-y-4">
+          {/* Left Column: Heading + 7 Grading Parameters */}
+          <div className="lg:col-span-6 space-y-6">
             <div className="space-y-3">
               <HeadlineWipe
                 as="h2"
@@ -887,7 +884,45 @@ const Landing = () => {
               </p>
             </div>
 
-            <ChartDrawIn className="relative h-[260px] w-full max-w-[300px] mx-auto lg:mx-0">
+            <motion.ul
+              variants={staggerContainer}
+              initial="hidden"
+              whileInView="visible"
+              viewport={VIEWPORT_ONCE}
+              className="divide-y divide-border border-t border-b border-border"
+            >
+              {RUBRIC_PIE_DATA.map((dim, idx) => {
+                const isHighlighted = activeDimIdx === idx;
+                return (
+                  <motion.li
+                    key={dim.key}
+                    variants={itemVariant}
+                    onMouseEnter={() => setActiveDimIdx(idx)}
+                    onMouseLeave={() => setActiveDimIdx(null)}
+                    onFocus={() => setActiveDimIdx(idx)}
+                    onBlur={() => setActiveDimIdx(null)}
+                    tabIndex={0}
+                    className={`py-3.5 px-3 flex items-center justify-between gap-4 rounded-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text ${
+                      isHighlighted ? 'bg-surface-secondary/70' : ''
+                    }`}
+                  >
+                    <span className="text-sm font-medium text-foreground inline-flex items-center gap-3 min-w-0">
+                      <span
+                        className="w-3 h-3 rounded-sm shrink-0"
+                        style={{ backgroundColor: dim.colorVar }}
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">{dim.name}</span>
+                    </span>
+                  </motion.li>
+                );
+              })}
+            </motion.ul>
+          </div>
+
+          {/* Right Column: Large Interactive Pie Chart */}
+          <div className="lg:col-span-6 flex items-center justify-center">
+            <ChartDrawIn className="relative h-[320px] sm:h-[380px] lg:h-[420px] w-full max-w-[420px] mx-auto">
               {({ isInView }) => (
                 <div
                   className="relative h-full w-full"
@@ -905,8 +940,8 @@ const Landing = () => {
                           cy="50%"
                           startAngle={90}
                           endAngle={-270}
-                          innerRadius={64}
-                          outerRadius={104}
+                          innerRadius="54%"
+                          outerRadius="92%"
                           paddingAngle={2}
                           stroke="var(--background)"
                           strokeWidth={2}
@@ -927,13 +962,13 @@ const Landing = () => {
                     </ResponsiveContainer>
                   ) : (
                     <div className="h-full flex items-center justify-center">
-                      <div className="w-52 h-52 rounded-full border-[16px] border-muted" />
+                      <div className="w-72 h-72 rounded-full border-[22px] border-muted" />
                     </div>
                   )}
 
-                  <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-6">
+                  <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-8">
                     <span
-                      className="font-mono text-2xl font-bold tabular-nums"
+                      className="font-mono text-3xl sm:text-4xl font-bold tabular-nums"
                       style={{
                         color:
                           activeDimIdx !== null
@@ -943,7 +978,7 @@ const Landing = () => {
                     >
                       {activeDimIdx === null ? <ScoreCountUp value={7} /> : ''}
                     </span>
-                    <span className="text-[11px] font-mono text-muted-foreground leading-tight max-w-[110px] truncate">
+                    <span className="text-xs sm:text-sm font-mono text-muted-foreground leading-snug max-w-[175px] text-balance">
                       {activeDimIdx !== null
                         ? RUBRIC_PIE_DATA[activeDimIdx]?.name
                         : 'categories'}
@@ -953,41 +988,6 @@ const Landing = () => {
               )}
             </ChartDrawIn>
           </div>
-
-          <motion.ul
-            variants={staggerContainer}
-            initial="hidden"
-            whileInView="visible"
-            viewport={VIEWPORT_ONCE}
-            className="lg:col-span-7 divide-y divide-border border-t border-b border-border"
-          >
-            {RUBRIC_PIE_DATA.map((dim, idx) => {
-              const isHighlighted = activeDimIdx === idx;
-              return (
-                <motion.li
-                  key={dim.key}
-                  variants={itemVariant}
-                  onMouseEnter={() => setActiveDimIdx(idx)}
-                  onMouseLeave={() => setActiveDimIdx(null)}
-                  onFocus={() => setActiveDimIdx(idx)}
-                  onBlur={() => setActiveDimIdx(null)}
-                  tabIndex={0}
-                  className={`py-3.5 px-3 flex items-center justify-between gap-4 rounded-md transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text ${
-                    isHighlighted ? 'bg-surface-secondary/70' : ''
-                  }`}
-                >
-                  <span className="text-sm font-medium text-foreground inline-flex items-center gap-3 min-w-0">
-                    <span
-                      className="w-3 h-3 rounded-sm shrink-0"
-                      style={{ backgroundColor: dim.colorVar }}
-                      aria-hidden="true"
-                    />
-                    <span className="truncate">{dim.name}</span>
-                  </span>
-                </motion.li>
-              );
-            })}
-          </motion.ul>
         </motion.section>
 
         {/* Restored FAQ Section (Methodology & Trust) */}
@@ -1005,10 +1005,10 @@ const Landing = () => {
               id="faq-heading"
               className="font-display font-bold text-2xl sm:text-3xl text-foreground"
             >
-              Questions &amp; methodology
+              Frequently asked questions
             </HeadlineWipe>
             <p className="font-sans text-sm sm:text-base font-medium text-foreground/85 leading-relaxed">
-              How code inspection, multi-provider resilience, and public certificates work.
+              Clear answers about submissions, scoring, linked coding profiles, and hiring invites.
             </p>
           </div>
 
@@ -1045,7 +1045,7 @@ const Landing = () => {
                         animate={{ opacity: 1, y: 0 }}
                         exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
                         transition={{ duration: prefersReducedMotion ? 0 : 0.16, ease: EASE_OUT_QUINT }}
-                        className="px-5 pb-4 pt-3 text-sm text-muted-foreground leading-relaxed border-t border-border/60"
+                        className="px-5 pb-4 pt-3 text-sm font-sans text-foreground/85 leading-relaxed border-t border-border/60"
                       >
                         {item.a}
                       </motion.div>
