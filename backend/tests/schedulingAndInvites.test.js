@@ -79,8 +79,12 @@ function makeChain(value) {
 describe('Phase 9 Scheduling & Assessment Invites', () => {
   const savedJwtSecret = process.env.JWT_SECRET;
   const savedSmtp = {
+    EMAIL_PROVIDER: process.env.EMAIL_PROVIDER,
+    RESEND_API_KEY: process.env.RESEND_API_KEY,
+    EMAIL_FROM: process.env.EMAIL_FROM,
     SMTP_HOST: process.env.SMTP_HOST,
     SMTP_PORT: process.env.SMTP_PORT,
+    SMTP_SECURE: process.env.SMTP_SECURE,
     SMTP_USER: process.env.SMTP_USER,
     SMTP_PASS: process.env.SMTP_PASS,
     SMTP_FROM: process.env.SMTP_FROM,
@@ -178,12 +182,18 @@ describe('Phase 9 Scheduling & Assessment Invites', () => {
 
   beforeEach(() => {
     process.env.JWT_SECRET = 'phase9-test-secret-32-chars-min';
+    delete process.env.EMAIL_PROVIDER;
+    delete process.env.RESEND_API_KEY;
+    delete process.env.EMAIL_FROM;
     delete process.env.SMTP_HOST;
     delete process.env.SMTP_PORT;
+    delete process.env.SMTP_SECURE;
     delete process.env.SMTP_USER;
     delete process.env.SMTP_PASS;
     delete process.env.SMTP_FROM;
     emailService.setEmailTransporterOverride(null);
+    emailService.setResendRequestOverride(null);
+    emailService.setEmailRetryDelayOverride(0);
 
     users.clear();
     tasks.clear();
@@ -398,6 +408,8 @@ describe('Phase 9 Scheduling & Assessment Invites', () => {
   afterEach(() => {
     restoreModels();
     emailService.setEmailTransporterOverride(null);
+    emailService.setResendRequestOverride(null);
+    emailService.setEmailRetryDelayOverride(null);
     process.env.JWT_SECRET = savedJwtSecret;
     Object.entries(savedSmtp).forEach(([k, v]) => {
       if (v === undefined) delete process.env[k];
@@ -632,5 +644,46 @@ describe('Phase 9 Scheduling & Assessment Invites', () => {
     assert.equal(acceptRes.body.inviteType, 'external_oa');
     assert.equal(acceptRes.body.externalUrl, 'https://www.hackerrank.com/tests/workmark-oa-123');
     assert.equal(acceptRes.body.status, 'opened');
+  });
+
+  it('dispatches assessment invites and interview notifications through Resend when EMAIL_PROVIDER=resend', async () => {
+    process.env.EMAIL_PROVIDER = 'resend';
+    process.env.RESEND_API_KEY = 're_test_resend_secret_token_999';
+    process.env.EMAIL_FROM = 'WorkMark <noreply@workmark.example>';
+
+    const capturedRequests = [];
+    emailService.setResendRequestOverride(async (url, body, config) => {
+      capturedRequests.push({ url, body, headers: config?.headers });
+      return { data: { id: `re_msg_${capturedRequests.length}` } };
+    });
+
+    const evalToken = jwt.sign({ id: evaluatorId }, process.env.JWT_SECRET);
+
+    const inviteRes = await invokeApp('POST', '/api/invites', {
+      headers: { Authorization: `Bearer ${evalToken}` },
+      body: {
+        taskId: String(taskId),
+        candidateEmail: 'resend.candidate@example.com',
+        candidateName: 'Resend Candidate',
+      },
+    });
+
+    assert.equal(inviteRes.status, 201);
+    assert.equal(inviteRes.body.emailDelivery.status, 'sent');
+    assert.equal(inviteRes.body.emailDelivery.provider, 'resend');
+    assert.equal(inviteRes.body.invite.status, 'sent');
+    assert.equal(capturedRequests.length, 1);
+    assert.equal(capturedRequests[0].url, 'https://api.resend.com/emails');
+    assert.equal(capturedRequests[0].body.from, 'WorkMark <noreply@workmark.example>');
+    assert.deepEqual(capturedRequests[0].body.to, ['resend.candidate@example.com']);
+    assert.equal(capturedRequests[0].headers.Authorization, 'Bearer re_test_resend_secret_token_999');
+
+    const listRes = await invokeApp('GET', '/api/invites', {
+      headers: { Authorization: `Bearer ${evalToken}` },
+    });
+    assert.equal(listRes.status, 200);
+    assert.equal(listRes.body.emailConfigured, true);
+    assert.equal(listRes.body.smtpConfigured, true);
+    assert.equal(listRes.body.emailProvider, 'resend');
   });
 });

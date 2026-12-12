@@ -9,6 +9,7 @@ import { errorHandler, notFound } from './middleware/errorHandler.js';
 import evaluationQueue from './services/evaluationQueue.js';
 import aiProviderOrchestrator from './services/aiProviderOrchestrator.js';
 import { startScheduledProfileSync } from './services/profileSyncService.js';
+import emailService from './services/emailService.js';
 
 // Import route modules
 import authRoutes from './routes/authRoutes.js';
@@ -27,6 +28,12 @@ dotenv.config();
 // Validate AI provider configuration & connect to MongoDB on startup
 if (process.env.NODE_ENV !== 'test') {
   aiProviderOrchestrator.validateStartupConfig();
+  const emailConfig = emailService.validateEmailConfig();
+  if (emailConfig.valid) {
+    console.log(`[EmailService] Ready (provider=${emailConfig.provider}, from=${emailConfig.from})`);
+  } else {
+    console.warn(`[EmailService] ${emailConfig.error} — emails will not be delivered until configured.`);
+  }
   connectDB().then(() => {
     // On startup, recover any interrupted or orphaned evaluation jobs
     evaluationQueue.recoverOrphanedJobs();
@@ -110,6 +117,7 @@ app.use('/api/submissions', submissionLimiter);
 // Health check endpoint
 app.get('/api/health', (req, res) => {
   const providerStatus = aiProviderOrchestrator.getStatus();
+  const emailSummary = emailService.getEmailConfigSummary();
   res.json({
     status: 'OK',
     product: 'WorkMark',
@@ -118,6 +126,10 @@ app.get('/api/health', (req, res) => {
     aiEngine: providerStatus.mockMode
       ? 'Mock Engine (Test Only)'
       : `Provider Chain (${providerStatus.providerOrder.join(' -> ')})`,
+    emailDelivery: {
+      provider: emailSummary.provider,
+      configured: emailSummary.configured,
+    },
   });
 });
 

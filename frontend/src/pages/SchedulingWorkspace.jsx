@@ -41,7 +41,14 @@ const SchedulingWorkspace = () => {
         schedulingService.getInterviews(),
         inviteService.listInvites(),
       ]);
-      setSmtpConfigured(Boolean(slotsRes?.smtpConfigured ?? invitesRes?.smtpConfigured));
+      setSmtpConfigured(
+        Boolean(
+          slotsRes?.emailConfigured ??
+            slotsRes?.smtpConfigured ??
+            invitesRes?.emailConfigured ??
+            invitesRes?.smtpConfigured
+        )
+      );
       setInterviews(Array.isArray(interviewsRes) ? interviewsRes : []);
       setInvites(invitesRes?.invites || []);
     } catch {
@@ -117,7 +124,7 @@ const SchedulingWorkspace = () => {
         >
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
           <span>
-            Email delivery is inactive because SMTP is not configured on the server. Interview invites still appear on candidate dashboards, and assessment invite links can be copied directly.
+            Email delivery is inactive because an email provider (SMTP or Resend) is not configured on the server. Interview invites still appear on candidate dashboards, and assessment invite links can be copied directly.
           </span>
         </div>
       )}

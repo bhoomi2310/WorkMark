@@ -213,7 +213,9 @@ export const listInvites = async (req, res, next) => {
 
     res.json({
       invites,
-      smtpConfigured: emailService.isSmtpConfigured(),
+      smtpConfigured: emailService.isEmailConfigured(),
+      emailConfigured: emailService.isEmailConfigured(),
+      emailProvider: emailService.resolveEmailProvider(),
     });
   } catch (error) {
     next(error);

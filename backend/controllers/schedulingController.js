@@ -75,7 +75,9 @@ export const getMySlots = async (req, res, next) => {
     const slots = await InterviewSlot.find(filter).sort({ startTime: 1 });
     res.json({
       slots,
-      smtpConfigured: emailService.isSmtpConfigured(),
+      smtpConfigured: emailService.isEmailConfigured(),
+      emailConfigured: emailService.isEmailConfigured(),
+      emailProvider: emailService.resolveEmailProvider(),
     });
   } catch (error) {
     next(error);
