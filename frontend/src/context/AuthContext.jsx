@@ -1,4 +1,4 @@
-import { createContext, useState, useContext, useEffect } from 'react';
+import { createContext, useState, useContext, useEffect, useCallback } from 'react';
 import { authService } from '../services/api';
 
 const AuthContext = createContext();
@@ -62,7 +62,7 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const googleLogin = async (token, role) => {
+  const googleLogin = useCallback(async (token, role) => {
     try {
       const response = await authService.googleAuth(token, role);
       localStorage.setItem('token', response.token);
@@ -72,9 +72,9 @@ export const AuthProvider = ({ children }) => {
       console.error('Google login error:', error);
       throw error;
     }
-  };
+  }, []);
 
-  const linkedinLogin = async (code, state, redirectUri) => {
+  const linkedinLogin = useCallback(async (code, state, redirectUri) => {
     try {
       const response = await authService.linkedinAuth(code, state, redirectUri);
       localStorage.setItem('token', response.token);
@@ -84,7 +84,7 @@ export const AuthProvider = ({ children }) => {
       console.error('LinkedIn login error:', error);
       throw error;
     }
-  };
+  }, []);
 
   const logout = () => {
     localStorage.removeItem('token');

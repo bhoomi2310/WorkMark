@@ -13,10 +13,19 @@ const ALLOWED_ROLES = ['student', 'evaluator', 'admin'];
 const sanitizeRole = (role) =>
   ALLOWED_ROLES.includes(role) ? role : 'student';
 
+const getGoogleClientId = () =>
+  String(process.env.GOOGLE_CLIENT_ID || '')
+    .trim()
+    .replace(/^['"]|['"]$/g, '');
+
 const getGoogleClient = () => {
-  if (!process.env.GOOGLE_CLIENT_ID) return null;
-  return new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+  const clientId = getGoogleClientId();
+  if (!clientId) return null;
+  return new OAuth2Client(clientId);
 };
+
+const getNormalizedFrontendUrl = () =>
+  String(process.env.FRONTEND_URL || 'http://localhost:3000').trim().replace(/\/+$/, '');
 
 // Generate JWT Token
 const generateToken = (id) => {
@@ -190,10 +199,12 @@ export const updateProfile = async (req, res) => {
 // @route   GET /api/auth/providers
 // @access  Public
 export const getOAuthProviders = (req, res) => {
+  const linkedinId = String(process.env.LINKEDIN_CLIENT_ID || '').trim();
+  const linkedinSecret = String(process.env.LINKEDIN_CLIENT_SECRET || '').trim();
   res.json({
     demo: true,
-    google: Boolean(process.env.GOOGLE_CLIENT_ID),
-    linkedin: Boolean(process.env.LINKEDIN_CLIENT_ID && process.env.LINKEDIN_CLIENT_SECRET),
+    google: Boolean(getGoogleClientId()),
+    linkedin: Boolean(linkedinId && linkedinSecret),
   });
 };
 
@@ -208,18 +219,31 @@ export const googleAuth = async (req, res) => {
       return res.status(400).json({ message: 'Google token is required' });
     }
 
+    const googleClientId = getGoogleClientId();
     const client = getGoogleClient();
-    if (!client || !process.env.GOOGLE_CLIENT_ID) {
+    if (!client || !googleClientId) {
       return res.status(501).json({ message: 'Google OAuth is not configured on the server (set GOOGLE_CLIENT_ID).' });
     }
 
-    const ticket = await client.verifyIdToken({
-      idToken: token,
-      audience: process.env.GOOGLE_CLIENT_ID,
-    });
+    let ticket;
+    try {
+      ticket = await client.verifyIdToken({
+        idToken: token,
+        audience: googleClientId,
+      });
+    } catch (verifyErr) {
+      return res.status(401).json({
+        message: verifyErr?.message || 'Invalid or expired Google credential token',
+      });
+    }
 
     const payload = ticket.getPayload();
-    const { sub: googleId, email, name } = payload;
+    const googleId = payload?.sub;
+    const email = String(payload?.email || '').trim().toLowerCase();
+    const name = payload?.name;
+    if (!googleId || !email) {
+      return res.status(401).json({ message: 'Google token did not include a verified email' });
+    }
     if (isDemoEmail(email)) return res.status(403).json({ message: 'This email is reserved for demonstration accounts.' });
 
     let user = await User.findOne({ $or: [{ email }, { googleId }] });
@@ -261,8 +285,8 @@ export const googleAuth = async (req, res) => {
 // @route   GET /api/auth/linkedin/url
 // @access  Public
 export const getLinkedInAuthUrl = (req, res) => {
-  const clientId = process.env.LINKEDIN_CLIENT_ID;
-  const clientSecret = process.env.LINKEDIN_CLIENT_SECRET;
+  const clientId = String(process.env.LINKEDIN_CLIENT_ID || '').trim();
+  const clientSecret = String(process.env.LINKEDIN_CLIENT_SECRET || '').trim();
 
   if (!clientId || !clientSecret) {
     return res.status(501).json({
@@ -274,7 +298,7 @@ export const getLinkedInAuthUrl = (req, res) => {
   const role = sanitizeRole(req.query.role);
   const redirectUri =
     req.query.redirectUri ||
-    `${process.env.FRONTEND_URL || 'http://localhost:3000'}/auth/linkedin/callback`;
+    `${getNormalizedFrontendUrl()}/auth/linkedin/callback`;
 
   try {
     const parsed = new URL(redirectUri);
@@ -316,8 +340,8 @@ export const linkedinAuth = async (req, res) => {
       return res.status(400).json({ message: 'LinkedIn authorization code is required' });
     }
 
-    const clientId = process.env.LINKEDIN_CLIENT_ID;
-    const clientSecret = process.env.LINKEDIN_CLIENT_SECRET;
+    const clientId = String(process.env.LINKEDIN_CLIENT_ID || '').trim();
+    const clientSecret = String(process.env.LINKEDIN_CLIENT_SECRET || '').trim();
     if (!clientId || !clientSecret) {
       return res.status(501).json({
         message: 'LinkedIn OAuth is not configured on the server (set LINKEDIN_CLIENT_ID and LINKEDIN_CLIENT_SECRET).',
@@ -339,7 +363,7 @@ export const linkedinAuth = async (req, res) => {
 
     const resolvedRedirect =
       redirectUri ||
-      `${process.env.FRONTEND_URL || 'http://localhost:3000'}/auth/linkedin/callback`;
+      `${getNormalizedFrontendUrl()}/auth/linkedin/callback`;
 
     const tokenRes = await axios.post(
       'https://www.linkedin.com/oauth/v2/accessToken',
@@ -366,7 +390,8 @@ export const linkedinAuth = async (req, res) => {
       timeout: 8000,
     });
 
-    const { sub: linkedinId, email, name, given_name, family_name } = profileRes.data || {};
+    const { sub: linkedinId, email: rawEmail, name, given_name, family_name } = profileRes.data || {};
+    const email = String(rawEmail || '').trim().toLowerCase();
     if (isDemoEmail(email)) return res.status(403).json({ message: 'This email is reserved for demonstration accounts.' });
     if (!linkedinId || !email) {
       return res.status(400).json({ message: 'LinkedIn account did not provide an email address' });

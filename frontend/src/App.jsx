@@ -51,7 +51,7 @@ const InitialBootSplash = () => {
       setMinElapsed(true);
       return;
     }
-    const timer = setTimeout(() => setMinElapsed(true), 1350);
+    const timer = setTimeout(() => setMinElapsed(true), 950);
     return () => clearTimeout(timer);
   }, [prefersReducedMotion]);
 
@@ -62,21 +62,15 @@ const InitialBootSplash = () => {
       {visible && (
         <motion.div
           key="workmark-boot-splash"
-          initial={{ opacity: 1, scale: 1 }}
+          initial={{ opacity: 1 }}
           exit={{
             opacity: 0,
-            scale: 1.015,
             pointerEvents: 'none',
-            transition: { duration: 0.32, ease: [0.16, 1, 0.3, 1] },
+            transition: { duration: 0.24, ease: [0.16, 1, 0.3, 1] },
           }}
           className="fixed inset-0 z-[60] bg-background flex items-center justify-center"
         >
-          <WorkMarkPageLoader
-            fullScreen
-            showWordmark
-            label="Verifying workspace"
-            sublabel="Preparing challenges, rubrics & verified portfolios"
-          />
+          <WorkMarkPageLoader fullScreen showWordmark label="Loading WorkMark" />
         </motion.div>
       )}
     </AnimatePresence>

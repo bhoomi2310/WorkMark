@@ -32,31 +32,57 @@ const LinkedInMark = () => (
   </svg>
 );
 
+function sanitizeGoogleClientId(rawValue) {
+  const cleaned = String(rawValue || '')
+    .trim()
+    .replace(/^['"]|['"]$/g, '');
+  if (!cleaned || cleaned.startsWith('your-')) return '';
+  return cleaned;
+}
+
 const OAuthButtons = ({ role = 'student', mode = 'signin' }) => {
   const { googleLogin } = useAuth();
   const navigate = useNavigate();
   const googleContainerRef = useRef(null);
   const [googleBusy, setGoogleBusy] = useState(false);
   const [linkedinBusy, setLinkedinBusy] = useState(false);
+  const [gsiReady, setGsiReady] = useState(false);
+  const [gsiError, setGsiError] = useState(false);
+  const [serverProviders, setServerProviders] = useState(null);
 
-  const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+  const googleClientId = sanitizeGoogleClientId(import.meta.env.VITE_GOOGLE_CLIENT_ID);
   const actionLabel = mode === 'signup' ? 'Sign up' : 'Continue';
 
-  const navigateByRole = (userRole) => {
-    if (userRole === 'evaluator') navigate('/evaluator/dashboard');
-    else if (userRole === 'admin') navigate('/admin/dashboard');
-    else navigate('/dashboard');
-  };
+  const latestRef = useRef({ role, googleLogin, navigate });
+  latestRef.current = { role, googleLogin, navigate };
+
+  useEffect(() => {
+    let mounted = true;
+    authService
+      .getOAuthProviders()
+      .then((res) => {
+        if (mounted) setServerProviders(res);
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!googleClientId) return undefined;
 
+    let cancelled = false;
+
     const handleGoogleCredential = async (response) => {
       setGoogleBusy(true);
       try {
-        const result = await googleLogin(response.credential, role);
+        const currentRole = latestRef.current.role;
+        const result = await latestRef.current.googleLogin(response.credential, currentRole);
         toast.success('Authenticated with Google');
-        navigateByRole(result.role);
+        if (result.role === 'evaluator') latestRef.current.navigate('/evaluator/dashboard');
+        else if (result.role === 'admin') latestRef.current.navigate('/admin/dashboard');
+        else latestRef.current.navigate('/dashboard');
       } catch (err) {
         toast.error(err.response?.data?.message || 'Google authentication failed');
       } finally {
@@ -65,7 +91,7 @@ const OAuthButtons = ({ role = 'student', mode = 'signin' }) => {
     };
 
     const initGoogleButton = () => {
-      if (!window.google?.accounts?.id || !googleContainerRef.current) return;
+      if (cancelled || !window.google?.accounts?.id || !googleContainerRef.current) return false;
       window.google.accounts.id.initialize({
         client_id: googleClientId,
         callback: handleGoogleCredential,
@@ -77,17 +103,37 @@ const OAuthButtons = ({ role = 'student', mode = 'signin' }) => {
         width: googleContainerRef.current.offsetWidth || 320,
         text: mode === 'signup' ? 'signup_with' : 'continue_with',
       });
+      setGsiReady(true);
+      setGsiError(false);
+      return true;
     };
 
-    if (window.google?.accounts?.id) {
-      initGoogleButton();
-      return undefined;
+    if (initGoogleButton()) {
+      return () => {
+        cancelled = true;
+      };
     }
+
+    const onError = () => {
+      if (!cancelled) setGsiError(true);
+    };
 
     const existingScript = document.querySelector('script[src="https://accounts.google.com/gsi/client"]');
     if (existingScript) {
       existingScript.addEventListener('load', initGoogleButton);
-      return () => existingScript.removeEventListener('load', initGoogleButton);
+      existingScript.addEventListener('error', onError);
+      const retryTimer = setTimeout(() => {
+        if (!initGoogleButton() && !window.google?.accounts?.id && !cancelled) {
+          // Script may have failed earlier before listener attached
+          setGsiError(true);
+        }
+      }, 1500);
+      return () => {
+        cancelled = true;
+        clearTimeout(retryTimer);
+        existingScript.removeEventListener('load', initGoogleButton);
+        existingScript.removeEventListener('error', onError);
+      };
     }
 
     const script = document.createElement('script');
@@ -95,15 +141,35 @@ const OAuthButtons = ({ role = 'student', mode = 'signin' }) => {
     script.async = true;
     script.defer = true;
     script.addEventListener('load', initGoogleButton);
+    script.addEventListener('error', onError);
     document.head.appendChild(script);
-    return () => script.removeEventListener('load', initGoogleButton);
-  }, [googleClientId, googleLogin, mode, role]);
+    return () => {
+      cancelled = true;
+      script.removeEventListener('load', initGoogleButton);
+      script.removeEventListener('error', onError);
+    };
+  }, [googleClientId, mode]);
 
   const handleFallbackGoogleClick = () => {
-    toast.error('Google OAuth requires VITE_GOOGLE_CLIENT_ID and GOOGLE_CLIENT_ID in your .env files.');
+    if (!googleClientId) {
+      toast.error('Google OAuth requires VITE_GOOGLE_CLIENT_ID in frontend environment variables.');
+    } else if (serverProviders && !serverProviders.google) {
+      toast.error('Google OAuth is not configured on the backend server (set GOOGLE_CLIENT_ID).');
+    } else if (gsiError) {
+      toast.error('Unable to load Google Sign-In script. Check network/ad-blocker settings and retry.');
+    } else {
+      toast.info('Google Sign-In is still initializing…');
+    }
   };
 
   const handleLinkedInClick = async () => {
+    if (serverProviders && !serverProviders.linkedin) {
+      toast.error(
+        'LinkedIn OAuth is not configured on the backend yet (missing LINKEDIN_CLIENT_ID and LINKEDIN_CLIENT_SECRET).'
+      );
+      return;
+    }
+
     try {
       setLinkedinBusy(true);
       const redirectUri = `${window.location.origin}/auth/linkedin/callback`;
@@ -114,11 +180,13 @@ const OAuthButtons = ({ role = 'student', mode = 'signin' }) => {
     } catch (err) {
       toast.error(
         err.response?.data?.message ||
-          'LinkedIn OAuth requires LINKEDIN_CLIENT_ID and LINKEDIN_CLIENT_SECRET in backend/.env.'
+          'LinkedIn OAuth requires LINKEDIN_CLIENT_ID and LINKEDIN_CLIENT_SECRET on the backend.'
       );
       setLinkedinBusy(false);
     }
   };
+
+  const showGoogleFallback = !googleClientId || !gsiReady || gsiError;
 
   return (
     <div className="space-y-3">
@@ -129,13 +197,15 @@ const OAuthButtons = ({ role = 'student', mode = 'signin' }) => {
       </div>
 
       <div className="space-y-2.5">
-        {googleClientId ? (
+        {googleClientId && (
           <div
             ref={googleContainerRef}
-            className="w-full min-h-[44px] flex justify-center"
+            className={gsiReady && !gsiError ? 'w-full min-h-[44px] flex justify-center' : 'hidden'}
             aria-busy={googleBusy}
           />
-        ) : (
+        )}
+
+        {showGoogleFallback && (
           <Button
             type="button"
             variant="outline"
@@ -163,4 +233,3 @@ const OAuthButtons = ({ role = 'student', mode = 'signin' }) => {
 };
 
 export default OAuthButtons;
-

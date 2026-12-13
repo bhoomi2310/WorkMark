@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Card } from '../components/ui/Card';
@@ -10,6 +10,7 @@ const LinkedInCallback = () => {
   const { linkedinLogin } = useAuth();
   const navigate = useNavigate();
   const [error, setError] = useState('');
+  const exchangedCodeRef = useRef(null);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -26,6 +27,12 @@ const LinkedInCallback = () => {
       setError('Missing LinkedIn authorization code.');
       return;
     }
+
+    // Prevent React 18 StrictMode double-effect from exchanging a single-use code twice
+    if (exchangedCodeRef.current === code) {
+      return;
+    }
+    exchangedCodeRef.current = code;
 
     const completeAuth = async () => {
       try {
