@@ -989,28 +989,43 @@ const Landing = () => {
             </p>
           </div>
 
-          <div className="lg:col-span-8 space-y-3">
+          <motion.div
+            variants={staggerContainer}
+            className="lg:col-span-8 space-y-3"
+          >
             {FAQS.map((item, idx) => {
               const expanded = openFaq === idx;
               const panelId = `faq-panel-${idx}`;
               const triggerId = `faq-trigger-${idx}`;
               return (
-                <div key={item.q} className="rounded-xl bg-surface border border-border overflow-hidden">
+                <motion.div
+                  key={item.q}
+                  variants={prefersReducedMotion ? reducedStaggerItem : staggerItem}
+                  className={`rounded-xl bg-surface border overflow-hidden transition-[border-color,box-shadow] duration-300 ease-out ${
+                    expanded
+                      ? 'border-accent/40 shadow-subtle'
+                      : 'border-border hover:border-foreground/20'
+                  }`}
+                >
                   <button
                     id={triggerId}
                     type="button"
                     aria-expanded={expanded}
                     aria-controls={panelId}
                     onClick={() => setOpenFaq(expanded ? -1 : idx)}
-                    className="w-full min-h-[52px] px-5 py-4 flex items-center justify-between gap-4 text-left font-display font-semibold text-base text-foreground hover:bg-surface-secondary/50 transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-text"
+                    className="w-full min-h-[52px] px-5 py-4 flex items-center justify-between gap-4 text-left font-display font-semibold text-base text-foreground hover:bg-surface-secondary/50 transition-colors duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-text"
                   >
                     <span>{item.q}</span>
-                    <ChevronDown
-                      className={`w-4 h-4 text-muted-foreground shrink-0 transition-transform duration-150 ${
-                        expanded ? 'rotate-180 text-accent-text' : ''
+                    <motion.span
+                      animate={{ rotate: expanded ? 180 : 0 }}
+                      transition={{ duration: prefersReducedMotion ? 0 : 0.38, ease: EASE_OUT_QUINT }}
+                      className={`inline-flex items-center justify-center shrink-0 transition-colors duration-200 ${
+                        expanded ? 'text-accent-text' : 'text-muted-foreground'
                       }`}
                       aria-hidden="true"
-                    />
+                    >
+                      <ChevronDown className="w-4 h-4" />
+                    </motion.span>
                   </button>
                   <AnimatePresence initial={false}>
                     {expanded && (
@@ -1018,20 +1033,39 @@ const Landing = () => {
                         id={panelId}
                         role="region"
                         aria-labelledby={triggerId}
-                        initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: -4 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
-                        transition={{ duration: prefersReducedMotion ? 0 : 0.16, ease: EASE_OUT_QUINT }}
-                        className="px-5 pb-4 pt-3 text-sm font-sans text-foreground/85 leading-relaxed border-t border-border/60"
+                        initial={prefersReducedMotion ? { opacity: 1 } : { height: 0, opacity: 0 }}
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={prefersReducedMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
+                        transition={
+                          prefersReducedMotion
+                            ? { duration: 0 }
+                            : {
+                                height: { duration: 0.38, ease: EASE_OUT_QUINT },
+                                opacity: { duration: 0.24, ease: 'easeOut' },
+                              }
+                        }
+                        className="overflow-hidden"
                       >
-                        {item.a}
+                        <motion.div
+                          initial={prefersReducedMotion ? false : { y: -6 }}
+                          animate={{ y: 0 }}
+                          exit={prefersReducedMotion ? false : { y: -4 }}
+                          transition={
+                            prefersReducedMotion
+                              ? { duration: 0 }
+                              : { duration: 0.32, ease: EASE_OUT_QUINT }
+                          }
+                          className="px-5 pb-4 pt-3 text-sm font-sans text-foreground/85 leading-relaxed border-t border-border/60"
+                        >
+                          {item.a}
+                        </motion.div>
                       </motion.div>
                     )}
                   </AnimatePresence>
-                </div>
+                </motion.div>
               );
             })}
-          </div>
+          </motion.div>
         </motion.section>
       </div>
     </SpotlightSurface>
