@@ -77,9 +77,53 @@ const InitialBootSplash = () => {
   );
 };
 
+class AppErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, message: '' };
+  }
+
+  static getDerivedStateFromError(error) {
+    return {
+      hasError: true,
+      message: error?.message || 'Unexpected rendering error',
+    };
+  }
+
+  componentDidCatch(error) {
+    console.error('WorkMark UI error:', error);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-screen bg-background text-foreground flex items-center justify-center px-4">
+          <div className="max-w-md w-full rounded-xl bg-surface border border-border p-6 text-center space-y-4 shadow-subtle">
+            <h1 className="text-xl font-bold font-display text-foreground">
+              Unable to render page
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              {this.state.message}
+            </p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="inline-flex items-center justify-center min-h-[40px] px-4 py-2 rounded-lg bg-accent text-accent-foreground text-sm font-semibold hover:bg-accent-hover transition-colors cursor-pointer"
+            >
+              Reload page
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 function App() {
   return (
-    <MotionConfig reducedMotion="user">
+    <AppErrorBoundary>
+      <MotionConfig reducedMotion="user">
       <ThemeProvider>
         <AuthProvider>
           <InitialBootSplash />
@@ -224,6 +268,7 @@ function App() {
         </AuthProvider>
       </ThemeProvider>
     </MotionConfig>
+    </AppErrorBoundary>
   );
 }
 
