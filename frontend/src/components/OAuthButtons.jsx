@@ -26,12 +26,6 @@ const GoogleMark = () => (
   </svg>
 );
 
-const LinkedInMark = () => (
-  <svg viewBox="0 0 24 24" className="w-5 h-5 shrink-0 fill-[#0A66C2] dark:fill-[#3897F0]" aria-hidden="true">
-    <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.064 2.064 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z" />
-  </svg>
-);
-
 function sanitizeGoogleClientId(rawValue) {
   const cleaned = String(rawValue || '')
     .trim()
@@ -49,7 +43,6 @@ const OAuthButtons = ({ role = 'student', mode = 'signin' }) => {
   const stackRef = useRef(null);
   const googleContainerRef = useRef(null);
   const [googleBusy, setGoogleBusy] = useState(false);
-  const [linkedinBusy, setLinkedinBusy] = useState(false);
   const [gsiReady, setGsiReady] = useState(false);
   const [gsiError, setGsiError] = useState(false);
   const [serverProviders, setServerProviders] = useState(null);
@@ -172,30 +165,6 @@ const OAuthButtons = ({ role = 'student', mode = 'signin' }) => {
     }
   };
 
-  const handleLinkedInClick = async () => {
-    if (serverProviders && !serverProviders.linkedin) {
-      toast.error(
-        'LinkedIn OAuth is not configured on the backend yet (missing LINKEDIN_CLIENT_ID and LINKEDIN_CLIENT_SECRET).'
-      );
-      return;
-    }
-
-    try {
-      setLinkedinBusy(true);
-      const redirectUri = `${window.location.origin}/auth/linkedin/callback`;
-      const { url } = await authService.getLinkedInUrl(role, redirectUri);
-      if (url) {
-        window.location.href = url;
-      }
-    } catch (err) {
-      toast.error(
-        err.response?.data?.message ||
-          'LinkedIn OAuth requires LINKEDIN_CLIENT_ID and LINKEDIN_CLIENT_SECRET on the backend.'
-      );
-      setLinkedinBusy(false);
-    }
-  };
-
   const gsiOverlayActive = Boolean(googleClientId && gsiReady && !gsiError);
 
   return (
@@ -206,8 +175,7 @@ const OAuthButtons = ({ role = 'student', mode = 'signin' }) => {
         <div className="flex-grow border-t border-border" />
       </div>
 
-      <div ref={stackRef} className="w-full max-w-[400px] mx-auto space-y-2.5">
-        {/* Google button: visual button matches LinkedIn 1:1; genuine GSI iframe handles real click */}
+      <div ref={stackRef} className="w-full max-w-[400px] mx-auto">
         <div className="group relative w-full h-[40px] rounded-lg" aria-busy={googleBusy}>
           <button
             type="button"
@@ -238,23 +206,6 @@ const OAuthButtons = ({ role = 'student', mode = 'signin' }) => {
             />
           )}
         </div>
-
-        {/* LinkedIn button: exact same dimensions, surface, border, typography, and 20x20 left icon */}
-        <button
-          type="button"
-          disabled={linkedinBusy}
-          onClick={handleLinkedInClick}
-          className={OAUTH_SURFACE_CLASS}
-        >
-          <span className="absolute left-3.5 inline-flex items-center justify-center w-5 h-5">
-            {linkedinBusy ? (
-              <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" aria-hidden="true" />
-            ) : (
-              <LinkedInMark />
-            )}
-          </span>
-          <span>{linkedinBusy ? 'Connecting to LinkedIn…' : `${actionLabel} with LinkedIn`}</span>
-        </button>
       </div>
     </div>
   );
