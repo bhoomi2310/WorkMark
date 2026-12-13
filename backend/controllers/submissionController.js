@@ -63,8 +63,8 @@ export const createSubmission = async (req, res, next) => {
       }
 
       try {
-        const { owner, repo, branch } = githubService.parseGitHubUrl(url);
-        const metadata = await githubService.fetchRepoMetadata(owner, repo, branch);
+        const { owner, repo, branch, hasExplicitBranch } = githubService.parseGitHubUrl(url);
+        const metadata = await githubService.fetchRepoMetadata(owner, repo, branch, hasExplicitBranch);
 
         submissionData.githubRepo = {
           url,
