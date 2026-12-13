@@ -1,12 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Loader2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { authService } from '../services/api';
-import { Button } from './ui/Button';
 import { toast } from 'sonner';
 
 const GoogleMark = () => (
-  <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" aria-hidden="true">
+  <svg viewBox="0 0 24 24" className="w-5 h-5 shrink-0" aria-hidden="true">
     <path
       fill="#4285F4"
       d="M23.745 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-8.97z"
@@ -27,7 +27,7 @@ const GoogleMark = () => (
 );
 
 const LinkedInMark = () => (
-  <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0 fill-[#0A66C2]" aria-hidden="true">
+  <svg viewBox="0 0 24 24" className="w-5 h-5 shrink-0 fill-[#0A66C2] dark:fill-[#3897F0]" aria-hidden="true">
     <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.064 2.064 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z" />
   </svg>
 );
@@ -40,9 +40,13 @@ function sanitizeGoogleClientId(rawValue) {
   return cleaned;
 }
 
+const OAUTH_SURFACE_CLASS =
+  'relative w-full h-[40px] px-11 rounded-lg border border-border bg-surface text-sm font-medium text-foreground inline-flex items-center justify-center transition-colors duration-150 group-hover:bg-surface-secondary group-hover:border-foreground/25 hover:bg-surface-secondary hover:border-foreground/25 group-focus-within:ring-2 group-focus-within:ring-accent-text group-focus-within:ring-offset-2 group-focus-within:ring-offset-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer';
+
 const OAuthButtons = ({ role = 'student', mode = 'signin' }) => {
   const { googleLogin } = useAuth();
   const navigate = useNavigate();
+  const stackRef = useRef(null);
   const googleContainerRef = useRef(null);
   const [googleBusy, setGoogleBusy] = useState(false);
   const [linkedinBusy, setLinkedinBusy] = useState(false);
@@ -92,6 +96,11 @@ const OAuthButtons = ({ role = 'student', mode = 'signin' }) => {
 
     const initGoogleButton = () => {
       if (cancelled || !window.google?.accounts?.id || !googleContainerRef.current) return false;
+      const measuredWidth = stackRef.current
+        ? Math.floor(stackRef.current.getBoundingClientRect().width)
+        : 320;
+      const buttonWidth = Math.min(400, Math.max(240, measuredWidth || 320));
+
       window.google.accounts.id.initialize({
         client_id: googleClientId,
         callback: handleGoogleCredential,
@@ -100,7 +109,9 @@ const OAuthButtons = ({ role = 'student', mode = 'signin' }) => {
       window.google.accounts.id.renderButton(googleContainerRef.current, {
         theme: 'outline',
         size: 'large',
-        width: googleContainerRef.current.offsetWidth || 320,
+        shape: 'rectangular',
+        logo_alignment: 'left',
+        width: buttonWidth,
         text: mode === 'signup' ? 'signup_with' : 'continue_with',
       });
       setGsiReady(true);
@@ -124,7 +135,6 @@ const OAuthButtons = ({ role = 'student', mode = 'signin' }) => {
       existingScript.addEventListener('error', onError);
       const retryTimer = setTimeout(() => {
         if (!initGoogleButton() && !window.google?.accounts?.id && !cancelled) {
-          // Script may have failed earlier before listener attached
           setGsiError(true);
         }
       }, 1500);
@@ -186,7 +196,7 @@ const OAuthButtons = ({ role = 'student', mode = 'signin' }) => {
     }
   };
 
-  const showGoogleFallback = !googleClientId || !gsiReady || gsiError;
+  const gsiOverlayActive = Boolean(googleClientId && gsiReady && !gsiError);
 
   return (
     <div className="space-y-3">
@@ -196,37 +206,55 @@ const OAuthButtons = ({ role = 'student', mode = 'signin' }) => {
         <div className="flex-grow border-t border-border" />
       </div>
 
-      <div className="space-y-2.5">
-        {googleClientId && (
-          <div
-            ref={googleContainerRef}
-            className={gsiReady && !gsiError ? 'w-full min-h-[44px] flex justify-center' : 'hidden'}
-            aria-busy={googleBusy}
-          />
-        )}
-
-        {showGoogleFallback && (
-          <Button
+      <div ref={stackRef} className="w-full max-w-[400px] mx-auto space-y-2.5">
+        {/* Google button: visual button matches LinkedIn 1:1; genuine GSI iframe handles real click */}
+        <div className="group relative w-full h-[40px] rounded-lg" aria-busy={googleBusy}>
+          <button
             type="button"
-            variant="outline"
-            className="w-full"
-            onClick={handleFallbackGoogleClick}
-            icon={<GoogleMark />}
+            disabled={googleBusy}
+            aria-hidden={gsiOverlayActive}
+            tabIndex={gsiOverlayActive ? -1 : 0}
+            onClick={gsiOverlayActive ? undefined : handleFallbackGoogleClick}
+            className={OAUTH_SURFACE_CLASS}
           >
-            {actionLabel} with Google
-          </Button>
-        )}
+            <span className="absolute left-3.5 inline-flex items-center justify-center w-5 h-5">
+              {googleBusy ? (
+                <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" aria-hidden="true" />
+              ) : (
+                <GoogleMark />
+              )}
+            </span>
+            <span>{googleBusy ? 'Signing in with Google…' : `${actionLabel} with Google`}</span>
+          </button>
 
-        <Button
+          {googleClientId && (
+            <div
+              ref={googleContainerRef}
+              className={
+                gsiOverlayActive
+                  ? 'absolute inset-0 z-10 opacity-[0.005] overflow-hidden rounded-lg flex items-center justify-center cursor-pointer'
+                  : 'hidden'
+              }
+            />
+          )}
+        </div>
+
+        {/* LinkedIn button: exact same dimensions, surface, border, typography, and 20x20 left icon */}
+        <button
           type="button"
-          variant="outline"
-          className="w-full"
-          loading={linkedinBusy}
+          disabled={linkedinBusy}
           onClick={handleLinkedInClick}
-          icon={<LinkedInMark />}
+          className={OAUTH_SURFACE_CLASS}
         >
-          {linkedinBusy ? 'Connecting to LinkedIn…' : `${actionLabel} with LinkedIn`}
-        </Button>
+          <span className="absolute left-3.5 inline-flex items-center justify-center w-5 h-5">
+            {linkedinBusy ? (
+              <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" aria-hidden="true" />
+            ) : (
+              <LinkedInMark />
+            )}
+          </span>
+          <span>{linkedinBusy ? 'Connecting to LinkedIn…' : `${actionLabel} with LinkedIn`}</span>
+        </button>
       </div>
     </div>
   );
